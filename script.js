@@ -24,6 +24,14 @@ import {
   serverTimestamp
 } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-database.js";
 
+// استيراد دوال Firebase Storage
+import {
+  getStorage,
+  ref as storageRef,
+  uploadBytes,
+  getDownloadURL
+} from "https://www.gstatic.com/firebasejs/12.6.0/firebase-storage.js";
+
 const firebaseConfig = {
   apiKey: "AIzaSyBd-4B6V-fo9ANff3yQygJbpoHoVsnkndA",
   authDomain: "aljoker-120d2.firebaseapp.com",
@@ -38,6 +46,7 @@ const firebaseConfig = {
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getDatabase(app);
+const storage = getStorage(app); // تهيئة Storage
 
 const $ = id => document.getElementById(id);
 
@@ -55,6 +64,7 @@ let stopOtherStatus = null;
 
 let profileSaving = false;
 let loginRunning = false;
+let uploadRunning = false; // لمنع تكرار الرفع
 
 let selectedBroadcastUids = new Set();
 let latestOnlineUsersMap = {};
@@ -117,6 +127,8 @@ function clearPrivateChatListener() {
     stopOtherStatus();
     stopOtherStatus = null;
   }
+  // إيقاف أي عملية رفع صور جارية عند الخروج من المحادثة
+  uploadRunning = false;
 }
 
 $("onlineTab").onclick = () => showPage("online");
@@ -229,7 +241,7 @@ function renderOnlineUsers(users, currentUid) {
     username.className = "online-name";
     username.textContent =
       (uid === OWNER_UID
-        ? "♠ ALJOKER ♠ 🃏🖤 👑 صاحب الموق"
+        ? "♠ ALJOKER ♠ 🃏🖤 👑 صاحب الموقع"
         : (data.name || "عضو")) +
       badge +
       (data.age ? " (" + data.age + " سنة)" : " (السن غير محدد)") +
@@ -781,7 +793,7 @@ if ($("deleteCurrentPrivateBtn")) {
   };
 }
 
-// فتح محادثة خاصة (مع النوع، آخر ظهور، ووقت كل رسالة)
+// فتح محادثة خاصة (مع النوع، آخر ظهور، وقت كل رسالة، وإرسال الصور)
 async function openPrivateChat(otherUid, otherName) {
   if (!currentUser || otherUid === currentUser.uid) return;
 
@@ -798,7 +810,7 @@ async function openPrivateChat(otherUid, otherName) {
         [myUid]: true,
         [otherUid]: true
       },
-      updatedAt: Date.now()
+      updatedAt: serverTimestamp() // استخدام serverTimestamp
     });
 
     await update(
@@ -855,7 +867,7 @@ async function openPrivateChat(otherUid, otherName) {
       error => showChatNotice(error.message)
     );
 
-    // رسائل الدردشة الخاصة مع وقت الإرسال
+    // رسائل الدردشة الخاصة مع وقت الإرسال (ودعم الصور)
     stopPrivateMessages = onChildAdded(
       ref(db, "privateChats/" + chatId + "/messages"),
       snap => {
@@ -864,18 +876,44 @@ async function openPrivateChat(otherUid, otherName) {
 
         const div = document.createElement("div");
         div.className = "message";
-
+        
         const sender = document.createElement("strong");
         sender.textContent = (data.name || "عضو") + ": ";
 
-        const content = document.createTextNode(data.text || "");
+        // دعم عرض الصور
+        let messageContent = document.createDocumentFragment();
+        messageContent.appendChild(sender);
+        
+        if (data.imageUrl) {
+            const img = document.createElement("img");
+            img.src = data.imageUrl;
+            img.className = "chat-image";
+            img.alt = "صورة من " + (data.name || "عضو");
+            
+            // إضافة حدث لفتح الصورة بحجم كامل عند الضغط عليها
+            img.onclick = () => window.open(data.imageUrl, '_blank');
+            
+            div.classList.add("has-image");
+            messageContent.appendChild(img);
+            
+            if (data.text) {
+                const textSpan = document.createElement("span");
+                textSpan.className = "message-with-text";
+                textSpan.textContent = data.text;
+                messageContent.appendChild(textSpan);
+            }
+        } else {
+             const content = document.createTextNode(data.text || "");
+             messageContent.appendChild(content);
+        }
 
         const timeSpan = document.createElement("span");
         timeSpan.className = "message-time";
         const formatted = formatTime(data.time);
         timeSpan.textContent = formatted ? " (" + formatted + ")" : "";
 
-        div.append(sender, content, timeSpan);
+        div.appendChild(messageContent);
+        div.appendChild(timeSpan);
         $("privateMessages").appendChild(div);
 
         $("privateMessages").scrollTop =
@@ -889,6 +927,76 @@ async function openPrivateChat(otherUid, otherName) {
   } catch (error) {
     showChatNotice("تعذر فتح المحادثة: " + error.message);
   }
+}
+
+// رفع الصورة وإرسالها
+async function uploadAndSendImage(file) {
+  if (uploadRunning || !currentUser || !currentPrivateChat) return;
+
+  if (file.size > 5 * 1024 * 1024) { // حد أقصى 5 ميجابايت
+    alert("حجم الصورة كبير جداً. الحد الأقصى 5 ميجابايت.");
+    return;
+  }
+
+  uploadRunning = true;
+  showChatNotice("جاري رفع الصورة...");
+
+  try {
+    const myUid = currentUser.uid;
+    const timestamp = Date.now();
+    // إنشاء مسار فريد للصورة في Storage
+    const imagePath = `privateChatImages/${currentPrivateChat}/${myUid}_${timestamp}_${file.name}`;
+    const imageRef = storageRef(storage, imagePath);
+
+    // رفع الصورة
+    const uploadResult = await uploadBytes(imageRef, file);
+    // الحصول على رابط التحميل العام
+    const downloadUrl = await getDownloadURL(uploadResult.ref);
+
+    // إرسال الرسالة بقاعدة البيانات
+    await push(
+      ref(db, "privateChats/" + currentPrivateChat + "/messages"),
+      {
+        uid: myUid,
+        name: currentName,
+        text: $("privateMessageInput").value.trim(), // النص المكتوب مع الصورة
+        imageUrl: downloadUrl,
+        time: timestamp
+      }
+    );
+
+    await update(ref(db, "publicProfiles/" + myUid), {
+      lastSeen: timestamp
+    });
+
+    $("privateMessageInput").value = "";
+    $("privateImageInput").value = ""; // مسح اختيار الملف
+    showChatNotice("");
+
+  } catch (error) {
+    showChatNotice("تعذر رفع الصورة: " + error.message);
+    $("privateImageInput").value = ""; // مسح الملف عند الخطأ
+  } finally {
+    uploadRunning = false;
+  }
+}
+
+// زر اختيار الصورة
+if ($("privateImageBtn")) {
+    $("privateImageBtn").onclick = () => {
+        if (uploadRunning) return;
+        $("privateImageInput").click();
+    };
+}
+
+// عند اختيار ملف
+if ($("privateImageInput")) {
+    $("privateImageInput").onchange = (event) => {
+        const file = event.target.files[0];
+        if (file && currentUser && currentPrivateChat) {
+            uploadAndSendImage(file);
+        }
+    };
 }
 
 // إرسال رسالة عامة
@@ -913,33 +1021,44 @@ $("sendBtn").onclick = async () => {
   }
 };
 
-// إرسال رسالة خاصة
+// تعديل زر إرسال النص فقط (سواء مع صورة مختارة أو بدونها)
 $("sendPrivateBtn").onclick = async () => {
-  const text = $("privateMessageInput").value.trim();
+    const text = $("privateMessageInput").value.trim();
+    const file = $("privateImageInput") ? $("privateImageInput").files[0] : null;
 
-  if (!text || !currentUser || !currentPrivateChat) return;
+    if (!currentUser || !currentPrivateChat) return;
 
-  try {
-    await push(
-      ref(db, "privateChats/" + currentPrivateChat + "/messages"),
-      {
-        uid: currentUser.uid,
-        name: currentName,
-        text: text,
-        time: Date.now()
-      }
-    );
+    // إذا كان في ملف مختار، نستخدم دالة الرفع
+    if (file) {
+        uploadAndSendImage(file);
+        return;
+    }
 
-    await update(ref(db, "publicProfiles/" + currentUser.uid), {
-      lastSeen: Date.now()
-    });
+    // إذا كان نص فقط
+    if (!text) return;
 
-    $("privateMessageInput").value = "";
-    showChatNotice("");
+    try {
+        const timestamp = Date.now();
+        await push(
+          ref(db, "privateChats/" + currentPrivateChat + "/messages"),
+          {
+            uid: currentUser.uid,
+            name: currentName,
+            text: text,
+            time: timestamp
+          }
+        );
 
-  } catch (error) {
-    showChatNotice("تعذر إرسال الرسالة: " + error.message);
-  }
+        await update(ref(db, "publicProfiles/" + currentUser.uid), {
+          lastSeen: timestamp
+        });
+
+        $("privateMessageInput").value = "";
+        showChatNotice("");
+
+    } catch (error) {
+        showChatNotice("تعذر إرسال الرسالة: " + error.message);
+    }
 };
 
 // الإرسال بزر Enter
@@ -987,4 +1106,4 @@ $("logoutBtn").onclick = async () => {
   }
 };
 
-console.log("ALJOKER SCRIPT WORKING");
+console.log("ALJOKER SCRIPT WITH IMAGE UPLOAD WORKING");
