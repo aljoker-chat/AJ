@@ -53,7 +53,6 @@ let profileSaving = false;
 let loginRunning = false;
 let sendingPrivateImage = false;
 
-// إنشاء معرف دخول من الاسم
 function makeLoginEmail(name) {
   let hash = 2166136261;
   const value = name.trim().toLowerCase();
@@ -66,7 +65,6 @@ function makeLoginEmail(name) {
   return "joker" + (hash >>> 0).toString(16) + "@aljoker-login.com";
 }
 
-// التنبيهات
 function showMessage(text) {
   if ($("message")) $("message").textContent = text;
 }
@@ -75,7 +73,6 @@ function showChatNotice(text) {
   if ($("chatNotice")) $("chatNotice").textContent = text;
 }
 
-// التنقل
 function showPage(page) {
   if ($("onlinePage")) $("onlinePage").hidden = page !== "online";
   if ($("privatePage")) $("privatePage").hidden = page !== "private";
@@ -99,7 +96,6 @@ if ($("backToPrivateBtn")) {
   };
 }
 
-// إيقاف المستمعين
 function stopAllListeners() {
   if (stopMessages) stopMessages();
   if (stopOnlineUsers) stopOnlineUsers();
@@ -112,7 +108,6 @@ function stopAllListeners() {
   stopPrivateMessages = null;
 }
 
-// تحويل وضغط الصورة إلى Base64
 function compressImageToBase64(file, maxWidth = 700, quality = 0.6) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -136,8 +131,7 @@ function compressImageToBase64(file, maxWidth = 700, quality = 0.6) {
         const ctx = canvas.getContext("2d");
         ctx.drawImage(img, 0, 0, width, height);
 
-        const base64 = canvas.toDataURL("image/jpeg", quality);
-        resolve(base64);
+        resolve(canvas.toDataURL("image/jpeg", quality));
       };
 
       img.onerror = () => reject(new Error("تعذر قراءة الصورة"));
@@ -149,7 +143,6 @@ function compressImageToBase64(file, maxWidth = 700, quality = 0.6) {
   });
 }
 
-// إنشاء حساب جديد
 if ($("saveProfileBtn")) {
   $("saveProfileBtn").onclick = async () => {
     if (profileSaving) return;
@@ -238,7 +231,6 @@ if ($("saveProfileBtn")) {
   };
 }
 
-// تسجيل الدخول لحساب موجود
 if ($("loginBtn")) {
   $("loginBtn").onclick = async () => {
     if (loginRunning) return;
@@ -297,7 +289,6 @@ if ($("loginBtn")) {
   };
 }
 
-// متابعة حالة الحساب
 onAuthStateChanged(auth, async user => {
   currentUser = user;
 
@@ -331,7 +322,6 @@ onAuthStateChanged(auth, async user => {
   }
 });
 
-// تشغيل الشات
 async function startChat(user) {
   if (activeChatUid === user.uid) return;
 
@@ -350,7 +340,6 @@ async function startChat(user) {
     if ($("welcome")) {
       $("welcome").textContent = "أهلاً يا " + currentName;
 
-      // زر تأمين الحساب بكلمة سر
       if (!$("secureAccountBtn")) {
         const secureBtn = document.createElement("button");
         secureBtn.id = "secureAccountBtn";
@@ -398,7 +387,6 @@ async function startChat(user) {
 
     showPage("online");
 
-    // الأعضاء المتصلون
     if ($("onlineUsers")) {
       stopOnlineUsers = onValue(
         ref(db, "publicProfiles"),
@@ -449,7 +437,6 @@ async function startChat(user) {
       );
     }
 
-    // المحادثات الخاصة
     if ($("privateChatsList")) {
       stopPrivateChats = onValue(
         ref(db, "userChats/" + user.uid),
@@ -483,7 +470,6 @@ async function startChat(user) {
       );
     }
 
-    // الرسائل العامة
     if ($("messages")) {
       $("messages").innerHTML = "";
 
@@ -518,7 +504,6 @@ async function startChat(user) {
   }
 }
 
-// فتح محادثة خاصة
 async function openPrivateChat(otherUid, otherName) {
   if (!currentUser || otherUid === currentUser.uid) return;
 
@@ -606,7 +591,6 @@ async function openPrivateChat(otherUid, otherName) {
   }
 }
 
-// إرسال رسالة عامة
 if ($("sendBtn")) {
   $("sendBtn").onclick = async () => {
     const text = $("messageInput").value.trim();
@@ -629,7 +613,6 @@ if ($("sendBtn")) {
   };
 }
 
-// إرسال رسالة خاصة نصية
 if ($("sendPrivateBtn")) {
   $("sendPrivateBtn").onclick = async () => {
     const text = $("privateMessageInput").value.trim();
@@ -656,7 +639,6 @@ if ($("sendPrivateBtn")) {
   };
 }
 
-// إرسال صورة في الشات الخاص بدون Storage
 if ($("privateImageBtn") && $("privateImageInput")) {
   $("privateImageBtn").onclick = () => {
     if (!currentUser || !currentPrivateChat || sendingPrivateImage) return;
@@ -709,7 +691,6 @@ if ($("privateImageBtn") && $("privateImageInput")) {
   };
 }
 
-// الإرسال بزر Enter
 if ($("messageInput")) {
   $("messageInput").addEventListener("keydown", event => {
     if (event.key === "Enter") {
@@ -726,7 +707,6 @@ if ($("privateMessageInput")) {
   });
 }
 
-// تسجيل الخروج
 if ($("logoutBtn")) {
   $("logoutBtn").onclick = async () => {
     if (!currentUser) return;
@@ -757,62 +737,3 @@ if ($("logoutBtn")) {
 }
 
 console.log("ALJOKER SCRIPT WORKING");
-
-// تحويل وضغط الصورة قبل إرسالها إلى Realtime Database
-function compressImageToBase64(file, maxWidth = 800, quality = 0.65) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-
-    reader.onload = (event) => {
-      const img = new Image();
-      img.onload = () => {
-        let width = img.width;
-        let height = img.height;
-
-        if (width > maxWidth) {
-          height = Math.round((height * maxWidth) / width);
-          width = maxWidth;
-        }
-
-        const canvas = document.createElement("canvas");
-        canvas.width = width;
-        canvas.height = height;
-
-        const ctx = canvas.getContext("2d");
-        ctx.drawImage(img, 0, 0, width, height);
-
-        // إخراج الصورة بصيغة JPEG مضغوطة لتقليل حجم النص في قاعدة البيانات
-        const compressedBase64 = canvas.toDataURL("image/jpeg", quality);
-        resolve(compressedBase64);
-      };
-
-      img.onerror = () => reject(new Error("تعذر قراءة الصورة."));
-      img.src = event.target.result;
-    };
-
-    reader.onerror = () => reject(new Error("فشل تحميل الملف."));
-    reader.readAsDataURL(file);
-  });
-}
-
-// مثال على إرسال الصورة داخل محادثة خاصة في Realtime Database
-async function sendPrivateCompressedImage(dbRef, senderName, file) {
-  if (!file || !file.type.startsWith("image/")) {
-    throw new Error("من فضلك اختر ملف صورة صحيح.");
-  }
-
-  // حد أقصى للملف الأصلي قبل الضغط (مثلاً 8 ميجابايت)
-  const maxBytes = 8 * 1024 * 1024;
-  if (file.size > maxBytes) {
-    throw new Error("حجم الصورة كبير جداً، اختر صورة أصغر.");
-  }
-
-  const imageDataUrl = await compressImageToBase64(file, 800, 0.65);
-
-  await dbRef.push({
-    sender: senderName,
-    type: "image",
-    imageData: imageDataUrl,
-    createdAt: Date.now()
-  });
-}
