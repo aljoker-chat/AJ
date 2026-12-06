@@ -403,11 +403,13 @@ async function startChat(user) {
 
           const username = document.createElement("span");
           username.className = "online-name";
-
-          username.textContent =
-            (data.name || "عضو") +
-            (data.age ? " (" + data.age + " سنة)" : " (السن غير محدد)") +
-            (uid === user.uid ? " (أنت)" : "");
+username.textContent =
+(uid === OWNER_UID
+? "♠ ALJOKER ♠ 🃏🖤 👑 صاحب الموق"
+: (data.name || "عضو")) +
+(data.age ? " (" + data.age + " سنة)" : " (السن غير محدد)") +
+(uid === user.uid ? " (أنت)" : "");
+          
 
           row.append(dot, username);
 
