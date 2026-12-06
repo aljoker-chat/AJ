@@ -17,6 +17,7 @@ import {
   set,
   get,
   update,
+  remove,
   onValue,
   onChildAdded,
   onDisconnect
@@ -42,8 +43,10 @@ const $ = id => document.getElementById(id);
 let currentUser = null;
 let currentName = "";
 let currentPrivateChat = null;
+let currentPrivateOtherUid = null;
 let activeChatUid = null;
 const OWNER_UID = "AG5UvSwpqhZC9x9ncbRKOfp0qFu2";
+
 let stopMessages = null;
 let stopOnlineUsers = null;
 let stopPrivateChats = null;
@@ -52,6 +55,7 @@ let stopPrivateMessages = null;
 let profileSaving = false;
 let loginRunning = false;
 let sendingPrivateImage = false;
+let selectedBroadcastUids = new Set();
 
 function makeLoginEmail(name) {
   let hash = 2166136261;
@@ -73,6 +77,10 @@ function showChatNotice(text) {
   if ($("chatNotice")) $("chatNotice").textContent = text;
 }
 
+function showPrivateStatus(text) {
+  if ($("privateChatStatus")) $("privateChatStatus").textContent = text;
+}
+
 function showPage(page) {
   if ($("onlinePage")) $("onlinePage").hidden = page !== "online";
   if ($("privatePage")) $("privatePage").hidden = page !== "private";
@@ -92,6 +100,8 @@ if ($("backToPrivateBtn")) {
     }
 
     currentPrivateChat = null;
+    currentPrivateOtherUid = null;
+    showPrivateStatus("");
     showPage("private");
   };
 }
@@ -108,6 +118,7 @@ function stopAllListeners() {
   stopPrivateMessages = null;
 }
 
+// ضغط الصورة وتحويلها إلى Base64 بدون Firebase Storage
 function compressImageToBase64(file, maxWidth = 700, quality = 0.6) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -143,13 +154,15 @@ function compressImageToBase64(file, maxWidth = 700, quality = 0.6) {
   });
 }
 
+// إنشاء حساب جديد
 if ($("saveProfileBtn")) {
   $("saveProfileBtn").onclick = async () => {
     if (profileSaving) return;
 
-    const name = $("name").value.trim();
-    const age = Number($("age").value);
-    const password = $("password").value;
+    const name = $("name") ? $("name").value.trim() : "";
+    const age = $("age") ? Number($("age").value) : 0;
+    const gender = $("gender") ? $("gender").value : "";
+    const password = $("password") ? $("password").value : "";
 
     if (!name) {
       showMessage("اكتب اسمك الأول");
@@ -192,6 +205,7 @@ if ($("saveProfileBtn")) {
       await set(ref(db, "publicProfiles/" + currentUser.uid), {
         name: name,
         age: age,
+        gender: gender || "",
         online: false
       });
 
@@ -199,21 +213,22 @@ if ($("saveProfileBtn")) {
       const oldPrivateUser = await get(privateUserRef);
 
       if (oldPrivateUser.exists()) {
-        await update(privateUserRef, { age: age });
+        await update(privateUserRef, { age: age, gender: gender || "" });
       } else {
         await set(privateUserRef, {
           age: age,
+          gender: gender || "",
           createdAt: Date.now()
         });
       }
 
-      $("authSection").hidden = true;
-      $("chatSection").hidden = false;
+      if ($("authSection")) $("authSection").hidden = true;
+      if ($("chatSection")) $("chatSection").hidden = false;
 
       await startChat(currentUser);
 
       showMessage("");
-      $("password").value = "";
+      if ($("password")) $("password").value = "";
     } catch (error) {
       if (error.code === "auth/credential-already-in-use") {
         showMessage("اسم المستخدم مستخدم بالفعل");
@@ -231,12 +246,13 @@ if ($("saveProfileBtn")) {
   };
 }
 
+// تسجيل الدخول لحساب موجود
 if ($("loginBtn")) {
   $("loginBtn").onclick = async () => {
     if (loginRunning) return;
 
-    const name = $("name").value.trim();
-    const password = $("password").value;
+    const name = $("name") ? $("name").value.trim() : "";
+    const password = $("password") ? $("password").value : "";
 
     if (!name) {
       showMessage("اكتب اسم المستخدم");
@@ -265,12 +281,12 @@ if ($("loginBtn")) {
 
       currentName = snapshot.val().name;
 
-      $("authSection").hidden = true;
-      $("chatSection").hidden = false;
+      if ($("authSection")) $("authSection").hidden = true;
+      if ($("chatSection")) $("chatSection").hidden = false;
 
       await startChat(currentUser);
 
-      $("password").value = "";
+      if ($("password")) $("password").value = "";
       showMessage("");
     } catch (error) {
       if (
@@ -289,12 +305,14 @@ if ($("loginBtn")) {
   };
 }
 
+// متابعة حالة الحساب
 onAuthStateChanged(auth, async user => {
   currentUser = user;
 
   stopAllListeners();
   activeChatUid = null;
   currentPrivateChat = null;
+  currentPrivateOtherUid = null;
 
   if (!user) {
     if ($("authSection")) $("authSection").hidden = false;
@@ -322,6 +340,7 @@ onAuthStateChanged(auth, async user => {
   }
 });
 
+// تشغيل الشات
 async function startChat(user) {
   if (activeChatUid === user.uid) return;
 
@@ -332,10 +351,11 @@ async function startChat(user) {
     const onlineRef = ref(db, "publicProfiles/" + user.uid + "/online");
 
     await onDisconnect(onlineRef).set(false);
+    await update(userRef, { online: true });
 
-    await update(userRef, {
-      online: true
-    });
+    if ($("clearPublicChatBtn")) {
+      $("clearPublicChatBtn").hidden = user.uid !== OWNER_UID;
+    }
 
     if ($("welcome")) {
       $("welcome").textContent = "أهلاً يا " + currentName;
@@ -387,12 +407,14 @@ async function startChat(user) {
 
     showPage("online");
 
+    // الأعضاء المتصلون + قائمة الإرسال الجماعي
     if ($("onlineUsers")) {
       stopOnlineUsers = onValue(
         ref(db, "publicProfiles"),
         snapshot => {
           const users = snapshot.val() || {};
           $("onlineUsers").innerHTML = "";
+          if ($("broadcastTargets")) $("broadcastTargets").innerHTML = "";
 
           let count = 0;
 
@@ -424,6 +446,28 @@ async function startChat(user) {
               row.onclick = () => {
                 openPrivateChat(uid, data.name || "عضو");
               };
+
+              if ($("broadcastTargets")) {
+                const label = document.createElement("label");
+                label.className = "broadcast-target-item";
+
+                const checkbox = document.createElement("input");
+                checkbox.type = "checkbox";
+                checkbox.checked = selectedBroadcastUids.has(uid);
+                checkbox.onchange = () => {
+                  if (checkbox.checked) {
+                    selectedBroadcastUids.add(uid);
+                  } else {
+                    selectedBroadcastUids.delete(uid);
+                  }
+                };
+
+                const span = document.createElement("span");
+                span.textContent = data.name || "عضو";
+
+                label.append(checkbox, span);
+                $("broadcastTargets").appendChild(label);
+              }
             }
 
             $("onlineUsers").appendChild(row);
@@ -437,6 +481,7 @@ async function startChat(user) {
       );
     }
 
+    // المحادثات الخاصة
     if ($("privateChatsList")) {
       stopPrivateChats = onValue(
         ref(db, "userChats/" + user.uid),
@@ -470,6 +515,7 @@ async function startChat(user) {
       );
     }
 
+    // الرسائل العامة
     if ($("messages")) {
       $("messages").innerHTML = "";
 
@@ -504,11 +550,12 @@ async function startChat(user) {
   }
 }
 
+// فتح محادثة خاصة
 async function openPrivateChat(otherUid, otherName) {
   if (!currentUser || otherUid === currentUser.uid) return;
 
   try {
-    showChatNotice("جاري فتح المحادثة...");
+    showPrivateStatus("جاري فتح المحادثة...");
 
     const myUid = currentUser.uid;
     const chatId = [myUid, otherUid].sort().join("_");
@@ -539,6 +586,7 @@ async function openPrivateChat(otherUid, otherName) {
     }
 
     currentPrivateChat = chatId;
+    currentPrivateOtherUid = otherUid;
 
     if ($("privateChatTitle")) {
       $("privateChatTitle").textContent = "محادثة مع " + otherName;
@@ -580,20 +628,109 @@ async function openPrivateChat(otherUid, otherName) {
         }
 
         $("privateMessages").appendChild(div);
+        if ($("privateMessagesContainer")) {
+          $("privateMessagesContainer").scrollTop =
+            $("privateMessagesContainer").scrollHeight;
+        }
         $("privateMessages").scrollTop = $("privateMessages").scrollHeight;
       },
-      error => showChatNotice(error.message)
+      error => showPrivateStatus(error.message)
     );
 
-    showChatNotice("");
+    showPrivateStatus("");
   } catch (error) {
-    showChatNotice("تعذر فتح المحادثة: " + error.message);
+    showPrivateStatus("تعذر فتح المحادثة: " + error.message);
   }
 }
 
+// مسح المحادثة الخاصة الحالية
+if ($("deleteCurrentPrivateBtn")) {
+  $("deleteCurrentPrivateBtn").onclick = async () => {
+    if (!currentUser || !currentPrivateChat) return;
+
+    const confirmed = confirm("هل تريد مسح رسائل هذه المحادثة الخاصة؟");
+    if (!confirmed) return;
+
+    try {
+      await remove(ref(db, "privateChats/" + currentPrivateChat + "/messages"));
+      if ($("privateMessages")) $("privateMessages").innerHTML = "";
+      showPrivateStatus("تم مسح المحادثة");
+    } catch (error) {
+      showPrivateStatus("تعذر مسح المحادثة: " + error.message);
+    }
+  };
+}
+
+// مسح الشات العام (للمالك فقط)
+if ($("clearPublicChatBtn")) {
+  $("clearPublicChatBtn").onclick = async () => {
+    if (!currentUser || currentUser.uid !== OWNER_UID) return;
+
+    const confirmed = confirm("هل تريد مسح جميع رسائل الشات العام؟");
+    if (!confirmed) return;
+
+    try {
+      await remove(ref(db, "messages"));
+      if ($("messages")) $("messages").innerHTML = "";
+      showChatNotice("تم مسح الشات العام");
+    } catch (error) {
+      showChatNotice("تعذر مسح الشات العام: " + error.message);
+    }
+  };
+}
+
+// إرسال جماعي للأعضاء المحددين
+if ($("sendBroadcastBtn")) {
+  $("sendBroadcastBtn").onclick = async () => {
+    if (!currentUser || !$("broadcastInput")) return;
+    const text = $("broadcastInput").value.trim();
+    if (!text) return;
+
+    if (selectedBroadcastUids.size === 0) {
+      if ($("broadcastStatus")) {
+        $("broadcastStatus").textContent = "اختر عضواً واحداً على الأقل أولاً";
+      }
+      return;
+    }
+
+    try {
+      for (const targetUid of selectedBroadcastUids) {
+        if (targetUid === currentUser.uid) continue;
+        const chatId = [currentUser.uid, targetUid].sort().join("_");
+
+        await update(ref(db, "privateChats/" + chatId), {
+          members: {
+            [currentUser.uid]: true,
+            [targetUid]: true
+          },
+          updatedAt: Date.now()
+        });
+
+        await push(ref(db, "privateChats/" + chatId + "/messages"), {
+          uid: currentUser.uid,
+          name: currentName,
+          type: "text",
+          text: text,
+          time: Date.now()
+        });
+      }
+
+      $("broadcastInput").value = "";
+      if ($("broadcastStatus")) {
+        $("broadcastStatus").textContent = "تم إرسال الرسالة الجماعية بنجاح";
+      }
+    } catch (error) {
+      if ($("broadcastStatus")) {
+        $("broadcastStatus").textContent = "تعذر الإرسال الجماعي: " + error.message;
+      }
+    }
+  };
+}
+
+// إرسال رسالة عامة
 if ($("sendBtn")) {
   $("sendBtn").onclick = async () => {
-    const text = $("messageInput").value.trim();
+    const text = $("messageInput") ? $("messageInput").value.trim() : "";
 
     if (!text || !currentUser) return;
 
@@ -605,7 +742,7 @@ if ($("sendBtn")) {
         time: Date.now()
       });
 
-      $("messageInput").value = "";
+      if ($("messageInput")) $("messageInput").value = "";
       showChatNotice("");
     } catch (error) {
       showChatNotice(error.message);
@@ -613,9 +750,12 @@ if ($("sendBtn")) {
   };
 }
 
+// إرسال رسالة خاصة نصية
 if ($("sendPrivateBtn")) {
   $("sendPrivateBtn").onclick = async () => {
-    const text = $("privateMessageInput").value.trim();
+    const text = $("privateMessageInput")
+      ? $("privateMessageInput").value.trim()
+      : "";
 
     if (!text || !currentUser || !currentPrivateChat) return;
 
@@ -631,14 +771,15 @@ if ($("sendPrivateBtn")) {
         }
       );
 
-      $("privateMessageInput").value = "";
-      showChatNotice("");
+      if ($("privateMessageInput")) $("privateMessageInput").value = "";
+      showPrivateStatus("");
     } catch (error) {
-      showChatNotice("تعذر إرسال الرسالة: " + error.message);
+      showPrivateStatus("تعذر إرسال الرسالة: " + error.message);
     }
   };
 }
 
+// إرسال صورة في الشات الخاص بدون Firebase Storage
 if ($("privateImageBtn") && $("privateImageInput")) {
   $("privateImageBtn").onclick = () => {
     if (!currentUser || !currentPrivateChat || sendingPrivateImage) return;
@@ -654,18 +795,18 @@ if ($("privateImageBtn") && $("privateImageInput")) {
     }
 
     if (!file.type.startsWith("image/")) {
-      showChatNotice("اختر ملف صورة صحيح");
+      showPrivateStatus("اختر ملف صورة صحيح");
       return;
     }
 
     if (file.size > 6 * 1024 * 1024) {
-      showChatNotice("حجم الصورة كبير، اختر صورة أصغر");
+      showPrivateStatus("حجم الصورة كبير، اختر صورة أصغر");
       return;
     }
 
     sendingPrivateImage = true;
     $("privateImageBtn").disabled = true;
-    showChatNotice("جاري ضغط وإرسال الصورة...");
+    showPrivateStatus("جاري ضغط وإرسال الصورة...");
 
     try {
       const imageData = await compressImageToBase64(file, 700, 0.6);
@@ -681,9 +822,9 @@ if ($("privateImageBtn") && $("privateImageInput")) {
         }
       );
 
-      showChatNotice("");
+      showPrivateStatus("");
     } catch (error) {
-      showChatNotice("تعذر إرسال الصورة: " + error.message);
+      showPrivateStatus("تعذر إرسال الصورة: " + error.message);
     } finally {
       sendingPrivateImage = false;
       if ($("privateImageBtn")) $("privateImageBtn").disabled = false;
@@ -691,9 +832,10 @@ if ($("privateImageBtn") && $("privateImageInput")) {
   };
 }
 
+// الإرسال بزر Enter
 if ($("messageInput")) {
   $("messageInput").addEventListener("keydown", event => {
-    if (event.key === "Enter") {
+    if (event.key === "Enter" && $("sendBtn")) {
       $("sendBtn").click();
     }
   });
@@ -701,12 +843,13 @@ if ($("messageInput")) {
 
 if ($("privateMessageInput")) {
   $("privateMessageInput").addEventListener("keydown", event => {
-    if (event.key === "Enter") {
+    if (event.key === "Enter" && $("sendPrivateBtn")) {
       $("sendPrivateBtn").click();
     }
   });
 }
 
+// تسجيل الخروج
 if ($("logoutBtn")) {
   $("logoutBtn").onclick = async () => {
     if (!currentUser) return;
