@@ -363,3 +363,6 @@ button:disabled {
   background: #2b1d24;
   border-color: #ef4444;
 }
+[hidden] {
+  display: none !important;
+}
