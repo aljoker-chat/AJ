@@ -44,7 +44,7 @@ let currentUser = null;
 let currentName = "";
 let currentPrivateChat = null;
 let activeChatUid = null;
-
+const OWNER_UID = "AG5UvSwpqhZC9x9ncbRKOfp0qFu2";
 let stopMessages = null;
 let stopOnlineUsers = null;
 let stopPrivateChats = null;
