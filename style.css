@@ -401,3 +401,64 @@ button:disabled {
   margin-top: 4px;
   text-align: left;
 }
+/* تنسيق وقت الرسالة */
+.message-time {
+  display: block;
+  font-size: 0.75rem;
+  color: #94a3b8;
+  margin-top: 5px;
+  text-align: left;
+}
+
+/* تنسيق آخر ظهور وحالة المستخدم */
+.user-presence {
+  font-size: 0.82rem;
+  color: #a5b4fc;
+  margin-inline-start: 6px;
+}
+
+/* نافذة تكبير الصورة على الشاشة */
+.image-lightbox {
+  position: fixed;
+  inset: 0;
+  background: rgba(5, 5, 10, 0.92);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  z-index: 9999;
+}
+
+.image-lightbox[hidden] {
+  display: none;
+}
+
+.lightbox-img {
+  max-width: 95vw;
+  max-height: 88vh;
+  border-radius: 12px;
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.85);
+  border: 1px solid #3f3f5e;
+  object-fit: contain;
+}
+
+.lightbox-close {
+  position: fixed;
+  top: 16px;
+  left: 16px;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: #242438;
+  border: 1px solid #47476b;
+  color: #ffffff;
+  font-size: 1.1rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 10000;
+}
+
+.lightbox-close:hover {
+  background: #353552;
+}
