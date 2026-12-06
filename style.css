@@ -497,3 +497,6 @@ button:disabled {
   from { transform: scale(1); }
   to   { transform: scale(1.02); }
 }
+[hidden] {
+  display: none !important;
+}
