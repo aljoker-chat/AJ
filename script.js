@@ -825,3 +825,99 @@ $("logoutBtn").onclick = async () => {
 };
 
 console.log("ALJOKER SCRIPT WORKING");
+/* تمييز الولد والبنت في قائمة المتصلين وعنوان الخاص */
+.gender-male .online-name,
+.online-name.gender-male {
+  color: #38bdf8; /* أزرق للولد */
+}
+
+.gender-female .online-name,
+.online-name.gender-female {
+  color: #f472b6; /* وردي للبنت */
+}
+
+/* حالة الاتصال وآخر ظهور في الدردشة الخاصة */
+#privateChatStatus {
+  font-size: 0.85rem;
+  color: #94a3b8;
+  margin-top: 4px;
+  margin-bottom: 10px;
+}
+
+#privateChatStatus.is-online {
+  color: #22c55e;
+  font-weight: 600;
+}
+
+/* وقت إرسال الرسالة */
+.message-time {
+  font-size: 0.75rem;
+  color: #94a3b8;
+  margin-inline-start: 6px;
+  white-space: nowrap;
+}
+
+/* صف المحادثة الخاصة وزر المسح من القائمة */
+.private-chat-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.private-chat-row .private-chat-item {
+  flex: 1;
+  text-align: start;
+}
+
+.delete-private-chat-btn {
+  background-color: #dc2626;
+  color: #ffffff;
+  border: none;
+  border-radius: 8px;
+  padding: 8px 12px;
+  font-size: 0.85rem;
+  cursor: pointer;
+  transition: background-color 0.2s ease, transform 0.1s ease;
+}
+
+.delete-private-chat-btn:hover {
+  background-color: #b91c1c;
+}
+
+.delete-private-chat-btn:active {
+  transform: scale(0.97);
+}
+
+/* زر مسح المحادثة داخل صفحة الشات الخاص */
+#deleteCurrentPrivateBtn {
+  background-color: #ef4444;
+  color: #ffffff;
+  border: none;
+  border-radius: 8px;
+  padding: 6px 12px;
+  font-size: 0.85rem;
+  cursor: pointer;
+  margin-inline-start: 8px;
+}
+
+#deleteCurrentPrivateBtn:hover {
+  background-color: #dc2626;
+}
+
+/* زر مسح الشات العام (للمالك) */
+#clearPublicChatBtn {
+  background-color: #991b1b;
+  color: #ffffff;
+  border: 1px solid #f87171;
+  border-radius: 8px;
+  padding: 8px 14px;
+  font-size: 0.85rem;
+  cursor: pointer;
+  margin-bottom: 10px;
+}
+
+#clearPublicChatBtn:hover {
+  background-color: #7f1d1d;
+}
