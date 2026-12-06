@@ -89,9 +89,20 @@
     </div>
     <h3 id="privateChatTitle">المحادثة الخاصة</h3>
     <div id="privateChatStatus"></div>
-    <div id="privateMessages"></div>
+    
+    <!-- تم تغيير الـ ID هنا من privateMessages إلى privateMessagesContainer -->
+    <!-- وأضفنا class messages-container لتنسيق الحاوية -->
+    <div id="privateMessagesContainer" class="messages-container">
+        <div id="privateMessages"></div>
+    </div>
 
-    <div class="send">
+    <!-- تم إضافة class private-send-area لتنسيق منطقة الإرسال في الخاص -->
+    <div class="send private-send-area">
+      <!-- إضافة زر اختيار الصور هنا (مخفي) -->
+      <input type="file" id="privateImageInput" accept="image/*" style="display: none;">
+      <!-- إضافة زر ظاهر لفتح ملف الصورة -->
+      <button id="privateImageBtn" type="button" class="icon-btn">🖼️</button>
+
       <input id="privateMessageInput" placeholder="اكتب رسالتك الخاصة...">
       <button id="sendPrivateBtn">إرسال</button>
     </div>
