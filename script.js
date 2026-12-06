@@ -1,4 +1,3 @@
-
 import { initializeApp } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-app.js";
 
 import {
@@ -18,9 +17,11 @@ import {
   set,
   get,
   update,
+  remove,
   onValue,
   onChildAdded,
-  onDisconnect
+  onDisconnect,
+  serverTimestamp
 } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-database.js";
 
 const firebaseConfig = {
@@ -45,10 +46,12 @@ let currentName = "";
 let currentPrivateChat = null;
 let activeChatUid = null;
 const OWNER_UID = "AG5UvSwpqhZC9x9ncbRKOfp0qFu2";
+
 let stopMessages = null;
 let stopOnlineUsers = null;
 let stopPrivateChats = null;
 let stopPrivateMessages = null;
+let stopOtherStatus = null;
 
 let profileSaving = false;
 let loginRunning = false;
@@ -75,6 +78,24 @@ function showChatNotice(text) {
   $("chatNotice").textContent = text;
 }
 
+// تنسيق الوقت
+function formatTime(timestamp) {
+  if (!timestamp) return "";
+  const date = new Date(timestamp);
+  if (Number.isNaN(date.getTime())) return "";
+  return date.toLocaleTimeString("ar-EG", {
+    hour: "2-digit",
+    minute: "2-digit"
+  });
+}
+
+// رمز تمييز النوع
+function getGenderBadge(gender) {
+  if (gender === "male") return " ♂";
+  if (gender === "female") return " ♀";
+  return "";
+}
+
 // التنقل
 function showPage(page) {
   $("onlinePage").hidden = page !== "online";
@@ -83,16 +104,23 @@ function showPage(page) {
   $("publicPage").hidden = page !== "public";
 }
 
+function clearPrivateChatListener() {
+  if (stopPrivateMessages) {
+    stopPrivateMessages();
+    stopPrivateMessages = null;
+  }
+  if (stopOtherStatus) {
+    stopOtherStatus();
+    stopOtherStatus = null;
+  }
+}
+
 $("onlineTab").onclick = () => showPage("online");
 $("privateTab").onclick = () => showPage("private");
 $("publicTab").onclick = () => showPage("public");
 
 $("backToPrivateBtn").onclick = () => {
-  if (stopPrivateMessages) {
-    stopPrivateMessages();
-    stopPrivateMessages = null;
-  }
-
+  clearPrivateChatListener();
   currentPrivateChat = null;
   showPage("private");
 };
@@ -102,12 +130,11 @@ function stopAllListeners() {
   if (stopMessages) stopMessages();
   if (stopOnlineUsers) stopOnlineUsers();
   if (stopPrivateChats) stopPrivateChats();
-  if (stopPrivateMessages) stopPrivateMessages();
+  clearPrivateChatListener();
 
   stopMessages = null;
   stopOnlineUsers = null;
   stopPrivateChats = null;
-  stopPrivateMessages = null;
 }
 
 // إنشاء حساب جديد
@@ -116,6 +143,7 @@ $("saveProfileBtn").onclick = async () => {
 
   const name = $("name").value.trim();
   const age = Number($("age").value);
+  const gender = $("gender") ? $("gender").value : "";
   const password = $("password").value;
 
   if (!name) {
@@ -125,6 +153,11 @@ $("saveProfileBtn").onclick = async () => {
 
   if (!Number.isInteger(age) || age < 1 || age > 120) {
     showMessage("اكتب عمرك بشكل صحيح");
+    return;
+  }
+
+  if ($("gender") && !gender) {
+    showMessage("اختر النوع (ذكر أو أنثى)");
     return;
   }
 
@@ -163,7 +196,9 @@ $("saveProfileBtn").onclick = async () => {
     await set(ref(db, "publicProfiles/" + currentUser.uid), {
       name: name,
       age: age,
-      online: false
+      gender: gender || "",
+      online: false,
+      lastSeen: Date.now()
     });
 
     const privateUserRef = ref(
@@ -321,14 +356,25 @@ async function startChat(user) {
       db,
       "publicProfiles/" + user.uid + "/online"
     );
+    const lastSeenRef = ref(
+      db,
+      "publicProfiles/" + user.uid + "/lastSeen"
+    );
 
     await onDisconnect(onlineRef).set(false);
+    await onDisconnect(lastSeenRef).set(serverTimestamp());
 
     await update(userRef, {
-      online: true
+      online: true,
+      lastSeen: Date.now()
     });
 
     $("welcome").textContent = "أهلاً يا " + currentName;
+
+    // إظهار زر مسح العام لصاحب الموقع فقط
+    if ($("clearPublicChatBtn")) {
+      $("clearPublicChatBtn").hidden = user.uid !== OWNER_UID;
+    }
 
     // زر تأمين الحساب بكلمة سر
     if (!$("secureAccountBtn")) {
@@ -377,7 +423,6 @@ async function startChat(user) {
       };
     }
 
-
     showPage("online");
 
     // الأعضاء المتصلون
@@ -397,19 +442,22 @@ async function startChat(user) {
 
           const row = document.createElement("div");
           row.className = "online-user";
+          if (data.gender === "male") row.classList.add("gender-male");
+          if (data.gender === "female") row.classList.add("gender-female");
 
           const dot = document.createElement("span");
           dot.className = "online-dot";
 
+          const badge = getGenderBadge(data.gender);
           const username = document.createElement("span");
           username.className = "online-name";
-username.textContent =
-(uid === OWNER_UID
-? "♠ ALJOKER ♠ 🃏🖤 👑 صاحب الموق"
-: (data.name || "عضو")) +
-(data.age ? " (" + data.age + " سنة)" : " (السن غير محدد)") +
-(uid === user.uid ? " (أنت)" : "");
-          
+          username.textContent =
+            (uid === OWNER_UID
+              ? "♠ ALJOKER ♠ 🃏🖤 👑 صاحب الموق"
+              : (data.name || "عضو")) +
+            badge +
+            (data.age ? " (" + data.age + " سنة)" : " (السن غير محدد)") +
+            (uid === user.uid ? " (أنت)" : "");
 
           row.append(dot, username);
 
@@ -429,10 +477,10 @@ username.textContent =
             "لا يوجد أعضاء متصلون حالياً";
         }
       },
-      error => showChatNotice(error.message)
+      error => showChatNotice("خطأ في جلب المتصلين: " + error.message)
     );
 
-    // المحادثات الخاصة
+    // المحادثات الخاصة (مع زر المسح من القائمة)
     stopPrivateChats = onValue(
       ref(db, "userChats/" + user.uid),
       snapshot => {
@@ -449,19 +497,49 @@ username.textContent =
         }
 
         entries.forEach(([chatId, data]) => {
-          const button = document.createElement("button");
+          const itemRow = document.createElement("div");
+          itemRow.className = "private-chat-row";
 
-          button.className = "private-chat-item";
-          button.textContent = "♠ " + (data.otherName || "عضو");
-
-          button.onclick = () => {
+          const openBtn = document.createElement("button");
+          openBtn.className = "private-chat-item";
+          openBtn.textContent = "♠ " + (data.otherName || "عضو");
+          openBtn.onclick = () => {
             openPrivateChat(
               data.otherUid,
               data.otherName || "عضو"
             );
           };
 
-          list.appendChild(button);
+          const deleteBtn = document.createElement("button");
+          deleteBtn.className = "delete-private-chat-btn";
+          deleteBtn.textContent = "🗑 مسح";
+          deleteBtn.onclick = async event => {
+            event.stopPropagation();
+
+            if (!currentUser) return;
+
+            const confirmed = confirm(
+              "هل تريد مسح محادثة " + (data.otherName || "هذا العضو") + " من الخاص؟"
+            );
+            if (!confirmed) return;
+
+            try {
+              await remove(ref(db, "userChats/" + currentUser.uid + "/" + chatId));
+
+              if (currentPrivateChat === chatId) {
+                clearPrivateChatListener();
+                currentPrivateChat = null;
+                showPage("private");
+              }
+
+              showChatNotice("تم مسح الشخص من قائمة الخاص");
+            } catch (error) {
+              showChatNotice("تعذر مسح المحادثة: " + error.message);
+            }
+          };
+
+          itemRow.append(openBtn, deleteBtn);
+          list.appendChild(itemRow);
         });
       },
       error => showChatNotice(error.message)
@@ -502,7 +580,49 @@ username.textContent =
   }
 }
 
-// فتح محادثة خاصة
+// مسح كل رسائل الشات العام (للمالك فقط)
+if ($("clearPublicChatBtn")) {
+  $("clearPublicChatBtn").onclick = async () => {
+    if (!currentUser || currentUser.uid !== OWNER_UID) return;
+
+    const ok = confirm("هل أنت متأكد من مسح كل رسائل الشات العام نهائياً؟");
+    if (!ok) return;
+
+    try {
+      await remove(ref(db, "messages"));
+      $("messages").innerHTML = "";
+      showChatNotice("تم مسح الشات العام بالكامل");
+    } catch (error) {
+      showChatNotice("تعذر مسح الشات العام: " + error.message);
+    }
+  };
+}
+
+// مسح المحادثة الحالية من جوه صفحة الدردشة الخاصة
+if ($("deleteCurrentPrivateBtn")) {
+  $("deleteCurrentPrivateBtn").onclick = async () => {
+    if (!currentUser || !currentPrivateChat) return;
+
+    const ok = confirm("هل تريد مسح هذه المحادثة من الخاص؟");
+    if (!ok) return;
+
+    try {
+      const chatIdToDelete = currentPrivateChat;
+
+      clearPrivateChatListener();
+      currentPrivateChat = null;
+
+      await remove(ref(db, "userChats/" + currentUser.uid + "/" + chatIdToDelete));
+
+      showPage("private");
+      showChatNotice("تم مسح المحادثة من قائمة الخاص");
+    } catch (error) {
+      showChatNotice("تعذر مسح المحادثة: " + error.message);
+    }
+  };
+}
+
+// فتح محادثة خاصة (مع النوع، آخر ظهور، ووقت كل رسالة)
 async function openPrivateChat(otherUid, otherName) {
   if (!currentUser || otherUid === currentUser.uid) return;
 
@@ -538,20 +658,41 @@ async function openPrivateChat(otherUid, otherName) {
       }
     );
 
-    if (stopPrivateMessages) {
-      stopPrivateMessages();
-      stopPrivateMessages = null;
-    }
-
+    clearPrivateChatListener();
     currentPrivateChat = chatId;
 
-    $("privateChatTitle").textContent =
-      "محادثة مع " + otherName;
-
+    $("privateChatTitle").textContent = "محادثة مع " + otherName;
+    if ($("privateChatStatus")) {
+      $("privateChatStatus").textContent = "";
+    }
     $("privateMessages").innerHTML = "";
 
     showPage("privateChat");
 
+    // متابعة حالة الاتصال وآخر ظهور للطرف الآخر
+    stopOtherStatus = onValue(
+      ref(db, "publicProfiles/" + otherUid),
+      snap => {
+        const profile = snap.val() || {};
+        const displayName = profile.name || otherName;
+        const badge = getGenderBadge(profile.gender);
+
+        $("privateChatTitle").textContent = "محادثة مع " + displayName + badge;
+
+        if ($("privateChatStatus")) {
+          if (profile.online === true) {
+            $("privateChatStatus").textContent = "متصل الآن";
+          } else if (profile.lastSeen) {
+            $("privateChatStatus").textContent = "آخر ظهور: " + formatTime(profile.lastSeen);
+          } else {
+            $("privateChatStatus").textContent = "غير متصل";
+          }
+        }
+      },
+      error => showChatNotice(error.message)
+    );
+
+    // رسائل الدردشة الخاصة مع وقت الإرسال
     stopPrivateMessages = onChildAdded(
       ref(db, "privateChats/" + chatId + "/messages"),
       snap => {
@@ -566,7 +707,12 @@ async function openPrivateChat(otherUid, otherName) {
 
         const content = document.createTextNode(data.text || "");
 
-        div.append(sender, content);
+        const timeSpan = document.createElement("span");
+        timeSpan.className = "message-time";
+        const formatted = formatTime(data.time);
+        timeSpan.textContent = formatted ? " (" + formatted + ")" : "";
+
+        div.append(sender, content, timeSpan);
         $("privateMessages").appendChild(div);
 
         $("privateMessages").scrollTop =
@@ -621,6 +767,10 @@ $("sendPrivateBtn").onclick = async () => {
       }
     );
 
+    await update(ref(db, "publicProfiles/" + currentUser.uid), {
+      lastSeen: Date.now()
+    });
+
     $("privateMessageInput").value = "";
     showChatNotice("");
 
@@ -660,10 +810,10 @@ $("logoutBtn").onclick = async () => {
   if (!confirmed) return;
 
   try {
-    await set(
-      ref(db, "publicProfiles/" + currentUser.uid + "/online"),
-      false
-    );
+    await update(ref(db, "publicProfiles/" + currentUser.uid), {
+      online: false,
+      lastSeen: Date.now()
+    });
 
     await signOut(auth);
 
