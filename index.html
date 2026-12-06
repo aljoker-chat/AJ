@@ -1,0 +1,93 @@
+
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>♠ ALJOKER ♠</title>
+<link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+<div class="app">
+
+<header>
+  <h1>♠ ALJOKER ♠</h1>
+  <p>عالمك الخاص للدردشة</p>
+</header>
+
+<section id="authSection">
+  <h2>أهلاً بيك في عالم الجوكر 🃏</h2>
+  <input id="name" type="text" placeholder="اكتب اسمك">
+  <input id="age" type="number" placeholder="اكتب عمرك">
+  <input id="password" type="password" placeholder="اكتب كلمة السر">
+  <button id="saveProfileBtn">دخول عالم الجوكر</button>
+  <button id="loginBtn" type="button">تسجيل الدخول لحساب موجود</button>
+  <p id="message"></p>
+</section>
+
+<section id="chatSection" hidden>
+
+  <h2>♠ عالم الجوكر ♠</h2>
+  <p id="welcome"></p>
+
+  <nav class="main-tabs">
+    <button id="onlineTab">المتصلين</button>
+    <button id="privateTab">الخاص</button>
+    <button id="publicTab">العامة</button>
+  </nav>
+
+  <!-- المتصلين -->
+  <div id="onlinePage" hidden>
+    <div class="members-box">
+      <h3>♠ أعضاء الجوكر المتصلين</h3>
+      <div id="onlineUsers">
+        <p>جاري تحميل الأعضاء...</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- قائمة الخاص -->
+  <div id="privatePage" hidden>
+    <h3>♠ المحادثات الخاصة ♠</h3>
+    <div id="privateChatsList">
+      <p>لسه مفيش محادثات خاصة</p>
+    </div>
+  </div>
+
+  <!-- المحادثة الخاصة -->
+  <div id="privateChatPage" hidden>
+    <button id="backToPrivateBtn">رجوع للمحادثات</button>
+    <h3 id="privateChatTitle">المحادثة الخاصة</h3>
+    <div id="privateMessages"></div>
+
+    <div class="send">
+      <input id="privateMessageInput" placeholder="اكتب رسالتك الخاصة...">
+      <button id="sendPrivateBtn">إرسال</button>
+    </div>
+  </div>
+
+  <!-- العامة -->
+  <div id="publicPage" hidden>
+    <h3 class="messages-title">المحادثة العامة</h3>
+    <div id="messages"></div>
+
+    <div class="send">
+      <input id="messageInput" placeholder="اكتب رسالتك...">
+      <button id="sendBtn">إرسال</button>
+    </div>
+  </div>
+
+  <p id="chatNotice"></p>
+
+  <button id="logoutBtn" class="logout">تسجيل الخروج</button>
+
+</section>
+
+</div>
+
+<script type="module" src="script.js"></script>
+
+</body>
+</html>
