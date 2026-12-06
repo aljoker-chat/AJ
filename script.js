@@ -61,6 +61,38 @@ let profileSaving = false;
 let loginRunning = false;
 let sendingPrivateImage = false;
 let selectedBroadcastUids = new Set();
+let sendingPublicMessage = false;
+
+if ($("sendBtn")) {
+  $("sendBtn").onclick = async () => {
+    if (sendingPublicMessage) return;
+
+    const text = $("messageInput") ? $("messageInput").value.trim() : "";
+    if (!text || !currentUser) return;
+
+    sendingPublicMessage = true;
+    $("sendBtn").disabled = true;
+
+    try {
+      await touchActivity(currentUser.uid);
+
+      await push(ref(db, "messages"), {
+        uid: currentUser.uid,
+        name: currentName,
+        text: text,
+        time: Date.now()
+      });
+
+      if ($("messageInput")) $("messageInput").value = "";
+      showChatNotice("");
+    } catch (error) {
+      showChatNotice(error.message);
+    } finally {
+      sendingPublicMessage = false;
+      if ($("sendBtn")) $("sendBtn").disabled = false;
+    }
+  };
+}
 
 // تكبير وإغلاق الصورة في نافذة كاملة
 function openImageLightbox(src) {
