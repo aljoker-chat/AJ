@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>♠ ALJOKER ♠</title>
   <meta name="description" content="ALJOKER - عالمك الخاص للدردشة والتواصل مع الأصدقاء. انضم إلى عالم الجوكر وابدأ محادثاتك." />
 <meta name="robots" content="index, follow" />
@@ -47,10 +47,35 @@
 
   <!-- المتصلين -->
   <div id="onlinePage" hidden>
+    <div class="top-filter-bar">
+      <input id="onlineFilterInput" type="text" placeholder="بحث بالاسم أو النوع أو البلد...">
+    </div>
+
+    <div class="stories-bar">
+      <div class="stories-header">
+        <span>القصص</span>
+      </div>
+      <div id="storiesList" class="stories-list"></div>
+      <div class="sub-filter-tabs">
+        <button id="filterAllBtn" class="active-sub-tab" type="button">الكل</button>
+        <button id="filterFriendsBtn" type="button">الأصدقاء</button>
+      </div>
+    </div>
+
     <div class="members-box">
       <h3>♠ أعضاء الجوكر المتصلين</h3>
       <div id="onlineUsers">
         <p>جاري تحميل الأعضاء...</p>
+      </div>
+
+      <div id="broadcastBox" class="broadcast-box">
+        <h4>إرسال جماعي للأعضاء المحددين</h4>
+        <div id="broadcastTargets" class="broadcast-targets"></div>
+        <div class="send">
+          <input id="broadcastInput" type="text" placeholder="اكتب رسالة جماعية للمحددين...">
+          <button id="sendBroadcastBtn" type="button">إرسال للكل</button>
+        </div>
+        <p id="broadcastStatus" class="broadcast-status"></p>
       </div>
     </div>
   </div>
