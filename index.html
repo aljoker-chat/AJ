@@ -71,9 +71,7 @@
       <div id="onlineUsers">
         <p>جاري تحميل الأعضاء...</p>
       </div>
-const userRef = db.ref("publicProfiles/" + currentUserId);
-userRef.update({ online: true, lastSeen: Date.now() });
-userRef.onDisconnect().update({ online: false, lastSeen: Date.now() });
+
       
       <div id="broadcastBox" class="broadcast-box">
         <h4>إرسال جماعي للأعضاء المحددين</h4>
