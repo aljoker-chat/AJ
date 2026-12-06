@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
@@ -24,6 +23,11 @@
   <h2>أهلاً بيك في عالم الجوكر 🃏</h2>
   <input id="name" type="text" placeholder="اكتب اسمك">
   <input id="age" type="number" placeholder="اكتب عمرك">
+  <select id="gender">
+    <option value="">اختر النوع (ذكر / أنثى)</option>
+    <option value="male">ذكر</option>
+    <option value="female">أنثى</option>
+  </select>
   <input id="password" type="password" placeholder="اكتب كلمة السر">
   <button id="saveProfileBtn">دخول عالم الجوكر</button>
   <button id="loginBtn" type="button">تسجيل الدخول لحساب موجود</button>
@@ -61,8 +65,12 @@
 
   <!-- المحادثة الخاصة -->
   <div id="privateChatPage" hidden>
-    <button id="backToPrivateBtn">رجوع للمحادثات</button>
+    <div class="private-chat-header">
+      <button id="backToPrivateBtn" type="button">رجوع للمحادثات</button>
+      <button id="deleteCurrentPrivateBtn" type="button">مسح المحادثة</button>
+    </div>
     <h3 id="privateChatTitle">المحادثة الخاصة</h3>
+    <div id="privateChatStatus"></div>
     <div id="privateMessages"></div>
 
     <div class="send">
@@ -74,6 +82,7 @@
   <!-- العامة -->
   <div id="publicPage" hidden>
     <h3 class="messages-title">المحادثة العامة</h3>
+    <button id="clearPublicChatBtn" type="button" hidden>مسح الشات العام</button>
     <div id="messages"></div>
 
     <div class="send">
