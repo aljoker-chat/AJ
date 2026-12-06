@@ -53,12 +53,50 @@ let stopOnlineUsers = null;
 let stopPrivateChats = null;
 let stopPrivateMessages = null;
 let activityInterval = null;
+let refreshUiInterval = null;
 let latestUsersMap = {};
+let latestPrivateChatsMap = {};
 
 let profileSaving = false;
 let loginRunning = false;
 let sendingPrivateImage = false;
 let selectedBroadcastUids = new Set();
+
+// تكبير وإغلاق الصورة في نافذة كاملة
+function openImageLightbox(src) {
+  if (!src) return;
+  const lightbox = $("imageLightbox");
+  const lightboxImg = $("lightboxImg");
+  if (!lightbox || !lightboxImg) return;
+
+  lightboxImg.src = src;
+  lightbox.hidden = false;
+}
+
+function closeImageLightbox() {
+  const lightbox = $("imageLightbox");
+  const lightboxImg = $("lightboxImg");
+  if (lightbox) lightbox.hidden = true;
+  if (lightboxImg) lightboxImg.src = "";
+}
+
+if ($("closeLightboxBtn")) {
+  $("closeLightboxBtn").onclick = closeImageLightbox;
+}
+
+if ($("imageLightbox")) {
+  $("imageLightbox").addEventListener("click", event => {
+    if (event.target === $("imageLightbox")) {
+      closeImageLightbox();
+    }
+  });
+}
+
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape") {
+    closeImageLightbox();
+  }
+});
 
 function makeLoginEmail(name) {
   let hash = 2166136261;
@@ -72,9 +110,29 @@ function makeLoginEmail(name) {
   return "joker" + (hash >>> 0).toString(16) + "@aljoker-login.com";
 }
 
+function normalizeTimestamp(value) {
+  if (typeof value === "number" && !Number.isNaN(value)) {
+    return value;
+  }
+  if (typeof value === "string" && value.trim() !== "") {
+    const parsed = Number(value);
+    if (!Number.isNaN(parsed)) return parsed;
+    const fromDate = Date.parse(value);
+    if (!Number.isNaN(fromDate)) return fromDate;
+  }
+  return null;
+}
+
 function formatMessageTime(timestamp) {
-  if (!timestamp || typeof timestamp !== "number") return "";
-  const date = new Date(timestamp);
+  const ts = normalizeTimestamp(timestamp);
+  if (!ts) {
+    return new Date().toLocaleTimeString("ar-EG", {
+      hour: "2-digit",
+      minute: "2-digit"
+    });
+  }
+
+  const date = new Date(ts);
   if (Number.isNaN(date.getTime())) return "";
 
   return date.toLocaleTimeString("ar-EG", {
@@ -85,9 +143,10 @@ function formatMessageTime(timestamp) {
 
 function formatLastSeen(lastSeen, isOnline) {
   if (isOnline) return "متصل الآن";
-  if (!lastSeen || typeof lastSeen !== "number") return "غير متصل";
+  const ts = normalizeTimestamp(lastSeen);
+  if (!ts) return "غير متصل";
 
-  const diffSeconds = Math.max(0, Math.floor((Date.now() - lastSeen) / 1000));
+  const diffSeconds = Math.max(0, Math.floor((Date.now() - ts) / 1000));
   if (diffSeconds < 60) return "آخر ظهور منذ ثوانٍ";
 
   const diffMinutes = Math.floor(diffSeconds / 60);
@@ -101,10 +160,9 @@ function formatLastSeen(lastSeen, isOnline) {
 }
 
 function createTimeElement(timestamp) {
-  const formatted = formatMessageTime(timestamp);
   const timeEl = document.createElement("span");
   timeEl.className = "message-time";
-  timeEl.textContent = formatted;
+  timeEl.textContent = formatMessageTime(timestamp);
   return timeEl;
 }
 
@@ -164,6 +222,11 @@ function stopAllListeners() {
   if (activityInterval) {
     clearInterval(activityInterval);
     activityInterval = null;
+  }
+
+  if (refreshUiInterval) {
+    clearInterval(refreshUiInterval);
+    refreshUiInterval = null;
   }
 
   stopMessages = null;
@@ -401,7 +464,7 @@ onAuthStateChanged(auth, async user => {
 });
 
 // رسم قائمة المحادثات الخاصة مع آخر ظهور
-function renderPrivateChatsList(userId) {
+function renderPrivateChatsList() {
   const list = $("privateChatsList");
   if (!list) return;
 
@@ -434,7 +497,92 @@ function renderPrivateChatsList(userId) {
   });
 }
 
-let latestPrivateChatsMap = {};
+// رسم قائمة المتصلين وآخر ظهور
+function renderOnlineUsers(currentUid) {
+  const container = $("onlineUsers");
+  if (!container) return;
+
+  const users = latestUsersMap || {};
+  container.innerHTML = "";
+  if ($("broadcastTargets")) $("broadcastTargets").innerHTML = "";
+
+  if (currentPrivateOtherUid && $("privateChatStatus")) {
+    const targetProfile = users[currentPrivateOtherUid];
+    if (targetProfile) {
+      $("privateChatStatus").textContent = formatLastSeen(
+        targetProfile.lastSeen,
+        targetProfile.online === true
+      );
+    }
+  }
+
+  renderPrivateChatsList();
+
+  let count = 0;
+
+  Object.entries(users).forEach(([uid, data]) => {
+    if (!data || data.online !== true) return;
+
+    count++;
+
+    const row = document.createElement("div");
+    row.className = "online-user";
+
+    const dot = document.createElement("span");
+    dot.className = "online-dot";
+
+    const username = document.createElement("span");
+    username.className = "online-name";
+
+    const statusText = formatLastSeen(data.lastSeen, true);
+
+    username.textContent =
+      (uid === OWNER_UID
+        ? "♠ ALJOKER 👑 صاحب الموقع"
+        : data.name || "عضو") +
+      (data.age ? " (" + data.age + " سنة)" : " (السن غير محدد)") +
+      " • " +
+      statusText +
+      (uid === currentUid ? " (أنت)" : "");
+
+    row.append(dot, username);
+
+    if (uid !== currentUid) {
+      row.style.cursor = "pointer";
+      row.onclick = () => {
+        openPrivateChat(uid, data.name || "عضو");
+      };
+
+      if ($("broadcastTargets")) {
+        const label = document.createElement("label");
+        label.className = "broadcast-target-item";
+
+        const checkbox = document.createElement("input");
+        checkbox.type = "checkbox";
+        checkbox.checked = selectedBroadcastUids.has(uid);
+        checkbox.onchange = () => {
+          if (checkbox.checked) {
+            selectedBroadcastUids.add(uid);
+          } else {
+            selectedBroadcastUids.delete(uid);
+          }
+        };
+
+        const span = document.createElement("span");
+        span.textContent = data.name || "عضو";
+
+        label.append(checkbox, span);
+        $("broadcastTargets").appendChild(label);
+      }
+    }
+
+    container.appendChild(row);
+  });
+
+  if (count === 0) {
+    container.textContent = "لا يوجد أعضاء متصلون حالياً";
+  }
+}
 
 // تشغيل الشات
 async function startChat(user) {
@@ -460,6 +608,12 @@ async function startChat(user) {
         touchActivity(user.uid);
       }
     }, 30000);
+
+    refreshUiInterval = setInterval(() => {
+      if (currentUser && currentUser.uid === user.uid) {
+        renderOnlineUsers(user.uid);
+      }
+    }, 15000);
 
     if ($("clearPublicChatBtn")) {
       $("clearPublicChatBtn").hidden = user.uid !== OWNER_UID;
@@ -520,88 +674,8 @@ async function startChat(user) {
       stopOnlineUsers = onValue(
         ref(db, "publicProfiles"),
         snapshot => {
-          const users = snapshot.val() || {};
-          latestUsersMap = users;
-
-          $("onlineUsers").innerHTML = "";
-          if ($("broadcastTargets")) $("broadcastTargets").innerHTML = "";
-
-          if (currentPrivateOtherUid && $("privateChatStatus")) {
-            const targetProfile = users[currentPrivateOtherUid];
-            if (targetProfile) {
-              $("privateChatStatus").textContent = formatLastSeen(
-                targetProfile.lastSeen,
-                targetProfile.online === true
-              );
-            }
-          }
-
-          renderPrivateChatsList(user.uid);
-
-          let count = 0;
-
-          Object.entries(users).forEach(([uid, data]) => {
-            if (!data || data.online !== true) return;
-
-            count++;
-
-            const row = document.createElement("div");
-            row.className = "online-user";
-
-            const dot = document.createElement("span");
-            dot.className = "online-dot";
-
-            const username = document.createElement("span");
-            username.className = "online-name";
-
-            const statusText = formatLastSeen(data.lastSeen, true);
-
-            username.textContent =
-              (uid === OWNER_UID
-                ? "♠ ALJOKER 👑 صاحب الموقع"
-                : data.name || "عضو") +
-              (data.age ? " (" + data.age + " سنة)" : " (السن غير محدد)") +
-              " • " +
-              statusText +
-              (uid === user.uid ? " (أنت)" : "");
-
-            row.append(dot, username);
-
-            if (uid !== user.uid) {
-              row.style.cursor = "pointer";
-              row.onclick = () => {
-                openPrivateChat(uid, data.name || "عضو");
-              };
-
-              if ($("broadcastTargets")) {
-                const label = document.createElement("label");
-                label.className = "broadcast-target-item";
-
-                const checkbox = document.createElement("input");
-                checkbox.type = "checkbox";
-                checkbox.checked = selectedBroadcastUids.has(uid);
-                checkbox.onchange = () => {
-                  if (checkbox.checked) {
-                    selectedBroadcastUids.add(uid);
-                  } else {
-                    selectedBroadcastUids.delete(uid);
-                  }
-                };
-
-                const span = document.createElement("span");
-                span.textContent = data.name || "عضو";
-
-                label.append(checkbox, span);
-                $("broadcastTargets").appendChild(label);
-              }
-            }
-
-            $("onlineUsers").appendChild(row);
-          });
-
-          if (count === 0) {
-            $("onlineUsers").textContent = "لا يوجد أعضاء متصلون حالياً";
-          }
+          latestUsersMap = snapshot.val() || {};
+          renderOnlineUsers(user.uid);
         },
         error => showChatNotice(error.message)
       );
@@ -613,7 +687,7 @@ async function startChat(user) {
         ref(db, "userChats/" + user.uid),
         snapshot => {
           latestPrivateChatsMap = snapshot.val() || {};
-          renderPrivateChatsList(user.uid);
+          renderPrivateChatsList();
         },
         error => showChatNotice(error.message)
       );
@@ -728,6 +802,7 @@ async function openPrivateChat(otherUid, otherName) {
           img.src = data.imageData;
           img.alt = "صورة";
           img.className = "chat-image";
+          img.onclick = () => openImageLightbox(data.imageData);
           div.appendChild(img);
 
           if (data.text) {
