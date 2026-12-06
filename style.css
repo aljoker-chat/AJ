@@ -1,184 +1,365 @@
 * {
   box-sizing: border-box;
-  }
+  margin: 0;
+  padding: 0;
+}
 
 body {
-margin: 0;
-background: #080d0b;
-color: white;
-font-family: Arial, sans-serif;
+  font-family: "Tahoma", "Segoe UI", Arial, sans-serif;
+  background: radial-gradient(circle at top, #1b1b24 0%, #0b0b0f 70%);
+  color: #f8fafc;
+  min-height: 100vh;
+  padding: 16px;
+  line-height: 1.6;
 }
 
 .app {
-width: 100%;
-max-width: 600px;
-min-height: 100vh;
-margin: auto;
-padding: 20px;
-background: #101a15;
+  max-width: 540px;
+  margin: 0 auto;
+  background: #13131a;
+  border: 1px solid #272736;
+  border-radius: 16px;
+  padding: 20px;
+  box-shadow: 0 12px 35px rgba(0, 0, 0, 0.65);
 }
 
 header {
-text-align: center;
-padding: 25px 10px;
-border-bottom: 1px solid #1e754b;
+  text-align: center;
+  padding-bottom: 16px;
+  margin-bottom: 20px;
+  border-bottom: 1px solid #252534;
 }
 
 header h1 {
-color: #20d879;
-font-size: 30px;
-letter-spacing: 2px;
+  font-size: 1.7rem;
+  color: #ef4444;
+  letter-spacing: 1px;
 }
 
 header p {
-color: #aaa;
+  color: #94a3b8;
+  font-size: 0.9rem;
+  margin-top: 4px;
 }
 
-section {
-margin-top: 25px;
-text-align: center;
+h2, h3 {
+  margin-bottom: 12px;
+  color: #f1f5f9;
 }
 
-input {
-display: block;
-width: 100%;
-padding: 15px;
-margin: 12px 0;
-border: 1px solid #245c40;
-border-radius: 10px;
-background: #18251e;
-color: white;
-font-size: 16px;
-outline: none;
+/* قسم الدخول والتسجيل */
+#authSection {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
 }
 
-input:focus {
-border-color: #20d879;
+#authSection h2 {
+  text-align: center;
+  font-size: 1.2rem;
+}
+
+input,
+select {
+  width: 100%;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid #2e2e42;
+  background-color: #1c1c28;
+  color: #f8fafc;
+  font-size: 0.95rem;
+  outline: none;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+input:focus,
+select:focus {
+  border-color: #ef4444;
+  box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.2);
+}
+
+input::placeholder {
+  color: #64748b;
 }
 
 button {
-width: 100%;
-padding: 8px 10px;
-margin: 5px 0;
-border: 0;
-border-radius: 8px;
-background: #16a05a;
-color: white;
-font-size: 13px;
-font-weight: bold;
-min-height: 30px;
-line-height: 1.3;
+  padding: 11px 16px;
+  border-radius: 10px;
+  border: none;
+  background: linear-gradient(135deg, #dc2626, #991b1b);
+  color: #ffffff;
+  font-size: 0.92rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: opacity 0.2s ease, transform 0.1s ease, background 0.2s ease;
 }
 
-button:active {
-background: #0b7040;
+button:hover:not(:disabled) {
+  opacity: 0.94;
 }
 
-.members-box {
-margin: 20px 0;
-padding: 15px;
-background: #0b130e;
-border: 1px solid #245c40;
-border-radius: 12px;
-text-align: right;
+button:active:not(:disabled) {
+  transform: scale(0.98);
 }
 
-.members-box h3 {
-color: #20d879;
-text-align: center;
-margin-top: 5px;
+button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 
-.online-user {
-display: flex;
-align-items: center;
-gap: 10px;
-padding: 10px;
-margin: 7px 0;
-background: #18251e;
-border-radius: 8px;
+#loginBtn {
+  background: #252536;
+  border: 1px solid #3a3a52;
 }
 
-.online-dot {
-width: 10px;
-height: 10px;
-min-width: 10px;
-border-radius: 50%;
-background: #20d879;
-box-shadow: 0 0 8px #20d879;
+#loginBtn:hover:not(:disabled) {
+  background: #2f2f45;
 }
 
-.online-name {
-color: white;
-overflow-wrap: anywhere;
-}
-
-.messages-title {
-color: #20d879;
-}
-
-#messages {
-height: 45vh;
-overflow-y: auto;
-background: #0b130e;
-border: 1px solid #245c40;
-border-radius: 12px;
-padding: 12px;
-text-align: right;
-}
-
-.message {
-background: #174c32;
-padding: 10px;
-margin: 8px 0;
-border-radius: 10px;
-overflow-wrap: anywhere;
-}
-
-.message strong {
-color: #35e58a;
-}
-
-.send {
-display: flex;
-gap: 8px;
-align-items: center;
-}
-
-.send input {
-flex: 1;
-min-width: 0;
-}
-
-.send button {
-width: 75px;
-flex-shrink: 0;
-}
-
-#message {
-color: #ffcc66;
-}
-
+#message,
 #chatNotice {
-color: #ffcc66;
+  min-height: 22px;
+  font-size: 0.88rem;
+  color: #fbbf24;
+  text-align: center;
+  margin-top: 6px;
 }
 
-.logout {
-background: #8d2929;
+/* التنقل بين الصفحات */
+#welcome {
+  color: #cbd5e1;
+  font-size: 0.95rem;
+  margin-bottom: 12px;
 }
 
 .main-tabs {
-display: flex;
-flex-direction: row;
-gap: 8px;
-width: 100%;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-bottom: 18px;
 }
 
 .main-tabs button {
-flex: 1;
-width: auto;
-min-width: 0;
-margin: 5px 0;
-padding: 6px 3px;
-font-size: 12px;
+  background: #1e1e2c;
+  border: 1px solid #2f2f44;
+  color: #e2e8f0;
+  padding: 10px 8px;
+}
+
+.main-tabs button:hover {
+  background: #29293d;
+  border-color: #ef4444;
+}
+
+/* المتصلين وتمييز الولد والبنت */
+.members-box,
+#privatePage,
+#privateChatPage,
+#publicPage {
+  background: #181822;
+  border: 1px solid #262636;
+  border-radius: 12px;
+  padding: 14px;
+  margin-bottom: 14px;
+}
+
+#onlineUsers {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.online-user {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: #20202e;
+  border: 1px solid #2e2e42;
+  border-radius: 10px;
+  padding: 10px 12px;
+  transition: background 0.2s ease, border-color 0.2s ease;
+}
+
+.online-user:hover {
+  background: #272738;
+  border-color: #475569;
+}
+
+.online-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #22c55e;
+  box-shadow: 0 0 8px #22c55e;
+  flex-shrink: 0;
+}
+
+.online-name {
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: #f8fafc;
+}
+
+.gender-male .online-name,
+.online-name.gender-male {
+  color: #38bdf8;
+}
+
+.gender-female .online-name,
+.online-name.gender-female {
+  color: #f472b6;
+}
+
+/* قائمة المحادثات الخاصة وأزرار المسح */
+#privateChatsList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.private-chat-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.private-chat-row .private-chat-item {
+  flex: 1;
+  text-align: right;
+  background: #20202e;
+  border: 1px solid #2e2e42;
+  color: #f8fafc;
+}
+
+.private-chat-row .private-chat-item:hover {
+  border-color: #ef4444;
+}
+
+.delete-private-chat-btn {
+  background: #991b1b;
+  border: 1px solid #dc2626;
+  padding: 10px 12px;
+  font-size: 0.84rem;
+  white-space: nowrap;
+}
+
+.delete-private-chat-btn:hover:not(:disabled) {
+  background: #b91c1c;
+}
+
+/* رأس المحادثة الخاصة وآخر ظهور */
+.private-chat-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+#backToPrivateBtn {
+  background: #252536;
+  border: 1px solid #383850;
+  padding: 8px 12px;
+  font-size: 0.85rem;
+}
+
+#deleteCurrentPrivateBtn {
+  background: #991b1b;
+  border: 1px solid #ef4444;
+  padding: 8px 12px;
+  font-size: 0.85rem;
+}
+
+#privateChatTitle {
+  margin-bottom: 2px;
+  font-size: 1.05rem;
+}
+
+#privateChatStatus {
+  font-size: 0.84rem;
+  color: #94a3b8;
+  margin-bottom: 10px;
+}
+
+#privateChatStatus.is-online {
+  color: #22c55e;
+  font-weight: 600;
+}
+
+/* الرسائل العامة والخاصة ووقت الإرسال */
+.messages-title {
+  display: inline-block;
+}
+
+#clearPublicChatBtn {
+  float: left;
+  background: #7f1d1d;
+  border: 1px solid #ef4444;
+  padding: 7px 12px;
+  font-size: 0.82rem;
+  margin-bottom: 10px;
+}
+
+#messages,
+#privateMessages {
+  clear: both;
+  height: 290px;
+  overflow-y: auto;
+  background: #121219;
+  border: 1px solid #262636;
+  border-radius: 10px;
+  padding: 12px;
+  margin-bottom: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.message {
+  background: #1c1c29;
+  border: 1px solid #2a2a3d;
+  border-radius: 10px;
+  padding: 8px 12px;
+  font-size: 0.9rem;
+  word-break: break-word;
+}
+
+.message strong {
+  color: #f87171;
+}
+
+.message-time {
+  font-size: 0.75rem;
+  color: #94a3b8;
+  margin-right: 6px;
+}
+
+/* صندوق الإرسال */
+.send {
+  display: flex;
+  gap: 8px;
+}
+
+.send input {
+  flex: 1;
+}
+
+.send button {
+  padding: 10px 16px;
+  white-space: nowrap;
+}
+
+/* زر تسجيل الخروج */
+.logout {
+  width: 100%;
+  margin-top: 8px;
+  background: #1f1f2b;
+  border: 1px solid #38384d;
+  color: #fca5a5;
+}
+
+.logout:hover:not(:disabled) {
+  background: #2b1d24;
+  border-color: #ef4444;
 }
