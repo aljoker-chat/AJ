@@ -20,7 +20,8 @@ import {
   remove,
   onValue,
   onChildAdded,
-  onDisconnect
+  onDisconnect,
+  serverTimestamp
 } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-database.js";
 
 const firebaseConfig = {
@@ -51,6 +52,8 @@ let stopMessages = null;
 let stopOnlineUsers = null;
 let stopPrivateChats = null;
 let stopPrivateMessages = null;
+let activityInterval = null;
+let latestUsersMap = {};
 
 let profileSaving = false;
 let loginRunning = false;
@@ -67,6 +70,52 @@ function makeLoginEmail(name) {
   }
 
   return "joker" + (hash >>> 0).toString(16) + "@aljoker-login.com";
+}
+
+function formatMessageTime(timestamp) {
+  if (!timestamp || typeof timestamp !== "number") return "";
+  const date = new Date(timestamp);
+  if (Number.isNaN(date.getTime())) return "";
+
+  return date.toLocaleTimeString("ar-EG", {
+    hour: "2-digit",
+    minute: "2-digit"
+  });
+}
+
+function formatLastSeen(lastSeen, isOnline) {
+  if (isOnline) return "متصل الآن";
+  if (!lastSeen || typeof lastSeen !== "number") return "غير متصل";
+
+  const diffSeconds = Math.max(0, Math.floor((Date.now() - lastSeen) / 1000));
+  if (diffSeconds < 60) return "آخر ظهور منذ ثوانٍ";
+
+  const diffMinutes = Math.floor(diffSeconds / 60);
+  if (diffMinutes < 60) return "آخر ظهور منذ " + diffMinutes + " د";
+
+  const diffHours = Math.floor(diffMinutes / 60);
+  if (diffHours < 24) return "آخر ظهور منذ " + diffHours + " س";
+
+  const diffDays = Math.floor(diffHours / 24);
+  return "آخر ظهور منذ " + diffDays + " ي";
+}
+
+function createTimeElement(timestamp) {
+  const formatted = formatMessageTime(timestamp);
+  const timeEl = document.createElement("span");
+  timeEl.className = "message-time";
+  timeEl.textContent = formatted;
+  return timeEl;
+}
+
+async function touchActivity(uid) {
+  if (!uid) return;
+  try {
+    await update(ref(db, "publicProfiles/" + uid), {
+      online: true,
+      lastSeen: serverTimestamp()
+    });
+  } catch (_) {}
 }
 
 function showMessage(text) {
@@ -111,6 +160,11 @@ function stopAllListeners() {
   if (stopOnlineUsers) stopOnlineUsers();
   if (stopPrivateChats) stopPrivateChats();
   if (stopPrivateMessages) stopPrivateMessages();
+
+  if (activityInterval) {
+    clearInterval(activityInterval);
+    activityInterval = null;
+  }
 
   stopMessages = null;
   stopOnlineUsers = null;
@@ -206,19 +260,25 @@ if ($("saveProfileBtn")) {
         name: name,
         age: age,
         gender: gender || "",
-        online: false
+        online: false,
+        lastSeen: serverTimestamp()
       });
 
       const privateUserRef = ref(db, "privateUsers/" + currentUser.uid);
       const oldPrivateUser = await get(privateUserRef);
 
       if (oldPrivateUser.exists()) {
-        await update(privateUserRef, { age: age, gender: gender || "" });
+        await update(privateUserRef, {
+          age: age,
+          gender: gender || "",
+          lastSeen: serverTimestamp()
+        });
       } else {
         await set(privateUserRef, {
           age: age,
           gender: gender || "",
-          createdAt: Date.now()
+          createdAt: Date.now(),
+          lastSeen: serverTimestamp()
         });
       }
 
@@ -340,6 +400,42 @@ onAuthStateChanged(auth, async user => {
   }
 });
 
+// رسم قائمة المحادثات الخاصة مع آخر ظهور
+function renderPrivateChatsList(userId) {
+  const list = $("privateChatsList");
+  if (!list) return;
+
+  list.innerHTML = "";
+  const entries = Object.entries(latestPrivateChatsMap || {});
+
+  if (entries.length === 0) {
+    list.textContent = "لسه مفيش محادثات خاصة";
+    return;
+  }
+
+  entries.forEach(([chatId, data]) => {
+    const otherProfile = data.otherUid ? latestUsersMap[data.otherUid] : null;
+    const isOnline = Boolean(otherProfile && otherProfile.online === true);
+    const lastSeenText = formatLastSeen(
+      otherProfile && otherProfile.lastSeen,
+      isOnline
+    );
+
+    const button = document.createElement("button");
+    button.className = "private-chat-item";
+    button.textContent =
+      "♠ " + (data.otherName || "عضو") + " • " + lastSeenText;
+
+    button.onclick = () => {
+      openPrivateChat(data.otherUid, data.otherName || "عضو");
+    };
+
+    list.appendChild(button);
+  });
+}
+
+let latestPrivateChatsMap = {};
+
 // تشغيل الشات
 async function startChat(user) {
   if (activeChatUid === user.uid) return;
@@ -349,9 +445,21 @@ async function startChat(user) {
   try {
     const userRef = ref(db, "publicProfiles/" + user.uid);
     const onlineRef = ref(db, "publicProfiles/" + user.uid + "/online");
+    const lastSeenRef = ref(db, "publicProfiles/" + user.uid + "/lastSeen");
 
     await onDisconnect(onlineRef).set(false);
-    await update(userRef, { online: true });
+    await onDisconnect(lastSeenRef).set(serverTimestamp());
+
+    await update(userRef, {
+      online: true,
+      lastSeen: serverTimestamp()
+    });
+
+    activityInterval = setInterval(() => {
+      if (currentUser && currentUser.uid === user.uid) {
+        touchActivity(user.uid);
+      }
+    }, 30000);
 
     if ($("clearPublicChatBtn")) {
       $("clearPublicChatBtn").hidden = user.uid !== OWNER_UID;
@@ -407,14 +515,28 @@ async function startChat(user) {
 
     showPage("online");
 
-    // الأعضاء المتصلون + قائمة الإرسال الجماعي
+    // الأعضاء المتصلون + آخر ظهور + الإرسال الجماعي
     if ($("onlineUsers")) {
       stopOnlineUsers = onValue(
         ref(db, "publicProfiles"),
         snapshot => {
           const users = snapshot.val() || {};
+          latestUsersMap = users;
+
           $("onlineUsers").innerHTML = "";
           if ($("broadcastTargets")) $("broadcastTargets").innerHTML = "";
+
+          if (currentPrivateOtherUid && $("privateChatStatus")) {
+            const targetProfile = users[currentPrivateOtherUid];
+            if (targetProfile) {
+              $("privateChatStatus").textContent = formatLastSeen(
+                targetProfile.lastSeen,
+                targetProfile.online === true
+              );
+            }
+          }
+
+          renderPrivateChatsList(user.uid);
 
           let count = 0;
 
@@ -432,11 +554,15 @@ async function startChat(user) {
             const username = document.createElement("span");
             username.className = "online-name";
 
+            const statusText = formatLastSeen(data.lastSeen, true);
+
             username.textContent =
               (uid === OWNER_UID
                 ? "♠ ALJOKER 👑 صاحب الموقع"
                 : data.name || "عضو") +
               (data.age ? " (" + data.age + " سنة)" : " (السن غير محدد)") +
+              " • " +
+              statusText +
               (uid === user.uid ? " (أنت)" : "");
 
             row.append(dot, username);
@@ -486,36 +612,14 @@ async function startChat(user) {
       stopPrivateChats = onValue(
         ref(db, "userChats/" + user.uid),
         snapshot => {
-          const chats = snapshot.val() || {};
-          const list = $("privateChatsList");
-
-          list.innerHTML = "";
-
-          const entries = Object.entries(chats);
-
-          if (entries.length === 0) {
-            list.textContent = "لسه مفيش محادثات خاصة";
-            return;
-          }
-
-          entries.forEach(([chatId, data]) => {
-            const button = document.createElement("button");
-
-            button.className = "private-chat-item";
-            button.textContent = "♠ " + (data.otherName || "عضو");
-
-            button.onclick = () => {
-              openPrivateChat(data.otherUid, data.otherName || "عضو");
-            };
-
-            list.appendChild(button);
-          });
+          latestPrivateChatsMap = snapshot.val() || {};
+          renderPrivateChatsList(user.uid);
         },
         error => showChatNotice(error.message)
       );
     }
 
-    // الرسائل العامة
+    // الرسائل العامة + وقت الرسالة
     if ($("messages")) {
       $("messages").innerHTML = "";
 
@@ -532,8 +636,9 @@ async function startChat(user) {
           sender.textContent = (data.name || "عضو") + ": ";
 
           const content = document.createTextNode(data.text || "");
+          const timeEl = createTimeElement(data.time);
 
-          div.append(sender, content);
+          div.append(sender, content, timeEl);
           $("messages").appendChild(div);
 
           $("messages").scrollTop = $("messages").scrollHeight;
@@ -555,7 +660,12 @@ async function openPrivateChat(otherUid, otherName) {
   if (!currentUser || otherUid === currentUser.uid) return;
 
   try {
-    showPrivateStatus("جاري فتح المحادثة...");
+    const otherProfile = latestUsersMap[otherUid];
+    showPrivateStatus(
+      otherProfile
+        ? formatLastSeen(otherProfile.lastSeen, otherProfile.online === true)
+        : "جاري فتح المحادثة..."
+    );
 
     const myUid = currentUser.uid;
     const chatId = [myUid, otherUid].sort().join("_");
@@ -609,23 +719,29 @@ async function openPrivateChat(otherUid, otherName) {
 
         const sender = document.createElement("strong");
         sender.textContent = (data.name || "عضو") + ": ";
-
         div.append(sender);
 
         if (data.type === "image" && data.imageData) {
+          div.classList.add("has-image");
+
           const img = document.createElement("img");
           img.src = data.imageData;
           img.alt = "صورة";
-          img.style.maxWidth = "220px";
-          img.style.maxHeight = "220px";
-          img.style.borderRadius = "10px";
-          img.style.display = "block";
-          img.style.marginTop = "6px";
+          img.className = "chat-image";
           div.appendChild(img);
+
+          if (data.text) {
+            const caption = document.createElement("div");
+            caption.className = "message-with-text";
+            caption.textContent = data.text;
+            div.appendChild(caption);
+          }
         } else {
           const content = document.createTextNode(data.text || "");
           div.appendChild(content);
         }
+
+        div.appendChild(createTimeElement(data.time));
 
         $("privateMessages").appendChild(div);
         if ($("privateMessagesContainer")) {
@@ -636,8 +752,6 @@ async function openPrivateChat(otherUid, otherName) {
       },
       error => showPrivateStatus(error.message)
     );
-
-    showPrivateStatus("");
   } catch (error) {
     showPrivateStatus("تعذر فتح المحادثة: " + error.message);
   }
@@ -694,6 +808,8 @@ if ($("sendBroadcastBtn")) {
     }
 
     try {
+      await touchActivity(currentUser.uid);
+
       for (const targetUid of selectedBroadcastUids) {
         if (targetUid === currentUser.uid) continue;
         const chatId = [currentUser.uid, targetUid].sort().join("_");
@@ -735,6 +851,8 @@ if ($("sendBtn")) {
     if (!text || !currentUser) return;
 
     try {
+      await touchActivity(currentUser.uid);
+
       await push(ref(db, "messages"), {
         uid: currentUser.uid,
         name: currentName,
@@ -760,6 +878,8 @@ if ($("sendPrivateBtn")) {
     if (!text || !currentUser || !currentPrivateChat) return;
 
     try {
+      await touchActivity(currentUser.uid);
+
       await push(
         ref(db, "privateChats/" + currentPrivateChat + "/messages"),
         {
@@ -772,7 +892,6 @@ if ($("sendPrivateBtn")) {
       );
 
       if ($("privateMessageInput")) $("privateMessageInput").value = "";
-      showPrivateStatus("");
     } catch (error) {
       showPrivateStatus("تعذر إرسال الرسالة: " + error.message);
     }
@@ -809,6 +928,7 @@ if ($("privateImageBtn") && $("privateImageInput")) {
     showPrivateStatus("جاري ضغط وإرسال الصورة...");
 
     try {
+      await touchActivity(currentUser.uid);
       const imageData = await compressImageToBase64(file, 700, 0.6);
 
       await push(
@@ -822,7 +942,14 @@ if ($("privateImageBtn") && $("privateImageInput")) {
         }
       );
 
-      showPrivateStatus("");
+      const targetProfile = currentPrivateOtherUid
+        ? latestUsersMap[currentPrivateOtherUid]
+        : null;
+      showPrivateStatus(
+        targetProfile
+          ? formatLastSeen(targetProfile.lastSeen, targetProfile.online === true)
+          : ""
+      );
     } catch (error) {
       showPrivateStatus("تعذر إرسال الصورة: " + error.message);
     } finally {
@@ -865,10 +992,10 @@ if ($("logoutBtn")) {
     if (!confirmed) return;
 
     try {
-      await set(
-        ref(db, "publicProfiles/" + currentUser.uid + "/online"),
-        false
-      );
+      await update(ref(db, "publicProfiles/" + currentUser.uid), {
+        online: false,
+        lastSeen: serverTimestamp()
+      });
 
       await signOut(auth);
 
