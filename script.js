@@ -2207,3 +2207,61 @@ if (privateMenuBtn && privateMenu) {
     privateMenu.hidden = true;
   });
 }
+function reportPrivateChat(reportedUid, reportedName) {
+  const safeTargetName = reportedName || "مستخدم";
+  const reason = prompt(`اكتب سبب الإبلاغ عن (${safeTargetName}):`);
+
+  if (!reason || !reason.trim()) return;
+
+  const reporterUid =
+    (typeof currentUser !== "undefined" && currentUser?.uid) ||
+    (firebase.auth().currentUser && firebase.auth().currentUser.uid) ||
+    "unknown";
+
+  const reporterName =
+    (typeof currentUser !== "undefined" && (currentUser?.name || currentUser?.username)) ||
+    "مستخدم";
+
+  firebase.database().ref("reports").push({
+    reporterUid,
+    reporterName,
+    reportedUid: reportedUid || "unknown",
+    reportedName: safeTargetName,
+    reason: reason.trim(),
+    status: "pending",
+    createdAt: Date.now()
+  })
+    .then(() => {
+      alert("✅ تم إرسال البلاغ للإدارة بنجاح.");
+      if (privateMenu) privateMenu.hidden = true;
+    })
+    .catch((error) => {
+      alert("❌ تعذر إرسال البلاغ: " + error.message);
+    });
+}
+
+// ربط زرار الإبلاغ اللي جوه القائمة أوتوماتيك
+if (privateMenu) {
+  const reportBtn =
+    document.getElementById("reportPrivateBtn") ||
+    Array.from(privateMenu.querySelectorAll("button")).find((btn) =>
+      btn.textContent.includes("إبلاغ") || btn.textContent.includes("الإبلاغ")
+    );
+
+  if (reportBtn) {
+    reportBtn.addEventListener("click", () => {
+      const targetUid =
+        window.currentPrivateUid ||
+        window.activePrivateUid ||
+        window.selectedUserUid ||
+        "unknown";
+      const targetName =
+        window.currentPrivateName ||
+        window.activePrivateName ||
+        window.selectedUserName ||
+        "مستخدم";
+
+      reportPrivateChat(targetUid, targetName);
+    });
+  }
+}
