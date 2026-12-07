@@ -454,7 +454,12 @@
     </section>
 
   </div>
-
+<script>
+window.addEventListener("error", function (e) {
+  var t = document.getElementById("message");
+  if (t) t.textContent = "خطأ: " + e.message;
+}, true);
+</script>
   <script type="module" src="script.js?v=26"></script>
 </body>
 </html>
