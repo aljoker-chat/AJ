@@ -549,3 +549,30 @@ button:disabled {
   font-size: 20px;
   cursor: pointer;
 }
+/* حاوية الوقت وعلامات الصح في أسفل الرسالة */
+.message-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  float: left;
+  margin-top: 4px;
+  margin-right: 8px;
+}
+
+.message-meta .message-time {
+  margin-top: 0;
+  margin-right: 0;
+  float: none;
+}
+
+.message-ticks {
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: -2px;
+  color: rgba(233, 237, 239, 0.58);
+  line-height: 1;
+}
+
+.message-ticks.read {
+  color: #53BDEB; /* أزرق الواتساب في الوضع الليلي */
+}
