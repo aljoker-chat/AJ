@@ -367,11 +367,18 @@
         </div>
       </div>
 
-      <!-- المحادثة الخاصة -->
+            <!-- المحادثة الخاصة -->
       <div id="privateChatPage" hidden>
-        <div class="private-chat-header">
-          <button id="backToPrivateBtn" type="button">رجوع للمحادثات</button>
-          <button id="privateMenuBtn" type="button">⋮</button>
+        <div class="private-top-bar">
+          <div class="private-user-meta">
+            <h3 id="privateChatTitle">المحادثة الخاصة</h3>
+            <div id="privateChatStatus"></div>
+          </div>
+
+          <div class="private-header-actions">
+            <button id="lockPrivateBtn" type="button" class="private-control-btn">🔒 قفل الخاص</button>
+            <button id="privateMenuBtn" type="button" aria-label="خيارات المحادثة">⋮</button>
+          </div>
 
           <div id="privateMenu" hidden>
             <button id="reportPrivateUserBtn" type="button">🚩 الإبلاغ للإدارة</button>
@@ -380,9 +387,31 @@
           </div>
         </div>
 
-        <div class="private-controls-bar">
-          <button id="lockPrivateBtn" type="button" class="private-control-btn">🔒 قفل الخاص</button>
+        <div id="privateStatusNotice" class="private-status-notice" style="display: none;"></div>
+
+        <div id="privateMessagesContainer" class="messages-container private-box-expanded">
+          <div id="privateMessages"></div>
         </div>
+
+        <div class="composer-wrapper">
+          <div id="privateReplyPreview" class="reply-preview" hidden>
+            <div class="reply-preview-content">
+              <strong>الرد على الرسالة</strong>
+              <span id="privateReplyText"></span>
+            </div>
+            <button id="cancelPrivateReply" type="button">✕</button>
+          </div>
+
+          <div class="send private-send-area">
+            <input type="file" id="privateImageInput" accept="image/*" style="display: none;">
+            <button id="privateImageBtn" type="button" class="icon-btn">🖼️</button>
+            <input id="privateMessageInput" placeholder="اكتب رسالتك الخاصة...">
+            <button id="sendPrivateBtn" type="button">إرسال</button>
+          </div>
+        </div>
+      </div>
+
+      
 
         <h3 id="privateChatTitle">المحادثة الخاصة</h3>
         <div id="privateChatStatus"></div>
