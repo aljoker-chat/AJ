@@ -679,3 +679,99 @@ button:disabled {
   color: var(--wa-muted);
   min-height: 18px;
 }
+
+/* تصغير الهيدر وتقليل المسافات */
+.chat-header, .top-banner {
+  padding: 6px 10px !important;
+  margin-bottom: 4px !important;
+}
+
+.chat-title, .brand-heading {
+  font-size: 14px !important;
+  line-height: 1.25 !important;
+  margin: 2px 0 !important;
+}
+
+/* نقل الترحيب للشمال وتصغيره */
+.welcome-owner, .owner-greeting {
+  display: flex;
+  justify-content: flex-start;
+  align-items: center;
+  font-size: 12px !important;
+  padding: 2px 8px !important;
+  margin-bottom: 6px !important;
+  text-align: left;
+}
+
+/* تصغير زرار تأمين الحساب والأيقونة */
+.secure-account-btn, .btn-security {
+  padding: 6px 10px !important;
+  font-size: 12px !important;
+  border-radius: 8px !important;
+  margin-bottom: 6px !important;
+}
+
+.secure-account-btn svg,
+.secure-account-btn i,
+.secure-account-btn img {
+  width: 14px !important;
+  height: 14px !important;
+  font-size: 14px !important;
+}
+
+/* تصغير زرار الصوت مفعل وأيقونته */
+.sound-toggle-btn, .btn-sound {
+  padding: 4px 10px !important;
+  font-size: 11.5px !important;
+  border-radius: 999px !important;
+  margin-bottom: 6px !important;
+}
+
+.sound-toggle-btn svg,
+.sound-toggle-btn i,
+.sound-toggle-btn img {
+  width: 13px !important;
+  height: 13px !important;
+  font-size: 13px !important;
+}
+
+/* تظبيط التبويبات عشان كلمة العامة متتضغطش */
+.tabs-bar, .nav-tabs {
+  gap: 6px !important;
+  margin-bottom: 8px !important;
+}
+
+.tabs-bar button, .tabs-bar a, .nav-tabs button {
+  padding: 7px 6px !important;
+  font-size: 12px !important;
+  white-space: nowrap !important;
+}
+
+/* تصغير برواز المحادثة وإظهار خانة الكتابة */
+.public-chat-box, .messages-container, .chat-box {
+  max-height: 36vh !important;
+  min-height: 180px !important;
+  overflow-y: auto !important;
+  padding: 8px !important;
+}
+
+.message-input-area, .chat-input-box, .input-bar {
+  display: flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  padding: 6px 8px !important;
+  margin-top: 6px !important;
+  background: #111816;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.message-input-area input,
+.message-input-area textarea,
+.chat-input-box input,
+.chat-input-box textarea {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px !important;
+  padding: 8px 10px !important;
+  border-radius: 8px !important;
+}
