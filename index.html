@@ -39,7 +39,7 @@
   }
   </script>
 
-  <link rel="stylesheet" href="style.css?v=12">
+  <link rel="stylesheet" href="style.css?v=13">
   <meta name="google-site-verification" content="2vhWb3YUkI3L4FQrl-l_XXsPX8RcApIrdKZ4MIaNNPo" />
 
   <style>
@@ -208,7 +208,7 @@
       display: flex;
       gap: 6px;
       flex-wrap: wrap;
-      margin: 6px 0;
+      margin: 4px 0;
       position: relative;
       z-index: 5;
     }
@@ -222,7 +222,7 @@
 
     .private-status-notice {
       padding: 6px 10px;
-      margin: 6px 0;
+      margin: 4px 0;
       border-radius: 8px;
       font-size: 12px;
       background: rgba(255, 77, 79, 0.15);
@@ -368,28 +368,19 @@
       </div>
 
       <!-- المحادثة الخاصة -->
-      
-<div class="private-chat-header">
-  <button id="backToPrivateBtn" type="button">رجوع للمحادثات</button>
+      <div id="privateChatPage" hidden>
+        <div class="private-chat-header">
+          <button id="backToPrivateBtn" type="button">رجوع للمحادثات</button>
+          <button id="privateMenuBtn" type="button">⋮</button>
 
-  <button id="privateMenuBtn" type="button">⋮</button>
-
-  <div id="privateMenu" hidden>
-    <button id="reportPrivateUserBtn" type="button">🚩 الإبلاغ للإدارة</button>
-    <button id="blockPrivateUserBtn" type="button">🚫 حظر المستخدم</button>
-    <button id="deleteCurrentPrivateBtn" type="button">🗑️ حذف المحادثة</button>
-  </div>
-</div>
-
-<div class="private-controls-bar">
-  <button id="lockPrivateBtn" type="button" class="private-control-btn">🔒 قفل الخاص</button>
-</div>
-
-        
+          <div id="privateMenu" hidden>
+            <button id="reportPrivateUserBtn" type="button">🚩 الإبلاغ للإدارة</button>
+            <button id="blockPrivateUserBtn" type="button">🚫 حظر المستخدم</button>
+            <button id="deleteCurrentPrivateBtn" type="button">🗑️ حذف المحادثة</button>
+          </div>
         </div>
 
         <div class="private-controls-bar">
-          <button id="blockPrivateUserBtn" type="button" class="private-control-btn">🚫 حظر</button>
           <button id="lockPrivateBtn" type="button" class="private-control-btn">🔒 قفل الخاص</button>
         </div>
 
@@ -449,6 +440,6 @@
 
   </div>
 
-  <script type="module" src="script.js?v=12"></script>
+  <script type="module" src="script.js?v=13"></script>
 </body>
 </html>
