@@ -65,7 +65,7 @@ let currentPrivateOtherUid = null;
 let activeChatUid = null;
 
 // ضع هنا الـ UID الخاص بحسابك الحالي
-const OWNER_UID = "YOUR_CURRENT_UID";
+const OWNER_UID = "6wTRSXCRNRZ5JgX9n9MpxF7v2fP2";
 const ONLINE_TIMEOUT_MS = 120000;
 
 let stopMessages = null;
