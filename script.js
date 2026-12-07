@@ -90,6 +90,7 @@ let sendingPublicMessage = false;
 let publicReplyTo = null;
 let privateReplyTo = null;
 
+// حالة حظر الخاص وقفل الخاص
 let stopPrivateBlockByMe = null;
 let stopPrivateBlockByOther = null;
 let stopPrivateLockByMe = null;
@@ -99,6 +100,12 @@ let isPrivateBlockedByMe = false;
 let isPrivateBlockedByOther = false;
 let isPrivateLockedByMe = false;
 let isPrivateLockedByOther = false;
+
+// إعدادات الصوت والإشعارات
+const SOUND_PREF_KEY = "aljoker_private_sound_muted";
+let isPrivateSoundMuted = safeGetStorage(SOUND_PREF_KEY) === "true";
+let jokerAudioCtx = null;
+let lastNotificationSoundAt = 0;
 
 function stopPrivateAccessWatchers() {
   if (typeof stopPrivateBlockByMe === "function") stopPrivateBlockByMe();
@@ -177,37 +184,36 @@ function startPrivateAccessWatchers(myUid, otherUid) {
     return;
   }
 
-  stopPrivateBlockByMe = onValue(
-    ref(db, "privateBlocks/" + myUid + "/" + otherUid),
-    snap => {
-      if (!otherUid) return;
-      isPrivateBlockedByMe = Boolean(snap.val());
-      updatePrivateAccessUi();
-    }
-  );
+  if (otherUid) {
+    stopPrivateBlockByMe = onValue(
+      ref(db, "privateBlocks/" + myUid + "/" + otherUid),
+      snap => {
+        isPrivateBlockedByMe = Boolean(snap.val());
+        updatePrivateAccessUi();
+      }
+    );
 
-  stopPrivateBlockByOther = onValue(
-    ref(db, "privateBlocks/" + otherUid + "/" + myUid),
-    snap => {
-      if (!otherUid) return;
-      isPrivateBlockedByOther = Boolean(snap.val());
-      updatePrivateAccessUi();
-    }
-  );
+    stopPrivateBlockByOther = onValue(
+      ref(db, "privateBlocks/" + otherUid + "/" + myUid),
+      snap => {
+        isPrivateBlockedByOther = Boolean(snap.val());
+        updatePrivateAccessUi();
+      }
+    );
+
+    stopPrivateLockByOther = onValue(
+      ref(db, "privateLock/" + otherUid),
+      snap => {
+        isPrivateLockedByOther = Boolean(snap.val());
+        updatePrivateAccessUi();
+      }
+    );
+  }
 
   stopPrivateLockByMe = onValue(
     ref(db, "privateLock/" + myUid),
     snap => {
       isPrivateLockedByMe = Boolean(snap.val());
-      updatePrivateAccessUi();
-    }
-  );
-
-  stopPrivateLockByOther = onValue(
-    ref(db, "privateLock/" + otherUid),
-    snap => {
-      if (!otherUid) return;
-      isPrivateLockedByOther = Boolean(snap.val());
       updatePrivateAccessUi();
     }
   );
@@ -274,12 +280,6 @@ if ($("lockPrivateBtn")) {
     }
   };
 }
-
-// إعدادات الصوت والإشعارات
-const SOUND_PREF_KEY = "aljoker_private_sound_muted";
-let isPrivateSoundMuted = safeGetStorage(SOUND_PREF_KEY) === "true";
-let jokerAudioCtx = null;
-let lastNotificationSoundAt = 0;
 
 function updateSoundToggleUi() {
   const btn = $("toggleSoundBtn");
@@ -968,10 +968,12 @@ if ($("backToPrivateBtn")) {
       stopOtherReadWatcher = null;
     }
 
+    stopPrivateAccessWatchers();
     currentPrivateChat = null;
     currentPrivateOtherUid = null;
     clearReply("private");
     showPrivateStatus("");
+    updatePrivateAccessUi();
     showPage("private");
   };
 }
@@ -999,6 +1001,7 @@ function stopAllListeners() {
   if (stopPrivateChats) stopPrivateChats();
   if (stopPrivateMessages) stopPrivateMessages();
   if (stopOtherReadWatcher) stopOtherReadWatcher();
+  stopPrivateAccessWatchers();
   clearUnreadWatchers();
   clearLastMessageWatchers();
 
@@ -1694,6 +1697,7 @@ async function openPrivateChat(otherUid, otherName) {
 
     currentPrivateChat = chatId;
     currentPrivateOtherUid = otherUid;
+    startPrivateAccessWatchers(myUid, otherUid);
     clearReply("private");
 
     await markPrivateChatAsRead(otherUid, chatId);
@@ -1936,7 +1940,10 @@ if ($("sendPrivateBtn")) {
       ? $("privateMessageInput").value.trim()
       : "";
 
-    if (!text || !currentUser || !currentPrivateChat) return;
+    if (!text || !currentUser || !currentPrivateChat || !currentPrivateOtherUid) return;
+
+    const allowed = await canSendPrivateMessage(currentUser.uid, currentPrivateOtherUid);
+    if (!allowed) return;
 
     try {
       await touchActivity(currentUser.uid);
@@ -1968,7 +1975,18 @@ if ($("sendPrivateBtn")) {
 
 if ($("privateImageBtn") && $("privateImageInput")) {
   $("privateImageBtn").onclick = () => {
-    if (!currentUser || !currentPrivateChat || sendingPrivateImage) return;
+    if (
+      !currentUser ||
+      !currentPrivateChat ||
+      !currentPrivateOtherUid ||
+      sendingPrivateImage ||
+      isPrivateBlockedByMe ||
+      isPrivateBlockedByOther ||
+      isPrivateLockedByMe ||
+      isPrivateLockedByOther
+    ) {
+      return;
+    }
     $("privateImageInput").click();
   };
 
@@ -1976,9 +1994,12 @@ if ($("privateImageBtn") && $("privateImageInput")) {
     const file = event.target.files && event.target.files[0];
     event.target.value = "";
 
-    if (!file || !currentUser || !currentPrivateChat || sendingPrivateImage) {
+    if (!file || !currentUser || !currentPrivateChat || !currentPrivateOtherUid || sendingPrivateImage) {
       return;
     }
+
+    const allowed = await canSendPrivateMessage(currentUser.uid, currentPrivateOtherUid);
+    if (!allowed) return;
 
     if (!file.type.startsWith("image/")) {
       showPrivateStatus("اختر ملف صورة صحيح");
@@ -2029,7 +2050,7 @@ if ($("privateImageBtn") && $("privateImageInput")) {
       showPrivateStatus("تعذر إرسال الصورة: " + error.message);
     } finally {
       sendingPrivateImage = false;
-      if ($("privateImageBtn")) $("privateImageBtn").disabled = false;
+      updatePrivateAccessUi();
     }
   };
 }
