@@ -815,3 +815,42 @@ button:disabled {
   color: var(--wa-muted);
   line-height: 1.4;
 }
+
+
+#privateMenu {
+  position: absolute;
+  top: 55px;
+  left: 10px;
+  z-index: 9999;
+  width: 190px;
+  background: #101714;
+  border: 1px solid #00a86b;
+  border-radius: 12px;
+  padding: 7px;
+  box-shadow: 0 5px 20px #0009;
+}
+
+#privateMenu[hidden] {
+  display: none !important;
+}
+
+#privateMenu button {
+  display: block;
+  width: 100%;
+  padding: 12px 10px;
+  margin: 3px 0;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: white;
+  text-align: right;
+  font-size: 14px;
+}
+
+#privateMenu button:active {
+  background: #174b35;
+}
+
+.private-chat-header {
+  position: relative;
+}
