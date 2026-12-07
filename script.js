@@ -63,7 +63,9 @@ let currentName = "";
 let currentPrivateChat = null;
 let currentPrivateOtherUid = null;
 let activeChatUid = null;
-const OWNER_UID = "AG5UvSwpqhZC9x9ncbRKOfp0qFu2";
+
+// ضع هنا الـ UID الخاص بحسابك الحالي
+const OWNER_UID = "YOUR_CURRENT_UID";
 const ONLINE_TIMEOUT_MS = 120000;
 
 let stopMessages = null;
@@ -112,7 +114,7 @@ let jokerAudioCtx = null;
 let lastNotificationSoundAt = 0;
 
 function isOwner(uid) {
-  return Boolean(uid && uid === OWNER_UID);
+  return Boolean(uid && OWNER_UID && uid === OWNER_UID);
 }
 
 function isModerator(uid) {
@@ -149,10 +151,12 @@ function updateModerationPanelUi() {
 
   if (panel) {
     panel.hidden = !hasStaffAccess;
+    panel.style.display = hasStaffAccess ? "block" : "none";
   }
 
   if (adminOnlyBox) {
     adminOnlyBox.hidden = !isOwner(myUid);
+    adminOnlyBox.style.display = isOwner(myUid) ? "block" : "none";
   }
 
   if ($("clearPublicChatBtn")) {
@@ -172,6 +176,7 @@ function stopRolesAndBansWatchers() {
 
 function startRolesAndBansWatchers(myUid) {
   stopRolesAndBansWatchers();
+  updateModerationPanelUi();
 
   stopModeratorsWatcher = onValue(
     ref(db, "moderators"),
@@ -180,7 +185,10 @@ function startRolesAndBansWatchers(myUid) {
       updateModerationPanelUi();
       if (myUid) renderOnlineUsers(myUid);
     },
-    err => setModStatus("تعذر متابعة المشرفين: " + err.message)
+    err => {
+      updateModerationPanelUi();
+      setModStatus("تعذر متابعة المشرفين: " + err.message);
+    }
   );
 
   stopSiteBansWatcher = onValue(
@@ -860,7 +868,7 @@ async function removeUserFromPrivateListIfEmpty(chatId, otherUid, myUid) {
     await set(ref(db, "userChats/" + myUid + "/" + chatId), null);
   } catch (_) {}
 
-  if (myUid === OWNER_UID && otherUid) {
+  if (isOwner(myUid) && otherUid) {
     try {
       await set(ref(db, "userChats/" + otherUid + "/" + chatId), null);
       await set(ref(db, "privateChats/" + chatId), null);
@@ -1194,6 +1202,7 @@ function showPage(page) {
   if ($("privatePage")) $("privatePage").hidden = page !== "private";
   if ($("privateChatPage")) $("privateChatPage").hidden = page !== "privateChat";
   if ($("publicPage")) $("publicPage").hidden = page !== "public";
+  if (page === "online") updateModerationPanelUi();
 }
 
 if ($("onlineTab")) $("onlineTab").onclick = () => showPage("online");
@@ -1592,13 +1601,7 @@ onAuthStateChanged(auth, async user => {
     }
 
     const snapshot = await get(ref(db, "publicProfiles/" + user.uid));
-
-    if (!snapshot.exists() || !snapshot.val().name) {
-      setViewMode("auth");
-      return;
-    }
-
-    currentName = snapshot.val().name;
+    currentName = (snapshot.exists() && snapshot.val().name) ? snapshot.val().name : "الأدمن";
 
     setViewMode("chat");
     await startChat(user);
@@ -1735,7 +1738,7 @@ function renderOnlineUsers(currentUid) {
     if (!isUserActuallyOnline(data)) return;
 
     const displayName =
-      uid === OWNER_UID ? "ALJOKER صاحب الموقع" : (data.name || "عضو");
+      isOwner(uid) ? "ALJOKER صاحب الموقع" : (data.name || "عضو");
     if (onlineQuery && !normalizeSearchText(displayName).includes(onlineQuery)) {
       return;
     }
@@ -1760,7 +1763,7 @@ function renderOnlineUsers(currentUid) {
     const statusText = formatLastSeen(data.lastSeen, true);
 
     username.textContent =
-      (uid === OWNER_UID
+      (isOwner(uid)
         ? "♠ ALJOKER"
         : data.name || "عضو") +
       getUserRoleBadge(uid) +
