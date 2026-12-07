@@ -108,6 +108,15 @@ function injectJokerStyles() {
       color: #38bdf8;
       font-weight: bold;
     }
+    .message-report-btn {
+      background: rgba(239, 68, 68, 0.15);
+      border: 1px solid rgba(239, 68, 68, 0.45);
+      color: #fca5a5;
+      border-radius: 6px;
+      padding: 1px 6px;
+      font-size: 11px;
+      cursor: pointer;
+    }
     .message-reply-quote {
       background: rgba(0, 0, 0, 0.28);
       border-right: 3px solid #a78bfa;
@@ -213,6 +222,38 @@ function injectJokerStyles() {
     .reply-highlight {
       outline: 2px solid #c4b5fd;
     }
+    .mod-action-btn {
+      margin-right: auto;
+      padding: 4px 8px;
+      border-radius: 6px;
+      border: 1px solid #f59e0b;
+      background: rgba(245, 158, 11, 0.15);
+      color: #fcd34d;
+      font-size: 11px;
+      cursor: pointer;
+    }
+    .reports-panel {
+      background: #181c26;
+      border: 1px solid #334155;
+      border-radius: 12px;
+      padding: 12px;
+      margin: 10px 0;
+      direction: rtl;
+    }
+    .report-card {
+      background: #222836;
+      border: 1px solid #3b465c;
+      border-radius: 10px;
+      padding: 10px;
+      margin: 8px 0;
+      font-size: 12px;
+    }
+    .report-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 8px;
+      flex-wrap: wrap;
+    }
   `;
   document.head.appendChild(style);
 }
@@ -243,6 +284,9 @@ let currentPrivateOtherName = "";
 let activeChatUid = null;
 const OWNER_UID = "AG5UvSwpqhZC9x9ncbRKOfp0qFu2";
 
+let moderatorsMap = {};
+let reportsMap = {};
+
 let activePublicReply = null;
 let activePrivateReply = null;
 
@@ -252,6 +296,8 @@ let stopPrivateChats = null;
 let stopPrivateMessages = null;
 let stopTypingListener = null;
 let stopOtherReadListener = null;
+let stopModerators = null;
+let stopReports = null;
 let unreadWatchersByChatId = {};
 
 let latestUsersMap = {};
@@ -270,6 +316,20 @@ let lastTypingPushAt = 0;
 
 let profileSaving = false;
 let loginRunning = false;
+
+function isOwner(uid) {
+  return Boolean(uid && uid === OWNER_UID);
+}
+
+function isModerator(uid) {
+  return Boolean(uid && (isOwner(uid) || moderatorsMap[uid] === true));
+}
+
+function getRoleBadge(uid) {
+  if (isOwner(uid)) return " 👑 أدمن";
+  if (moderatorsMap[uid] === true) return " ⭐ مشرف";
+  return "";
+}
 
 function getChatId(uidA, uidB) {
   return [uidA, uidB].sort().join("_");
@@ -351,6 +411,193 @@ function bindAutoScrollContainer(container, btnId) {
     if (!btn) return;
     btn.hidden = isNearBottom(container);
   });
+}
+
+// لوحة البلاغات للأدمن والمشرفين
+function ensureReportsSection() {
+  let panel = $("reportsPanel");
+  if (panel) return panel;
+
+  const parent = $("chatSection") || document.body;
+  panel = document.createElement("div");
+  panel.id = "reportsPanel";
+  panel.className = "reports-panel";
+  panel.hidden = true;
+
+  const heading = document.createElement("h3");
+  heading.textContent = "🚨 البلاغات الواردة";
+  panel.appendChild(heading);
+
+  const list = document.createElement("div");
+  list.id = "reportsList";
+  panel.appendChild(list);
+
+  parent.appendChild(panel);
+  return panel;
+}
+
+function ensureReportsTabButton() {
+  let btn = $("reportsTabBtn");
+  if (btn) return btn;
+
+  const navAnchor = $("publicTab") || $("privateTab") || $("onlineTab");
+  if (!navAnchor || !navAnchor.parentNode) return null;
+
+  btn = document.createElement("button");
+  btn.id = "reportsTabBtn";
+  btn.type = "button";
+  btn.textContent = "🚨 البلاغات";
+  btn.hidden = true;
+
+  btn.onclick = () => {
+    const panel = ensureReportsSection();
+    panel.hidden = !panel.hidden;
+    if (!panel.hidden) renderReportsList();
+  };
+
+  navAnchor.after(btn);
+  return btn;
+}
+
+function updateStaffUi() {
+  const canModerate = currentUser && isModerator(currentUser.uid);
+  const tabBtn = ensureReportsTabButton();
+  const panel = ensureReportsSection();
+
+  if (tabBtn) {
+    tabBtn.hidden = !canModerate;
+    const count = Object.keys(reportsMap || {}).length;
+    tabBtn.textContent = count > 0 ? `🚨 البلاغات (${count})` : "🚨 البلاغات";
+  }
+
+  if (!canModerate && panel) {
+    panel.hidden = true;
+  } else if (canModerate && panel && !panel.hidden) {
+    renderReportsList();
+  }
+
+  if (currentUser) {
+    renderOnlineUsers(currentUser.uid);
+  }
+}
+
+async function submitMessageReport(scope, msgId, data) {
+  if (!currentUser || !data) return;
+  if (data.uid === currentUser.uid) {
+    showChatNotice("لا يمكنك الإبلاغ عن رسالتك الخاصة");
+    return;
+  }
+
+  const reason = prompt("اكتب سبب البلاغ (اختياري):") || "مخالفة في الدردشة";
+
+  try {
+    await push(ref(db, "reports"), {
+      scope: scope,
+      msgId: msgId || "",
+      reportedUid: data.uid || "",
+      reportedName: data.name || "عضو",
+      messageText: truncateText(data.text || "", 300),
+      reason: truncateText(reason.trim(), 200),
+      reporterUid: currentUser.uid,
+      reporterName: currentName || "عضو",
+      chatId: scope === "private" ? (currentPrivateChat || "") : "public",
+      time: Date.now()
+    });
+
+    showChatNotice("تم إرسال البلاغ بنجاح 🚨");
+  } catch (error) {
+    showChatNotice("تعذر إرسال البلاغ: " + error.message);
+  }
+}
+
+function renderReportsList() {
+  const panel = ensureReportsSection();
+  const list = $("reportsList");
+  if (!panel || !list) return;
+
+  list.innerHTML = "";
+  const entries = Object.entries(reportsMap || {}).sort(
+    ([, a], [, b]) => (Number(b && b.time) || 0) - (Number(a && a.time) || 0)
+  );
+
+  if (entries.length === 0) {
+    const empty = document.createElement("p");
+    empty.textContent = "لا توجد بلاغات حالياً";
+    list.appendChild(empty);
+    return;
+  }
+
+  entries.forEach(([reportId, rep]) => {
+    const card = document.createElement("div");
+    card.className = "report-card";
+
+    const header = document.createElement("div");
+    header.textContent = `المبلَّغ عنه: ${rep.reportedName || "عضو"} | بواسطة: ${rep.reporterName || "عضو"} (${rep.scope === "private" ? "خاص" : "عام"})`;
+
+    const msgBox = document.createElement("div");
+    msgBox.textContent = `النص: ${rep.messageText || ""}`;
+
+    const reasonBox = document.createElement("div");
+    reasonBox.textContent = `السبب: ${rep.reason || ""}`;
+
+    const actions = document.createElement("div");
+    actions.className = "report-actions";
+
+    const dismissBtn = document.createElement("button");
+    dismissBtn.type = "button";
+    dismissBtn.textContent = "✓ إغلاق البلاغ";
+    dismissBtn.onclick = async () => {
+      try {
+        await remove(ref(db, "reports/" + reportId));
+      } catch (error) {
+        showChatNotice("تعذر إغلاق البلاغ: " + error.message);
+      }
+    };
+    actions.appendChild(dismissBtn);
+
+    if (rep.scope === "public" && rep.msgId) {
+      const delMsgBtn = document.createElement("button");
+      delMsgBtn.type = "button";
+      delMsgBtn.textContent = "🗑️ حذف الرسالة";
+      delMsgBtn.onclick = async () => {
+        try {
+          await remove(ref(db, "messages/" + rep.msgId));
+          await remove(ref(db, "reports/" + reportId));
+        } catch (error) {
+          showChatNotice("تعذر حذف الرسالة: " + error.message);
+        }
+      };
+      actions.appendChild(delMsgBtn);
+    }
+
+    card.append(header, msgBox, reasonBox, actions);
+    list.appendChild(card);
+  });
+}
+
+async function toggleModeratorRole(targetUid, targetName) {
+  if (!currentUser || !isOwner(currentUser.uid) || !targetUid || targetUid === OWNER_UID) {
+    return;
+  }
+
+  const currentlyMod = moderatorsMap[targetUid] === true;
+  const promptMsg = currentlyMod
+    ? `إزالة الإشراف عن ${targetName || "هذا العضو"}؟`
+    : `ترقية ${targetName || "هذا العضو"} إلى مشرف؟`;
+
+  if (!confirm(promptMsg)) return;
+
+  try {
+    if (currentlyMod) {
+      await remove(ref(db, "moderators/" + targetUid));
+      showChatNotice("تمت إزالة الإشراف");
+    } else {
+      await set(ref(db, "moderators/" + targetUid), true);
+      showChatNotice("تمت الترقية إلى مشرف ⭐");
+    }
+  } catch (error) {
+    showChatNotice("تعذر تحديث رتبة المشرف: " + error.message);
+  }
 }
 
 // شريط الرد أعلى خانة الإدخال
@@ -450,7 +697,6 @@ function jumpToRepliedMessage(container, targetMsgId) {
   }, 1400);
 }
 
-// تحديث علامات الصح لرسائلك في الخاص
 function refreshPrivateReadTicks() {
   const container = $("privateMessages");
   if (!container) return;
@@ -464,7 +710,6 @@ function refreshPrivateReadTicks() {
   });
 }
 
-// ربط السحب يمين/شمال أو النقر المزدوج للرد بدون إظهار كلمة "رد" على الرسالة
 function attachReplyGesture(el, scope, msgId, data, myUid) {
   let startX = 0;
   let startY = 0;
@@ -527,7 +772,7 @@ function createMessageElement(data, myUid, msgId, container, scope) {
 
   const sender = document.createElement("strong");
   sender.className = "message-sender";
-  sender.textContent = isMine ? "أنت" : (data.name || "عضو");
+  sender.textContent = isMine ? "أنت" : ((data.name || "عضو") + getRoleBadge(data.uid));
 
   const rightMeta = document.createElement("div");
   rightMeta.className = "message-meta-right";
@@ -547,6 +792,18 @@ function createMessageElement(data, myUid, msgId, container, scope) {
     ticks.textContent = isRead ? "✓✓" : "✓";
     if (isRead) ticks.classList.add("is-read");
     rightMeta.append(ticks);
+  }
+
+  if (!isMine) {
+    const reportBtn = document.createElement("button");
+    reportBtn.type = "button";
+    reportBtn.className = "message-report-btn";
+    reportBtn.textContent = "🚨 إبلاغ";
+    reportBtn.onclick = e => {
+      e.stopPropagation();
+      submitMessageReport(scope, msgId, data);
+    };
+    rightMeta.append(reportBtn);
   }
 
   meta.append(sender, rightMeta);
@@ -604,7 +861,6 @@ function appendMessageToContainer(container, data, myUid, jumpBtnId, msgId, scop
   }
 }
 
-// زر حذف المحادثة ومسح الشخص من قائمة المحادثات الخاصة
 function ensureDeleteChatButton() {
   let btn = $("deletePrivateChatBtn");
   if (btn) return btn;
@@ -655,7 +911,6 @@ function ensureDeleteChatButton() {
   return btn;
 }
 
-// حالة الكتابة في المحادثة الخاصة
 function ensureTypingIndicator() {
   let indicator = $("privateTypingStatus");
   if (indicator) return indicator;
@@ -742,7 +997,6 @@ function stopPrivateChatSession() {
   currentPrivateOtherName = "";
 }
 
-// إشعار علوي سريع عند وصول رسالة خاصة جديدة
 function ensureTopBanner() {
   let banner = $("chatTopBanner");
   if (banner) return banner;
@@ -781,7 +1035,6 @@ function showIncomingPrivateBanner(senderUid, senderName, previewText) {
   }, 5000);
 }
 
-// الصوت
 function updateSoundToggleUi() {
   const btn = $("toggleSoundBtn");
   if (!btn) return;
@@ -841,7 +1094,6 @@ if ($("toggleSoundBtn")) {
   };
 }
 
-// عداد غير المقروء
 function updatePrivateTabNotification() {
   const tab = $("privateTab");
   if (!tab) return;
@@ -998,7 +1250,7 @@ function renderPrivateChatsList() {
     if (unreadCount > 0) button.classList.add("has-unread");
 
     const titleSpan = document.createElement("span");
-    titleSpan.textContent = "♠ " + (data.otherName || "عضو");
+    titleSpan.textContent = "♠ " + (data.otherName || "عضو") + getRoleBadge(otherUid);
     button.appendChild(titleSpan);
 
     if (unreadCount > 0) {
@@ -1040,8 +1292,8 @@ function renderOnlineUsers(currentUid) {
   sortedUsers.forEach(([uid, data]) => {
     if (!data || data.online !== true) return;
 
-    const displayName =
-      uid === OWNER_UID ? "♠ ALJOKER 👑 صاحب الموقع" : (data.name || "عضو");
+    const baseName = uid === OWNER_UID ? "♠ ALJOKER" : (data.name || "عضو");
+    const displayName = baseName + getRoleBadge(uid);
 
     if (onlineQuery && !normalizeSearchText(displayName).includes(onlineQuery)) {
       return;
@@ -1072,6 +1324,18 @@ function renderOnlineUsers(currentUid) {
       badge.className = "unread-count-badge";
       badge.textContent = " • " + formatUnreadLabel(unreadCount);
       row.appendChild(badge);
+    }
+
+    if (isOwner(currentUid) && uid !== OWNER_UID) {
+      const modBtn = document.createElement("button");
+      modBtn.type = "button";
+      modBtn.className = "mod-action-btn";
+      modBtn.textContent = moderatorsMap[uid] === true ? "إزالة الإشراف" : "⭐ مشرف";
+      modBtn.onclick = e => {
+        e.stopPropagation();
+        toggleModeratorRole(uid, data.name || "عضو");
+      };
+      row.appendChild(modBtn);
     }
 
     if (uid !== currentUid) {
@@ -1154,15 +1418,21 @@ function stopAllListeners() {
   if (stopMessages) stopMessages();
   if (stopOnlineUsers) stopOnlineUsers();
   if (stopPrivateChats) stopPrivateChats();
+  if (stopModerators) stopModerators();
+  if (stopReports) stopReports();
   stopPrivateChatSession();
   clearUnreadWatchers();
 
+  moderatorsMap = {};
+  reportsMap = {};
   activePublicReply = null;
   renderReplyBar("public");
 
   stopMessages = null;
   stopOnlineUsers = null;
   stopPrivateChats = null;
+  stopModerators = null;
+  stopReports = null;
 }
 
 if ($("saveProfileBtn")) {
@@ -1344,6 +1614,34 @@ onAuthStateChanged(auth, async user => {
   }
 });
 
+function attachStaffListeners(user) {
+  stopModerators = onValue(
+    ref(db, "moderators"),
+    snap => {
+      moderatorsMap = snap.val() || {};
+      updateStaffUi();
+      renderPrivateChatsList();
+
+      if (isModerator(user.uid) && !stopReports) {
+        stopReports = onValue(
+          ref(db, "reports"),
+          rSnap => {
+            reportsMap = rSnap.val() || {};
+            updateStaffUi();
+          },
+          () => {}
+        );
+      } else if (!isModerator(user.uid) && stopReports) {
+        stopReports();
+        stopReports = null;
+        reportsMap = {};
+        updateStaffUi();
+      }
+    },
+    () => {}
+  );
+}
+
 async function startChat(user) {
   if (activeChatUid === user.uid) return;
 
@@ -1357,7 +1655,7 @@ async function startChat(user) {
     await update(userRef, { online: true });
 
     if ($("welcome")) {
-      $("welcome").textContent = "أهلاً يا " + currentName;
+      $("welcome").textContent = "أهلاً يا " + currentName + getRoleBadge(user.uid);
 
       if (!$("secureAccountBtn")) {
         const secureBtn = document.createElement("button");
@@ -1404,12 +1702,15 @@ async function startChat(user) {
     }
 
     ensureDeleteChatButton();
+    ensureReportsTabButton();
+    ensureReportsSection();
     bindAutoScrollContainer($("messages"), "publicScrollBottomBtn");
     bindAutoScrollContainer($("privateMessages"), "privateScrollBottomBtn");
     ensureReplyBar("publicReplyBar", $("messageInput"));
     ensureReplyBar("privateReplyBar", $("privateMessageInput"));
 
     showPage("online");
+    attachStaffListeners(user);
 
     stopOnlineUsers = onValue(
       ref(db, "publicProfiles"),
@@ -1516,7 +1817,6 @@ async function openPrivateChat(otherUid, otherName) {
     renderReplyBar("private");
     await markPrivateChatAsRead(otherUid, chatId);
 
-    // متابعة قراءة الطرف الآخر لرسائلك لعرض ✓ / ✓✓
     const otherChatMetaRef = ref(db, "userChats/" + otherUid + "/" + chatId + "/lastReadAt");
     stopOtherReadListener = onValue(otherChatMetaRef, snap => {
       otherUserLastReadAt = Number(snap.val() || 0);
@@ -1703,4 +2003,4 @@ if ($("logoutBtn")) {
   };
 }
 
-console.log("ALJOKER SCRIPT WORKING v5");
+console.log("ALJOKER SCRIPT WORKING v6");
