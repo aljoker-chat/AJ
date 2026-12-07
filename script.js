@@ -896,6 +896,21 @@ async function startChat(user) {
           const data = snap.val();
           if (!data) return;
 div.dataset.messageId = snap.key;
+       let pressTimer;
+
+div.addEventListener("touchstart", () => {
+pressTimer = setTimeout(() => {
+selectMessageForReply("public", snap.key, data);
+}, 600);
+});
+
+div.addEventListener("touchend", () => {
+clearTimeout(pressTimer);
+});
+
+div.addEventListener("touchmove", () => {
+clearTimeout(pressTimer);
+});   
 div.addEventListener("contextmenu", event => {
 event.preventDefault();
 selectMessageForReply("public", snap.key, data);
