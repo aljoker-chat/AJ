@@ -431,6 +431,76 @@ async function deletePrivateMessage(messageId) {
   const confirmed = confirm("هل تريد حذف هذه الرسالة نهائياً؟");
   if (!confirmed) return;
 
+  const chatId = currentPrivateChat;
+  const otherUid = currentPrivateOtherUid;
+  const myUid = currentUser.uid;
+
+  try {
+    await remove(
+      ref(db, "privateChats/" + chatId + "/messages/" + messageId)
+    );
+
+    const rowEl = $("privateMessages")
+      ? $("privateMessages").querySelector(
+          `.message-row[data-msg-id="${CSS.escape(messageId)}"]`
+        )
+      : null;
+    if (rowEl) {
+      rowEl.remove();
+    }
+
+    // فحص هل تبقى أي رسائل حقيقية في المحادثة
+    const remainingSnap = await get(
+      ref(db, "privateChats/" + chatId + "/messages")
+    );
+    let hasRemainingMsgs = false;
+
+    if (remainingSnap.exists()) {
+      remainingSnap.forEach(childSnap => {
+        const msg = childSnap.val();
+        if (!msg) return;
+        const hasText = typeof msg.text === "string" && msg.text.trim().length > 0;
+        const hasImage = msg.type === "image" && Boolean(msg.imageData);
+        if (hasText || hasImage) {
+          hasRemainingMsgs = true;
+        }
+      });
+    }
+
+    // لو مفيش رسائل باقية، شيل الشخص من قائمة الخاص فوراً
+    if (!hasRemainingMsgs) {
+      delete lastMessageByChatId[chatId];
+      if (otherUid) {
+        delete unreadCountBySender[otherUid];
+      }
+      if (latestPrivateChatsMap[chatId]) {
+        delete latestPrivateChatsMap[chatId];
+      }
+
+      await remove(ref(db, "userChats/" + myUid + "/" + chatId));
+      if (myUid === OWNER_UID && otherUid) {
+        await remove(ref(db, "userChats/" + otherUid + "/" + chatId));
+        await remove(ref(db, "privateChats/" + chatId));
+      }
+
+      updatePrivateTabNotification();
+      renderOnlineUsers(myUid);
+      renderPrivateChatsList();
+
+      if ($("backToPrivateBtn")) {
+        $("backToPrivateBtn").click();
+      }
+    }
+  } catch (error) {
+    showPrivateStatus("تعذر حذف الرسالة: " + error.message);
+  }
+}
+
+  if (!currentUser || !currentPrivateChat || !messageId) return;
+
+  const confirmed = confirm("هل تريد حذف هذه الرسالة نهائياً؟");
+  if (!confirmed) return;
+
   try {
     await remove(
       ref(db, "privateChats/" + currentPrivateChat + "/messages/" + messageId)
