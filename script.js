@@ -895,7 +895,11 @@ async function startChat(user) {
         snap => {
           const data = snap.val();
           if (!data) return;
-
+div.dataset.messageId = snap.key;
+div.addEventListener("contextmenu", event => {
+event.preventDefault();
+selectMessageForReply("public", snap.key, data);
+});
           const div = document.createElement("div");
           div.className = "message";
 
