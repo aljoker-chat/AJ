@@ -1,226 +1,285 @@
-[hidden] {
-  display: none !important;
+:root {
+  --wa-bg: #0B141A;
+  --wa-panel: #111B21;
+  --wa-header: #202C33;
+  --wa-input-bg: #2A3942;
+  --wa-sent-bg: #005C4B;
+  --wa-received-bg: #202C33;
+  --wa-accent: #00A884;
+  --wa-accent-hover: #06CF9C;
+  --wa-read-tick: #53BDEB;
+  --wa-text: #E9EDEF;
+  --wa-muted: #8696A0;
+  --wa-border: rgba(233, 237, 239, 0.08);
+  --wa-danger: #EF4444;
 }
 
 * {
   box-sizing: border-box;
-  margin: 0;
-  padding: 0;
+  -webkit-tap-highlight-color: transparent;
 }
 
 body {
-  font-family: "Tahoma", "Segoe UI", Arial, sans-serif;
-  background: radial-gradient(circle at top, #1b182b 0%, #0d0d14 70%);
-  color: #f1f5f9;
-  min-height: 100vh;
-  padding: 16px;
+  margin: 0;
+  padding: 0;
+  font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif;
+  background-color: var(--wa-bg);
+  color: var(--wa-text);
   line-height: 1.5;
+  overflow-x: hidden;
 }
 
 .app {
   max-width: 720px;
+  min-height: 100vh;
   margin: 0 auto;
-  background: #14141f;
-  border: 1px solid #2b2b40;
-  border-radius: 16px;
-  padding: 20px;
-  box-shadow: 0 12px 35px rgba(0, 0, 0, 0.55);
+  background-color: var(--wa-bg);
+  display: flex;
+  flex-direction: column;
 }
 
+/* الهيدر */
 header {
-  text-align: center;
-  padding-bottom: 16px;
-  margin-bottom: 18px;
-  border-bottom: 1px solid #28283c;
+  background-color: var(--wa-header);
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--wa-border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  position: sticky;
+  top: 0;
+  z-index: 20;
 }
 
 header h1 {
-  font-size: 1.8rem;
-  color: #f8fafc;
-  letter-spacing: 1px;
+  margin: 0;
+  font-size: 1.25rem;
+  color: var(--wa-text);
 }
 
 header p {
-  color: #94a3b8;
-  font-size: 0.95rem;
-  margin-top: 4px;
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--wa-muted);
 }
 
-h2, h3, h4 {
-  color: #f8fafc;
-  margin-bottom: 12px;
-}
-
+/* شاشة الدخول */
 #authSection {
+  padding: 24px 18px;
   display: flex;
   flex-direction: column;
   gap: 12px;
 }
 
 #authSection h2 {
+  margin: 0 0 8px;
+  font-size: 1.2rem;
+  color: var(--wa-text);
   text-align: center;
-  margin-bottom: 6px;
 }
 
-input,
-select {
+#authSection input,
+#authSection select {
   width: 100%;
   padding: 12px 14px;
-  background: #1e1e2d;
-  border: 1px solid #35354e;
   border-radius: 10px;
-  color: #f8fafc;
-  font-size: 0.98rem;
+  border: 1px solid var(--wa-border);
+  background-color: var(--wa-input-bg);
+  color: var(--wa-text);
+  font-size: 1rem;
   outline: none;
-  transition: border-color 0.2s, background 0.2s;
 }
 
-input::placeholder {
-  color: #7c879c;
-}
-
-input:focus,
-select:focus {
-  border-color: #8b5cf6;
-  background: #232336;
+#authSection input:focus,
+#authSection select:focus {
+  border-color: var(--wa-accent);
 }
 
 button {
-  background: linear-gradient(135deg, #7c3aed, #5b21b6);
-  color: #ffffff;
-  border: none;
-  padding: 11px 16px;
-  border-radius: 10px;
-  font-size: 0.96rem;
-  font-weight: 600;
   cursor: pointer;
-  transition: transform 0.15s, opacity 0.2s, background 0.2s;
+  border: none;
+  border-radius: 10px;
+  padding: 11px 16px;
+  font-size: 0.95rem;
+  font-weight: 600;
+  background-color: var(--wa-accent);
+  color: #0B141A;
+  transition: opacity 0.15s ease, background-color 0.15s ease;
 }
 
 button:hover:not(:disabled) {
-  background: linear-gradient(135deg, #8b5cf6, #6d28d9);
-}
-
-button:active:not(:disabled) {
-  transform: scale(0.98);
+  background-color: var(--wa-accent-hover);
 }
 
 button:disabled {
-  opacity: 0.55;
+  opacity: 0.5;
   cursor: not-allowed;
 }
 
 #loginBtn {
-  background: #242438;
-  border: 1px solid #3c3c59;
-  color: #e2e8f0;
+  background-color: var(--wa-header);
+  color: var(--wa-text);
+  border: 1px solid var(--wa-border);
 }
 
-#loginBtn:hover:not(:disabled) {
-  background: #2e2e47;
+/* شاشة الشات والتبويبات */
+#chatSection {
+  padding: 14px;
+  flex: 1;
 }
 
-#message,
-#chatNotice,
-#privateChatStatus,
-.broadcast-status {
-  margin-top: 8px;
-  font-size: 0.9rem;
-  color: #fbbf24;
-  min-height: 20px;
+#chatSection > h2 {
+  margin: 0 0 4px;
+  font-size: 1.1rem;
 }
 
 #welcome {
-  color: #c4b5fd;
-  font-weight: 600;
-  margin-bottom: 12px;
+  margin: 0 0 10px;
+  color: var(--wa-muted);
+  font-size: 0.9rem;
+}
+
+/* زرار كتم وتفعيل صوت الإشعارات */
+.sound-toggle-btn {
+  background-color: var(--wa-header);
+  color: var(--wa-text);
+  border: 1px solid var(--wa-border);
+  padding: 7px 12px;
+  font-size: 0.85rem;
+  border-radius: 999px;
+  margin-bottom: 10px;
+}
+
+.sound-toggle-btn.muted {
+  background-color: rgba(239, 68, 68, 0.15);
+  color: #FCA5A5;
+  border-color: rgba(239, 68, 68, 0.35);
 }
 
 .main-tabs {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 8px;
-  margin-bottom: 18px;
+  background-color: var(--wa-panel);
+  padding: 6px;
+  border-radius: 12px;
+  margin-bottom: 14px;
+  border: 1px solid var(--wa-border);
 }
 
 .main-tabs button {
-  background: #1d1d2c;
-  border: 1px solid #32324a;
-  color: #cbd5e1;
-  padding: 10px;
+  background-color: transparent;
+  color: var(--wa-muted);
+  padding: 9px 10px;
+  border-radius: 8px;
 }
 
-.main-tabs button:hover:not(:disabled) {
-  background: #29293e;
-  border-color: #7c3aed;
+.main-tabs button.has-unread {
+  color: var(--wa-text);
+  background-color: rgba(0, 168, 132, 0.18);
+  border: 1px solid var(--wa-accent);
 }
 
+/* المتصلين والخاص */
 .members-box,
 #privatePage,
 #privateChatPage,
 #publicPage {
-  background: #181826;
-  border: 1px solid #2a2a3f;
-  border-radius: 12px;
+  background-color: var(--wa-panel);
+  border: 1px solid var(--wa-border);
+  border-radius: 14px;
   padding: 14px;
-  margin-bottom: 14px;
+  margin-bottom: 12px;
 }
 
-#onlineUsers,
-#privateChatsList {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-bottom: 14px;
-}
-
-.online-user {
+.online-user-card,
+.private-chat-item {
+  width: 100%;
   display: flex;
   align-items: center;
   gap: 10px;
-  background: #202032;
-  border: 1px solid #303049;
-  padding: 10px 12px;
+  padding: 11px 12px;
+  margin-bottom: 8px;
   border-radius: 10px;
-  transition: background 0.2s, border-color 0.2s;
+  background-color: var(--wa-header);
+  color: var(--wa-text);
+  text-align: right;
+  font-weight: 500;
 }
 
-.online-user:hover {
-  background: #27273d;
-  border-color: #7c3aed;
+.private-chat-item {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.private-chat-top {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.private-chat-last-msg {
+  width: 100%;
+  font-size: 0.82rem;
+  color: var(--wa-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding-right: 18px;
+}
+
+/* تنوير المرسل أو المحادثة التي تحتوي على رسائل غير مقروءة */
+.online-user-card.has-unread,
+.private-chat-item.has-unread {
+  border-right: 4px solid var(--wa-accent);
+  background-color: #13312b;
+  box-shadow: 0 0 0 1px rgba(0, 168, 132, 0.35), 0 4px 12px rgba(0, 168, 132, 0.14);
+}
+
+.online-user-card.has-unread .user-name,
+.private-chat-item.has-unread .private-chat-top span:first-child {
+  color: #5CF2C7;
+  font-weight: 700;
+}
+
+.online-user-card.has-unread .private-chat-last-msg,
+.private-chat-item.has-unread .private-chat-last-msg {
+  color: #D1D7DB;
+  font-weight: 600;
 }
 
 .online-dot {
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  background: #22c55e;
+  background-color: var(--wa-accent);
   flex-shrink: 0;
-  box-shadow: 0 0 8px rgba(34, 197, 94, 0.7);
 }
 
-.online-name {
-  color: #f1f5f9;
-  font-size: 0.95rem;
+.online-user-card.has-unread .online-dot {
+  background-color: #5CF2C7;
+  box-shadow: 0 0 8px #00A884;
 }
 
-.private-chat-item {
-  width: 100%;
-  text-align: right;
-  background: #212134;
-  border: 1px solid #34344e;
-  color: #f1f5f9;
+.unread-count-badge {
+  margin-right: auto;
+  background-color: var(--wa-accent);
+  color: #0B141A;
+  font-size: 0.78rem;
+  font-weight: 800;
+  padding: 3px 9px;
+  border-radius: 999px;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
-.private-chat-item:hover:not(:disabled) {
-  background: #2b2b44;
-  border-color: #8b5cf6;
-}
-
+/* الإرسال الجماعي */
 .broadcast-box {
-  margin-top: 14px;
+  margin-top: 16px;
   padding-top: 14px;
-  border-top: 1px solid #2b2b42;
+  border-top: 1px solid var(--wa-border);
 }
 
 .broadcast-targets {
@@ -234,52 +293,61 @@ button:disabled {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  background: #222236;
-  border: 1px solid #353552;
+  background-color: var(--wa-header);
   padding: 6px 10px;
   border-radius: 8px;
-  font-size: 0.88rem;
-  color: #e2e8f0;
-  cursor: pointer;
+  font-size: 0.85rem;
 }
 
-.broadcast-target-item input[type="checkbox"] {
-  width: auto;
-  padding: 0;
-  accent-color: #8b5cf6;
-}
-
+/* هيدر المحادثة الخاصة */
 .private-chat-header {
   display: flex;
   justify-content: space-between;
-  align-items: center;
   gap: 8px;
-  margin-bottom: 12px;
+  margin-bottom: 10px;
 }
 
 #deleteCurrentPrivateBtn,
-#clearPublicChatBtn {
-  background: #7f1d1d;
-  border: 1px solid #991b1b;
-  color: #fecaca;
-  padding: 8px 12px;
-  font-size: 0.86rem;
+#clearPublicChatBtn,
+.logout {
+  background-color: rgba(239, 68, 68, 0.16);
+  color: #FCA5A5;
+  border: 1px solid rgba(239, 68, 68, 0.35);
 }
 
-#deleteCurrentPrivateBtn:hover:not(:disabled),
-#clearPublicChatBtn:hover:not(:disabled) {
-  background: #991b1b;
+#deleteCurrentPrivateBtn:hover,
+#clearPublicChatBtn:hover,
+.logout:hover {
+  background-color: var(--wa-danger);
+  color: #FFFFFF;
 }
 
+.logout {
+  width: 100%;
+  margin-top: 8px;
+}
+
+#privateChatStatus {
+  font-size: 0.82rem;
+  color: var(--wa-muted);
+  margin-bottom: 10px;
+}
+
+/* منطقة الرسائل (ستايل الواتساب الليلي) */
 .messages-container,
 #messages {
-  max-height: 360px;
+  max-height: 62vh;
   overflow-y: auto;
-  padding: 10px;
-  background: #11111a;
-  border: 1px solid #252538;
-  border-radius: 10px;
-  margin-bottom: 12px;
+  padding: 12px 10px;
+  background-color: var(--wa-bg);
+  background-image: radial-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 0);
+  background-size: 18px 18px;
+  border-radius: 12px;
+  border: 1px solid var(--wa-border);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 10px;
 }
 
 #privateMessages {
@@ -288,268 +356,119 @@ button:disabled {
   gap: 8px;
 }
 
+/* غلاف الرسالة لدعم السحب والرد */
+.message-row {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.message-row.sent {
+  align-items: flex-start;
+}
+
+.message-row.received {
+  align-items: flex-end;
+}
+
+.swipe-reply-icon {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background-color: var(--wa-header);
+  color: var(--wa-accent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.95rem;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.12s ease;
+}
+
+.message-row.sent .swipe-reply-icon {
+  right: 6px;
+}
+
+.message-row.received .swipe-reply-icon {
+  left: 6px;
+}
+
+/* فقاعة الرسالة */
 .message {
-  background: #1d1d2c;
-  border: 1px solid #2d2d44;
-  padding: 9px 12px;
-  border-radius: 10px;
-  margin-bottom: 8px;
-  color: #e2e8f0;
-  word-break: break-word;
+  max-width: 82%;
+  padding: 8px 11px 6px;
+  border-radius: 12px;
+  background-color: var(--wa-received-bg);
+  color: var(--wa-text);
+  font-size: 0.95rem;
+  word-wrap: break-word;
+  position: relative;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+  transition: transform 0.16s ease-out, background-color 0.25s ease, outline-color 0.25s ease;
+  touch-action: pan-y;
+}
+
+.message-row.sent .message {
+  background-color: var(--wa-sent-bg);
+  border-top-right-radius: 4px;
+}
+
+.message-row.received .message {
+  background-color: var(--wa-received-bg);
+  border-top-left-radius: 4px;
+}
+
+/* تظليل الرسالة الأصلية عند الضغط على المربع المقتبس */
+.message-row.highlight-target .message {
+  outline: 2px solid var(--wa-accent);
+  background-color: rgba(0, 168, 132, 0.24);
 }
 
 .message strong {
-  color: #c4b5fd;
-}
-
-.send {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.send input {
-  flex: 1;
-}
-
-.send button {
-  flex-shrink: 0;
-}
-
-.logout {
-  width: 100%;
-  margin-top: 8px;
-  background: #271924;
-  border: 1px solid #4c263d;
-  color: #fda4af;
-}
-
-.logout:hover:not(:disabled) {
-  background: #381f32;
-}
-
-/* --- تعديلات إرسال الصور في الخاص --- */
-
-/* تنسيق الأيقونات الجديدة (زر الصورة) */
-.icon-btn {
-  background: transparent;
-  border: 1px solid #3a3a52;
-  padding: 8px;
-  font-size: 1.2rem;
-  color: #cbd5e1;
-  border-radius: 10px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: all 0.2s;
-}
-
-.icon-btn:hover {
-  background: #252536;
-  border-color: #4b4b69;
-}
-
-/* منطقة الإرسال في الخاص (عشان الأزرار تترص صح جنب بعض) */
-.private-send-area {
-  gap: 6px;
-  display: flex;
-}
-
-/* تنسيق الرسائل اللي فيها صور */
-.message.has-image {
-  background: #181822; /* خلفية أغمق شوية للرسائل اللي فيها صور */
-  padding: 5px;
-  border-radius: 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  border: 1px solid #2a2a3d;
-}
-
-/* اسم المرسل في الرسالة المصورة */
-.message.has-image strong {
-  margin-inline-start: 8px;
-  margin-top: 3px;
-  font-size: 0.85rem;
-}
-
-/* شكل الصورة نفسها داخل الشات */
-.chat-image {
-  max-width: 240px; /* أقصى عرض للصورة */
-  max-height: 320px; /* أقصى ارتفاع للصورة */
-  border-radius: 8px;
-  cursor: pointer; /* شكل الماوس عشان يعرف إنها clickable */
-  object-fit: cover; /* عشان الصورة ما تتمطش */
-  margin-top: 2px;
-  border: 1px solid #3a3a52;
   display: block;
-}
-
-/* وقت الرسالة في الرسائل المصورة */
-.message.has-image .message-time {
-  margin-inline-end: 8px;
-  margin-bottom: 3px;
-  align-self: flex-end; /* الوقت يجي على اليمين تحت الصورة */
-}
-
-/* النص المكتوب مع الصورة */
-.message-with-text {
-  margin-inline-start: 8px;
+  font-size: 0.78rem;
+  color: var(--wa-accent-hover);
   margin-bottom: 2px;
-  font-size: 0.9rem;
-}
-.message-time {
-  display: block;
-  font-size: 0.75rem;
-  color: #94a3b8;
-  margin-top: 4px;
-  text-align: left;
-}
-/* تنسيق وقت الرسالة */
-.message-time {
-  display: block;
-  font-size: 0.75rem;
-  color: #94a3b8;
-  margin-top: 5px;
-  text-align: left;
 }
 
-/* تنسيق آخر ظهور وحالة المستخدم */
-.user-presence {
-  font-size: 0.82rem;
-  color: #a5b4fc;
-  margin-inline-start: 6px;
+.message-row.sent .message strong {
+  color: #86EFAC;
 }
 
-/* نافذة تكبير الصورة على الشاشة */
-.image-lightbox {
-  position: fixed;
-  inset: 0;
-  background: rgba(5, 5, 10, 0.92);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 20px;
-  z-index: 9999;
-}
-
-.image-lightbox[hidden] {
-  display: none;
-}
-
-.lightbox-img {
-  max-width: 95vw;
-  max-height: 88vh;
-  border-radius: 12px;
-  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.85);
-  border: 1px solid #3f3f5e;
-  object-fit: contain;
-}
-
-.lightbox-close {
-  position: fixed;
-  top: 16px;
-  left: 16px;
-  width: 42px;
-  height: 42px;
-  border-radius: 50%;
-  background: #242438;
-  border: 1px solid #47476b;
-  color: #ffffff;
-  font-size: 1.1rem;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 10000;
-}
-
-.lightbox-close:hover {
-  background: #353552;
-}
-/* تنوير تبويب الخاص عند وصول رسالة جديدة */
-.tab-private.has-unread {
-  background: #7c3aed;
-  color: #ffffff;
-  box-shadow: 0 0 14px rgba(139, 92, 246, 0.75);
-  animation: jokerPulse 1.2s infinite alternate;
-}
-
-/* تنوير بطاقة العضو المتصل الذي أرسل رسالة خاصة */
-.online-user-card.has-unread {
-  border: 1px solid #a855f7;
-  background: rgba(124, 58, 237, 0.16);
-  box-shadow: 0 0 12px rgba(168, 85, 247, 0.45);
-  animation: jokerPulse 1.2s infinite alternate;
-}
-
-.unread-count-badge {
-  display: none;
-  background: #ef4444;
-  color: #fff;
-  font-size: 11px;
-  font-weight: bold;
-  padding: 2px 7px;
-  border-radius: 999px;
-  margin-inline-start: 6px;
-}
-
-.online-user-card.has-unread .unread-count-badge {
-  display: inline-block;
-}
-
-@keyframes jokerPulse {
-  from { transform: scale(1); }
-  to   { transform: scale(1.02); }
-}
-[hidden] {
-  display: none !important;
-}
-/* شريط الرد على الرسائل */
-.reply-preview {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 10px 12px;
-  margin: 8px 0;
-  background: #171322;
-  border-right: 4px solid #9b59ff;
-  border-radius: 10px;
-  color: #fff;
-}
-
-.reply-preview[hidden] {
-  display: none !important;
-}
-
-.reply-preview-content {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
-}
-
-.reply-preview-content strong {
-  color: #bd8cff;
-  font-size: 13px;
-}
-
-.reply-preview-content span {
-  color: #ddd;
-  font-size: 13px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.reply-preview button {
-  border: 0;
-  background: transparent;
-  color: #ff6b6b;
-  font-size: 20px;
+/* مربع الرد المقتبس داخل الفقاعة */
+.quoted-reply-box {
+  background-color: rgba(11, 20, 26, 0.45);
+  border-right: 4px solid var(--wa-accent);
+  border-radius: 7px;
+  padding: 5px 8px;
+  margin-bottom: 6px;
+  font-size: 0.8rem;
   cursor: pointer;
 }
-/* حاوية الوقت وعلامات الصح في أسفل الرسالة */
+
+.quoted-reply-sender {
+  display: block;
+  font-weight: 700;
+  color: var(--wa-accent-hover);
+  margin-bottom: 1px;
+}
+
+.quoted-reply-text {
+  display: block;
+  color: #D1D7DB;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* الوقت وعلامات الصح المزدوجة في أسفل الرسالة */
 .message-meta {
   display: inline-flex;
   align-items: center;
@@ -559,10 +478,9 @@ button:disabled {
   margin-right: 8px;
 }
 
-.message-meta .message-time {
-  margin-top: 0;
-  margin-right: 0;
-  float: none;
+.message-time {
+  font-size: 0.7rem;
+  color: rgba(233, 237, 239, 0.65);
 }
 
 .message-ticks {
@@ -574,11 +492,147 @@ button:disabled {
 }
 
 .message-ticks.read {
-  color: #53BDEB; /* أزرق الواتساب في الوضع الليلي */
+  color: var(--wa-read-tick);
 }
-/* تظليل الرسالة الأصلية عند الانتقال إليها من الرد المقتبس */
-.message-row.highlight-target .message {
-  outline: 2px solid var(--wa-accent);
-  background-color: rgba(0, 168, 132, 0.24);
-  transition: background-color 0.25s ease, outline-color 0.25s ease;
+
+.chat-image {
+  display: block;
+  max-width: 230px;
+  width: 100%;
+  border-radius: 8px;
+  margin-top: 4px;
+  cursor: pointer;
+}
+
+.message-with-text {
+  margin-top: 6px;
+}
+
+/* شريط الرد أعلى صندوق الكتابة */
+.composer-wrapper {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.reply-preview {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background-color: var(--wa-header);
+  border-right: 4px solid var(--wa-accent);
+  border-radius: 10px;
+  padding: 8px 12px;
+}
+
+.reply-preview-content {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.reply-preview-content strong {
+  font-size: 0.8rem;
+  color: var(--wa-accent-hover);
+}
+
+.reply-preview-content span {
+  font-size: 0.85rem;
+  color: var(--wa-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#cancelPublicReply,
+#cancelPrivateReply {
+  background-color: transparent;
+  color: var(--wa-muted);
+  padding: 4px 8px;
+  font-size: 1rem;
+}
+
+/* شريط الكتابة السفلي */
+.send {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.send input {
+  flex: 1;
+  min-width: 0;
+  padding: 11px 15px;
+  border-radius: 24px;
+  border: 1px solid var(--wa-border);
+  background-color: var(--wa-input-bg);
+  color: var(--wa-text);
+  font-size: 0.95rem;
+  outline: none;
+}
+
+.send input:focus {
+  border-color: var(--wa-accent);
+}
+
+.send button:not(.icon-btn) {
+  border-radius: 24px;
+  padding: 11px 16px;
+  flex-shrink: 0;
+}
+
+.icon-btn {
+  background-color: var(--wa-header);
+  color: var(--wa-text);
+  border-radius: 50%;
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+/* نافذة تكبير الصورة */
+.image-lightbox {
+  position: fixed;
+  inset: 0;
+  background-color: rgba(0, 0, 0, 0.92);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 999;
+  padding: 16px;
+}
+
+.image-lightbox[hidden] {
+  display: none;
+}
+
+.lightbox-img {
+  max-width: 100%;
+  max-height: 88vh;
+  border-radius: 10px;
+}
+
+.lightbox-close {
+  position: fixed;
+  top: 16px;
+  left: 16px;
+  background-color: var(--wa-header);
+  color: var(--wa-text);
+  border-radius: 50%;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+}
+
+#message,
+#chatNotice,
+.broadcast-status {
+  font-size: 0.85rem;
+  color: var(--wa-muted);
+  min-height: 18px;
 }
