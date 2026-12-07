@@ -2265,3 +2265,77 @@ if (privateMenu) {
     });
   }
 }
+
+(function initReportsBox() {
+  const modPanel = document.querySelector(".moderation-panel");
+  if (!modPanel || document.getElementById("reportsAdminBox")) return;
+
+  const box = document.createElement("div");
+  box.id = "reportsAdminBox";
+  box.style.marginTop = "12px";
+  box.style.paddingTop = "10px";
+  box.style.borderTop = "1px solid rgba(233, 237, 239, 0.12)";
+  box.innerHTML = `
+    <h4 style="margin:0 0 8px; font-size:0.95rem; color:var(--wa-accent-hover);">🚩 البلاغات الواردة</h4>
+    <div id="reportsAdminList" style="display:flex; flex-direction:column; gap:8px;">
+      <p style="margin:0; font-size:0.82rem; color:var(--wa-muted);">جاري تحميل البلاغات...</p>
+    </div>
+  `;
+  modPanel.appendChild(box);
+
+  if (typeof firebase === "undefined" || !firebase.database) return;
+
+  firebase.database().ref("reports").on("value", (snap) => {
+    const listEl = document.getElementById("reportsAdminList");
+    if (!listEl) return;
+
+    const data = snap.val();
+    if (!data) {
+      listEl.innerHTML = `<p style="margin:0; font-size:0.82rem; color:var(--wa-muted);">لا توجد بلاغات حالياً.</p>`;
+      return;
+    }
+
+    const entries = Object.entries(data).reverse();
+    listEl.innerHTML = "";
+
+    entries.forEach(([reportId, item]) => {
+      const card = document.createElement("div");
+      card.style.cssText = `
+        background: var(--wa-panel);
+        border: 1px solid var(--wa-border);
+        border-radius: 10px;
+        padding: 9px 10px;
+        font-size: 0.84rem;
+      `;
+
+      const timeStr = item.createdAt
+        ? new Date(item.createdAt).toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" })
+        : "";
+
+      card.innerHTML = `
+        <div style="display:flex; justify-content:space-between; gap:8px; margin-bottom:4px;">
+          <strong>ضد: ${item.reportedName || "مستخدم"}</strong>
+          <span style="font-size:0.75rem; color:var(--wa-muted);">${timeStr}</span>
+        </div>
+        <div style="color:var(--wa-muted); font-size:0.78rem; margin-bottom:4px;">
+          المُبلّغ: ${item.reporterName || "مستخدم"}
+        </div>
+        <div style="margin-bottom:8px; color:var(--wa-text);">السبب: ${item.reason || "-"}</div>
+        <button type="button" data-del-report="${reportId}" style="
+          background: rgba(239, 68, 68, 0.18);
+          color: #FCA5A5;
+          border: 1px solid rgba(239, 68, 68, 0.35);
+          padding: 5px 10px;
+          font-size: 0.78rem;
+          border-radius: 7px;
+        ">حذف البلاغ</button>
+      `;
+
+      card.querySelector("[data-del-report]").addEventListener("click", () => {
+        firebase.database().ref("reports/" + reportId).remove();
+      });
+
+      listEl.appendChild(card);
+    });
+  });
+})();
