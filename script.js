@@ -67,7 +67,56 @@ let loginRunning = false;
 let sendingPrivateImage = false;
 let selectedBroadcastUids = new Set();
 let sendingPublicMessage = false;
+let publicReplyTo = null;
+let privateReplyTo = null;
 
+function selectMessageForReply(scope, messageId, data) {
+const isPrivate = scope === "private";
+const preview = $(isPrivate ? "privateReplyPreview" : "publicReplyPreview");
+const textElement = $(isPrivate ? "privateReplyText" : "publicReplyText");
+
+if (!preview || !textElement) return;
+
+const replyData = {
+id: messageId,
+uid: data.uid || "",
+name: data.name || "عضو",
+text: data.text || (data.type === "image" ? "📷 صورة" : "")
+};
+
+if (isPrivate) {
+privateReplyTo = replyData;
+} else {
+publicReplyTo = replyData;
+}
+
+textElement.textContent = replyData.name + ": " + replyData.text;
+preview.hidden = false;
+}
+
+function clearReply(scope) {
+const isPrivate = scope === "private";
+
+if (isPrivate) {
+privateReplyTo = null;
+} else {
+publicReplyTo = null;
+}
+
+const preview = $(isPrivate ? "privateReplyPreview" : "publicReplyPreview");
+const textElement = $(isPrivate ? "privateReplyText" : "publicReplyText");
+
+if (preview) preview.hidden = true;
+if (textElement) textElement.textContent = "";
+}
+
+if ($("cancelPublicReply")) {
+$("cancelPublicReply").onclick = () => clearReply("public");
+}
+
+if ($("cancelPrivateReply")) {
+$("cancelPrivateReply").onclick = () => clearReply("private");
+}
 function setViewMode(mode) {
   const authEl = $("authSection");
   const chatEl = $("chatSection");
