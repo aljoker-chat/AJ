@@ -365,5 +365,26 @@
   </div>
 
   <script type="module" src="script.js?v=10"></script>
+
+  <div id="moderationPanel" class="moderation-panel" hidden>
+  <h4>🛡️ لوحة الإدارة والإشراف</h4>
+  <div id="adminModControls" hidden>
+    <input id="modTargetUidInput" type="text" placeholder="أدخل UID العضو لترقيته أو سحب الإشراف...">
+    <div class="mod-actions-row">
+      <button id="grantModBtn" type="button">تعيين مشرف</button>
+      <button id="revokeModBtn" type="button">سحب الإشراف</button>
+    </div>
+  </div>
+  <div class="mod-ban-box">
+    <input id="banUidInput" type="text" placeholder="أدخل UID العضو لحظر حسابه من الموقع...">
+    <input id="banReasonInput" type="text" placeholder="سبب الحظر (اختياري)...">
+    <div class="mod-actions-row">
+      <button id="banSiteUserBtn" type="button">حظر من الموقع</button>
+      <button id="unbanSiteUserBtn" type="button">فك الحظر العام</button>
+    </div>
+  </div>
+  <p id="moderationStatus" class="moderation-status"></p>
+</div>
+
 </body>
 </html>
