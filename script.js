@@ -17,10 +17,11 @@ import {
   set,
   get,
   update,
-  remove,
   onValue,
   onChildAdded,
-  onDisconnect
+  onDisconnect,
+  query,
+  limitToLast
 } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-database.js";
 
 const firebaseConfig = {
@@ -67,7 +68,7 @@ let stopMessages = null;
 let stopOnlineUsers = null;
 let stopPrivateChats = null;
 let stopPrivateMessages = null;
-let stopUnreadWatchers = [];
+let unreadWatchersByChatId = {};
 
 let latestUsersMap = {};
 let latestPrivateChatsMap = {};
@@ -78,6 +79,7 @@ const SOUND_PREF_KEY = "aljoker_private_sound_muted";
 let isPrivateSoundMuted = safeGetStorage(SOUND_PREF_KEY) === "true";
 let jokerAudioCtx = null;
 let lastNotificationSoundAt = 0;
+let bannerHideTimer = null;
 
 let profileSaving = false;
 let loginRunning = false;
@@ -102,6 +104,88 @@ function formatUnreadLabel(count) {
   if (n === 1) return "1 رسالة";
   if (n === 2) return "2 رسالة";
   return `${n} رسائل`;
+}
+
+function formatMessageTime(timestamp) {
+  const ts = Number(timestamp);
+  if (!ts) return "";
+  try {
+    return new Date(ts).toLocaleTimeString("ar-EG", {
+      hour: "2-digit",
+      minute: "2-digit"
+    });
+  } catch (_) {
+    return "";
+  }
+}
+
+function createMessageElement(data, myUid) {
+  const isMine = Boolean(myUid && data.uid === myUid);
+
+  const div = document.createElement("div");
+  div.className = isMine ? "message is-mine" : "message is-other";
+
+  const meta = document.createElement("div");
+  meta.className = "message-meta";
+
+  const sender = document.createElement("strong");
+  sender.className = "message-sender";
+  sender.textContent = isMine ? "أنت" : (data.name || "عضو");
+
+  const timeSpan = document.createElement("span");
+  timeSpan.className = "message-time";
+  timeSpan.textContent = formatMessageTime(data.time);
+
+  meta.append(sender);
+  if (timeSpan.textContent) {
+    meta.append(timeSpan);
+  }
+
+  const content = document.createElement("div");
+  content.className = "message-text";
+  content.textContent = data.text || "";
+
+  div.append(meta, content);
+  return div;
+}
+
+// إشعار علوي سريع عند وصول رسالة خاصة جديدة
+function ensureTopBanner() {
+  let banner = $("chatTopBanner");
+  if (banner) return banner;
+
+  banner = document.createElement("div");
+  banner.id = "chatTopBanner";
+  banner.className = "chat-top-banner";
+  banner.hidden = true;
+
+  const anchor = $("chatNotice") || $("chatSection") || document.body.firstChild;
+  if (anchor && anchor.parentNode) {
+    anchor.parentNode.insertBefore(banner, anchor);
+  } else {
+    document.body.appendChild(banner);
+  }
+
+  return banner;
+}
+
+function showIncomingPrivateBanner(senderUid, senderName, previewText) {
+  const banner = ensureTopBanner();
+  const cleanPreview = String(previewText || "").trim();
+  const shortText = cleanPreview.length > 45 ? cleanPreview.slice(0, 45) + "..." : cleanPreview;
+
+  banner.textContent = `📩 رسالة جديدة من ${senderName || "عضو"}${shortText ? ": " + shortText : ""}`;
+  banner.hidden = false;
+
+  banner.onclick = () => {
+    banner.hidden = true;
+    openPrivateChat(senderUid, senderName || "عضو");
+  };
+
+  if (bannerHideTimer) clearTimeout(bannerHideTimer);
+  bannerHideTimer = setTimeout(() => {
+    banner.hidden = true;
+  }, 5000);
 }
 
 // الصوت
@@ -184,10 +268,10 @@ function updatePrivateTabNotification() {
 }
 
 function clearUnreadWatchers() {
-  stopUnreadWatchers.forEach(unsub => {
+  Object.values(unreadWatchersByChatId).forEach(unsub => {
     if (typeof unsub === "function") unsub();
   });
-  stopUnreadWatchers = [];
+  unreadWatchersByChatId = {};
   unreadCountBySender = {};
   updatePrivateTabNotification();
 }
@@ -209,18 +293,32 @@ async function markPrivateChatAsRead(otherUid, chatId) {
 }
 
 function syncUnreadListeners(myUid, chatsMap) {
-  clearUnreadWatchers();
   const entries = Object.entries(chatsMap || {});
+  const activeChatIds = new Set(entries.map(([chatId]) => chatId));
+
+  Object.keys(unreadWatchersByChatId).forEach(existingChatId => {
+    if (!activeChatIds.has(existingChatId)) {
+      if (typeof unreadWatchersByChatId[existingChatId] === "function") {
+        unreadWatchersByChatId[existingChatId]();
+      }
+      delete unreadWatchersByChatId[existingChatId];
+    }
+  });
 
   entries.forEach(([chatId, chatMeta]) => {
+    if (unreadWatchersByChatId[chatId]) return;
+
     const otherUid = chatMeta && chatMeta.otherUid;
     if (!otherUid || otherUid === myUid) return;
 
-    const msgsRef = ref(db, "privateChats/" + chatId + "/messages");
+    const msgsQuery = query(
+      ref(db, "privateChats/" + chatId + "/messages"),
+      limitToLast(50)
+    );
 
-    const unsub = onValue(msgsRef, snap => {
+    const unsub = onValue(msgsQuery, snap => {
       let unread = 0;
-      let hasNewIncomingMsg = false;
+      let newestIncomingMsg = null;
 
       const lastReadAt = Number(
         (latestPrivateChatsMap[chatId] && latestPrivateChatsMap[chatId].lastReadAt) || 0
@@ -234,7 +332,9 @@ function syncUnreadListeners(myUid, chatsMap) {
         if (currentPrivateChat !== chatId && msg.uid !== myUid && msgTime > lastReadAt) {
           unread++;
           if (msgTime > Date.now() - 8000) {
-            hasNewIncomingMsg = true;
+            if (!newestIncomingMsg || msgTime > Number(newestIncomingMsg.time || 0)) {
+              newestIncomingMsg = msg;
+            }
           }
         }
       });
@@ -245,8 +345,14 @@ function syncUnreadListeners(myUid, chatsMap) {
         const prevUnread = unreadCountBySender[otherUid] || 0;
         unreadCountBySender[otherUid] = unread;
 
-        if (unread > prevUnread && hasNewIncomingMsg) {
+        if (unread > prevUnread && newestIncomingMsg) {
           playSoftPrivateMessageSound();
+          const senderDisplay =
+            (chatMeta && chatMeta.otherName) ||
+            (latestUsersMap[otherUid] && latestUsersMap[otherUid].name) ||
+            newestIncomingMsg.name ||
+            "عضو";
+          showIncomingPrivateBanner(otherUid, senderDisplay, newestIncomingMsg.text);
         }
       }
 
@@ -255,7 +361,7 @@ function syncUnreadListeners(myUid, chatsMap) {
       renderPrivateChatsList();
     });
 
-    stopUnreadWatchers.push(unsub);
+    unreadWatchersByChatId[chatId] = unsub;
   });
 }
 
@@ -264,18 +370,18 @@ function renderPrivateChatsList() {
   if (!list) return;
 
   list.innerHTML = "";
-  const query = normalizeSearchText(
+  const queryText = normalizeSearchText(
     $("privateSearchInput") ? $("privateSearchInput").value : ""
   );
 
   const entries = Object.entries(latestPrivateChatsMap || {}).filter(([, data]) => {
-    if (!query) return true;
-    return normalizeSearchText(data && data.otherName).includes(query);
+    if (!queryText) return true;
+    return normalizeSearchText(data && data.otherName).includes(queryText);
   });
 
   if (entries.length === 0) {
     const p = document.createElement("p");
-    p.textContent = query
+    p.textContent = queryText
       ? "لا توجد محادثات مطابقة للبحث"
       : "لسه مفيش محادثات خاصة";
     list.appendChild(p);
@@ -506,11 +612,7 @@ if ($("saveProfileBtn")) {
       if (currentUser && currentUser.isAnonymous) {
         result = await linkWithCredential(currentUser, credential);
       } else {
-        result = await createUserWithEmailAndPassword(
-          auth,
-          email,
-          password
-        );
+        result = await createUserWithEmailAndPassword(auth, email, password);
       }
 
       currentUser = result.user;
@@ -522,11 +624,7 @@ if ($("saveProfileBtn")) {
         online: false
       });
 
-      const privateUserRef = ref(
-        db,
-        "privateUsers/" + currentUser.uid
-      );
-
+      const privateUserRef = ref(db, "privateUsers/" + currentUser.uid);
       const oldPrivateUser = await get(privateUserRef);
 
       if (oldPrivateUser.exists()) {
@@ -545,7 +643,6 @@ if ($("saveProfileBtn")) {
 
       showMessage("");
       if ($("password")) $("password").value = "";
-
     } catch (error) {
       if (error.code === "auth/credential-already-in-use") {
         showMessage("اسم المستخدم مستخدم بالفعل");
@@ -586,18 +683,11 @@ if ($("loginBtn")) {
 
     try {
       const email = makeLoginEmail(name);
-
-      const result = await signInWithEmailAndPassword(
-        auth,
-        email,
-        password
-      );
+      const result = await signInWithEmailAndPassword(auth, email, password);
 
       currentUser = result.user;
 
-      const snapshot = await get(
-        ref(db, "publicProfiles/" + currentUser.uid)
-      );
+      const snapshot = await get(ref(db, "publicProfiles/" + currentUser.uid));
 
       if (!snapshot.exists()) {
         showMessage("الحساب موجود لكن بيانات الملف الشخصي غير موجودة");
@@ -613,7 +703,6 @@ if ($("loginBtn")) {
 
       if ($("password")) $("password").value = "";
       showMessage("");
-
     } catch (error) {
       if (
         error.code === "auth/invalid-credential" ||
@@ -647,9 +736,7 @@ onAuthStateChanged(auth, async user => {
   }
 
   try {
-    const snapshot = await get(
-      ref(db, "publicProfiles/" + user.uid)
-    );
+    const snapshot = await get(ref(db, "publicProfiles/" + user.uid));
 
     if (!snapshot.exists() || !snapshot.val().name) {
       if ($("authSection")) $("authSection").hidden = false;
@@ -663,7 +750,6 @@ onAuthStateChanged(auth, async user => {
     if ($("chatSection")) $("chatSection").hidden = false;
 
     await startChat(user);
-
   } catch (error) {
     showMessage("حصل خطأ: " + error.message);
   }
@@ -677,21 +763,14 @@ async function startChat(user) {
 
   try {
     const userRef = ref(db, "publicProfiles/" + user.uid);
-    const onlineRef = ref(
-      db,
-      "publicProfiles/" + user.uid + "/online"
-    );
+    const onlineRef = ref(db, "publicProfiles/" + user.uid + "/online");
 
     await onDisconnect(onlineRef).set(false);
-
-    await update(userRef, {
-      online: true
-    });
+    await update(userRef, { online: true });
 
     if ($("welcome")) {
       $("welcome").textContent = "أهلاً يا " + currentName;
 
-      // زر تأمين الحساب بكلمة سر
       if (!$("secureAccountBtn")) {
         const secureBtn = document.createElement("button");
         secureBtn.id = "secureAccountBtn";
@@ -708,7 +787,6 @@ async function startChat(user) {
           }
 
           const password = prompt("اكتب كلمة سر من 6 أحرف على الأقل:");
-
           if (!password) return;
 
           if (password.length < 6) {
@@ -724,10 +802,8 @@ async function startChat(user) {
             currentUser = result.user;
 
             showChatNotice("تم تأمين حسابك بنجاح 🔐");
-
             secureBtn.textContent = "✅ حسابك مؤمّن";
             secureBtn.disabled = true;
-
           } catch (error) {
             if (error.code === "auth/credential-already-in-use") {
               alert("اسم المستخدم مستخدم في حساب آخر");
@@ -762,34 +838,24 @@ async function startChat(user) {
       error => showChatNotice(error.message)
     );
 
-    // الرسائل العامة
+    // الرسائل العامة (آخر 100 رسالة)
     if ($("messages")) $("messages").innerHTML = "";
 
+    const publicMessagesQuery = query(ref(db, "messages"), limitToLast(100));
     stopMessages = onChildAdded(
-      ref(db, "messages"),
+      publicMessagesQuery,
       snap => {
         const data = snap.val();
         if (!data || !$("messages")) return;
 
-        const div = document.createElement("div");
-        div.className = "message";
-
-        const sender = document.createElement("strong");
-        sender.textContent = (data.name || "عضو") + ": ";
-
-        const content = document.createTextNode(data.text || "");
-
-        div.append(sender, content);
+        const div = createMessageElement(data, currentUser ? currentUser.uid : user.uid);
         $("messages").appendChild(div);
-
-        $("messages").scrollTop =
-          $("messages").scrollHeight;
+        $("messages").scrollTop = $("messages").scrollHeight;
       },
       error => showChatNotice(error.message)
     );
 
     showChatNotice("");
-
   } catch (error) {
     activeChatUid = null;
     showChatNotice("تعذر تشغيل الشات: " + error.message);
@@ -817,23 +883,17 @@ async function openPrivateChat(otherUid, otherName) {
       updatedAt: Date.now()
     });
 
-    await update(
-      ref(db, "userChats/" + myUid + "/" + chatId),
-      {
-        otherUid: otherUid,
-        otherName: otherName,
-        updatedAt: Date.now()
-      }
-    );
+    await update(ref(db, "userChats/" + myUid + "/" + chatId), {
+      otherUid: otherUid,
+      otherName: otherName,
+      updatedAt: Date.now()
+    });
 
-    await update(
-      ref(db, "userChats/" + otherUid + "/" + chatId),
-      {
-        otherUid: myUid,
-        otherName: currentName,
-        updatedAt: Date.now()
-      }
-    );
+    await update(ref(db, "userChats/" + otherUid + "/" + chatId), {
+      otherUid: myUid,
+      otherName: currentName,
+      updatedAt: Date.now()
+    });
 
     if (stopPrivateMessages) {
       stopPrivateMessages();
@@ -842,6 +902,10 @@ async function openPrivateChat(otherUid, otherName) {
 
     currentPrivateChat = chatId;
     currentPrivateOtherUid = otherUid;
+
+    if ($("chatTopBanner")) {
+      $("chatTopBanner").hidden = true;
+    }
 
     if ($("privateChatTitle")) {
       $("privateChatTitle").textContent = "محادثة مع " + otherName;
@@ -852,25 +916,20 @@ async function openPrivateChat(otherUid, otherName) {
     showPage("privateChat");
     await markPrivateChatAsRead(otherUid, chatId);
 
-    stopPrivateMessages = onChildAdded(
+    const privateMsgsQuery = query(
       ref(db, "privateChats/" + chatId + "/messages"),
+      limitToLast(100)
+    );
+
+    stopPrivateMessages = onChildAdded(
+      privateMsgsQuery,
       snap => {
         const data = snap.val();
         if (!data || !$("privateMessages")) return;
 
-        const div = document.createElement("div");
-        div.className = "message";
-
-        const sender = document.createElement("strong");
-        sender.textContent = (data.name || "عضو") + ": ";
-
-        const content = document.createTextNode(data.text || "");
-
-        div.append(sender, content);
+        const div = createMessageElement(data, currentUser.uid);
         $("privateMessages").appendChild(div);
-
-        $("privateMessages").scrollTop =
-          $("privateMessages").scrollHeight;
+        $("privateMessages").scrollTop = $("privateMessages").scrollHeight;
 
         if (data.uid !== currentUser.uid) {
           markPrivateChatAsRead(otherUid, chatId);
@@ -880,7 +939,6 @@ async function openPrivateChat(otherUid, otherName) {
     );
 
     showChatNotice("");
-
   } catch (error) {
     showChatNotice("تعذر فتح المحادثة: " + error.message);
   }
@@ -903,7 +961,6 @@ if ($("sendBtn")) {
 
       if ($("messageInput")) $("messageInput").value = "";
       showChatNotice("");
-
     } catch (error) {
       showChatNotice(error.message);
     }
@@ -915,22 +972,29 @@ if ($("sendPrivateBtn")) {
   $("sendPrivateBtn").onclick = async () => {
     const text = $("privateMessageInput") ? $("privateMessageInput").value.trim() : "";
 
-    if (!text || !currentUser || !currentPrivateChat) return;
+    if (!text || !currentUser || !currentPrivateChat || !currentPrivateOtherUid) return;
 
     try {
-      await push(
-        ref(db, "privateChats/" + currentPrivateChat + "/messages"),
-        {
-          uid: currentUser.uid,
-          name: currentName,
-          text: text,
-          time: Date.now()
-        }
-      );
+      const now = Date.now();
+
+      await push(ref(db, "privateChats/" + currentPrivateChat + "/messages"), {
+        uid: currentUser.uid,
+        name: currentName,
+        text: text,
+        time: now
+      });
+
+      await update(ref(db, "userChats/" + currentUser.uid + "/" + currentPrivateChat), {
+        updatedAt: now,
+        lastReadAt: now
+      });
+
+      await update(ref(db, "userChats/" + currentPrivateOtherUid + "/" + currentPrivateChat), {
+        updatedAt: now
+      });
 
       if ($("privateMessageInput")) $("privateMessageInput").value = "";
       showChatNotice("");
-
     } catch (error) {
       showChatNotice("تعذر إرسال الرسالة: " + error.message);
     }
@@ -966,22 +1030,13 @@ if ($("logoutBtn")) {
       return;
     }
 
-    const confirmed = confirm(
-      "هل تريد تسجيل الخروج من حساب الجوكر؟"
-    );
-
+    const confirmed = confirm("هل تريد تسجيل الخروج من حساب الجوكر؟");
     if (!confirmed) return;
 
     try {
-      await set(
-        ref(db, "publicProfiles/" + currentUser.uid + "/online"),
-        false
-      );
-
+      await set(ref(db, "publicProfiles/" + currentUser.uid + "/online"), false);
       await signOut(auth);
-
       showChatNotice("");
-
     } catch (error) {
       showChatNotice("تعذر تسجيل الخروج: " + error.message);
     }
