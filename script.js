@@ -42,6 +42,22 @@ const db = getDatabase(app);
 
 const $ = id => document.getElementById(id);
 
+function safeGetStorage(key) {
+  try {
+    return window.localStorage ? window.localStorage.getItem(key) : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+function safeSetStorage(key, value) {
+  try {
+    if (window.localStorage) {
+      window.localStorage.setItem(key, value);
+    }
+  } catch (_) {}
+}
+
 let currentUser = null;
 let currentName = "";
 let currentPrivateChat = null;
@@ -76,7 +92,7 @@ let privateReplyTo = null;
 
 // إعدادات الصوت والإشعارات
 const SOUND_PREF_KEY = "aljoker_private_sound_muted";
-let isPrivateSoundMuted = localStorage.getItem(SOUND_PREF_KEY) === "true";
+let isPrivateSoundMuted = safeGetStorage(SOUND_PREF_KEY) === "true";
 let jokerAudioCtx = null;
 let lastNotificationSoundAt = 0;
 
@@ -103,7 +119,7 @@ function playSoftPrivateMessageSound() {
       jokerAudioCtx = new AudioContextClass();
     }
     if (jokerAudioCtx.state === "suspended") {
-      jokerAudioCtx.resume();
+      jokerAudioCtx.resume().catch(() => {});
     }
 
     const startTime = jokerAudioCtx.currentTime;
@@ -130,7 +146,7 @@ if ($("toggleSoundBtn")) {
   updateSoundToggleUi();
   $("toggleSoundBtn").onclick = () => {
     isPrivateSoundMuted = !isPrivateSoundMuted;
-    localStorage.setItem(SOUND_PREF_KEY, String(isPrivateSoundMuted));
+    safeSetStorage(SOUND_PREF_KEY, String(isPrivateSoundMuted));
     updateSoundToggleUi();
 
     if (!isPrivateSoundMuted) {
@@ -200,7 +216,7 @@ function setViewMode(mode) {
 
   if (authEl) {
     authEl.hidden = isChat;
-    authEl.style.display = isChat ? "none" : "block";
+    authEl.style.display = isChat ? "none" : "flex";
   }
 
   if (chatEl) {
@@ -231,6 +247,13 @@ function isUserActuallyOnline(profile) {
   const ts = normalizeTimestamp(profile.lastSeen);
   if (!ts) return true;
   return (Date.now() - ts) <= ONLINE_TIMEOUT_MS;
+}
+
+function hasRealMessageContent(msg) {
+  if (!msg || typeof msg !== "object") return false;
+  const hasText = typeof msg.text === "string" && msg.text.trim().length > 0;
+  const hasImage = msg.type === "image" && Boolean(msg.imageData);
+  return hasText || hasImage;
 }
 
 function openImageLightbox(src) {
@@ -325,7 +348,7 @@ function formatUnreadLabel(count) {
 }
 
 function formatLastMessagePreview(msg, myUid) {
-  if (!msg) return "";
+  if (!hasRealMessageContent(msg)) return "";
   const prefix = msg.uid && myUid && msg.uid === myUid ? "أنت: " : "";
   const body =
     msg.type === "image"
@@ -425,6 +448,33 @@ function scrollToQuotedMessage(targetMsgId, scope) {
   }, 2000);
 }
 
+async function removeUserFromPrivateListIfEmpty(chatId, otherUid, myUid) {
+  if (!chatId || !myUid) return;
+
+  delete lastMessageByChatId[chatId];
+  if (otherUid) {
+    delete unreadCountBySender[otherUid];
+  }
+  if (latestPrivateChatsMap[chatId]) {
+    delete latestPrivateChatsMap[chatId];
+  }
+
+  try {
+    await set(ref(db, "userChats/" + myUid + "/" + chatId), null);
+  } catch (_) {}
+
+  if (myUid === OWNER_UID && otherUid) {
+    try {
+      await set(ref(db, "userChats/" + otherUid + "/" + chatId), null);
+      await set(ref(db, "privateChats/" + chatId), null);
+    } catch (_) {}
+  }
+
+  updatePrivateTabNotification();
+  renderOnlineUsers(myUid);
+  renderPrivateChatsList();
+}
+
 async function deletePrivateMessage(messageId) {
   if (!currentUser || !currentPrivateChat || !messageId) return;
 
@@ -456,34 +506,14 @@ async function deletePrivateMessage(messageId) {
 
     if (remainingSnap.exists()) {
       remainingSnap.forEach(childSnap => {
-        const msg = childSnap.val();
-        if (!msg) return;
-        const hasText = typeof msg.text === "string" && msg.text.trim().length > 0;
-        const hasImage = msg.type === "image" && Boolean(msg.imageData);
-        if (hasText || hasImage) {
+        if (hasRealMessageContent(childSnap.val())) {
           hasRemainingMsgs = true;
         }
       });
     }
 
     if (!hasRemainingMsgs) {
-      delete lastMessageByChatId[chatId];
-      if (otherUid) {
-        delete unreadCountBySender[otherUid];
-      }
-      if (latestPrivateChatsMap[chatId]) {
-        delete latestPrivateChatsMap[chatId];
-      }
-
-      await remove(ref(db, "userChats/" + myUid + "/" + chatId));
-      if (myUid === OWNER_UID && otherUid) {
-        await remove(ref(db, "userChats/" + otherUid + "/" + chatId));
-        await remove(ref(db, "privateChats/" + chatId));
-      }
-
-      updatePrivateTabNotification();
-      renderOnlineUsers(myUid);
-      renderPrivateChatsList();
+      await removeUserFromPrivateListIfEmpty(chatId, otherUid, myUid);
 
       if ($("backToPrivateBtn")) {
         $("backToPrivateBtn").click();
@@ -861,11 +891,7 @@ function syncUnreadListeners(myUid, chatsMap) {
 
       snap.forEach(childSnap => {
         const msg = childSnap.val();
-        if (!msg) return;
-
-        const hasText = typeof msg.text === "string" && msg.text.trim().length > 0;
-        const hasImage = msg.type === "image" && Boolean(msg.imageData);
-        if (!hasText && !hasImage) return;
+        if (!hasRealMessageContent(msg)) return;
 
         const msgTime = Number(msg.time || 0);
         if (msgTime >= lastTime) {
@@ -881,7 +907,11 @@ function syncUnreadListeners(myUid, chatsMap) {
         }
       });
 
-      lastMessageByChatId[chatId] = lastMsg;
+      if (lastMsg) {
+        lastMessageByChatId[chatId] = lastMsg;
+      } else {
+        delete lastMessageByChatId[chatId];
+      }
 
       if (currentPrivateChat === chatId) {
         unreadCountBySender[otherUid] = 0;
@@ -1116,7 +1146,7 @@ onAuthStateChanged(auth, async user => {
     await startChat(user);
   } catch (error) {
     setViewMode("auth");
-    showMessage("حصل خطأ: " + error.message);
+    showMessage("تعذر تحميل الحساب: " + error.message);
   }
 });
 
@@ -1340,8 +1370,10 @@ async function startChat(user) {
     const onlineRef = ref(db, "publicProfiles/" + user.uid + "/online");
     const lastSeenRef = ref(db, "publicProfiles/" + user.uid + "/lastSeen");
 
-    await onDisconnect(onlineRef).set(false);
-    await onDisconnect(lastSeenRef).set(serverTimestamp());
+    try {
+      await onDisconnect(onlineRef).set(false);
+      await onDisconnect(lastSeenRef).set(serverTimestamp());
+    } catch (_) {}
 
     await update(userRef, {
       online: true,
@@ -1458,7 +1490,6 @@ async function startChat(user) {
   } catch (error) {
     activeChatUid = null;
     showChatNotice("تعذر تشغيل الشات: " + error.message);
-    throw error;
   }
 }
 
@@ -1546,11 +1577,7 @@ async function openPrivateChat(otherUid, otherName) {
       privateMsgsRef,
       snap => {
         const data = snap.val();
-        if (!data || !$("privateMessages")) return;
-
-        const hasText = typeof data.text === "string" && data.text.trim().length > 0;
-        const hasImage = data.type === "image" && Boolean(data.imageData);
-        if (!hasText && !hasImage) return;
+        if (!hasRealMessageContent(data) || !$("privateMessages")) return;
 
         const existingRow = $("privateMessages").querySelector(
           `.message-row[data-msg-id="${CSS.escape(snap.key)}"]`
@@ -1601,25 +1628,9 @@ if ($("deleteCurrentPrivateBtn")) {
 
     try {
       await remove(ref(db, "privateChats/" + chatId + "/messages"));
-      await remove(ref(db, "userChats/" + myUid + "/" + chatId));
-
-      if (myUid === OWNER_UID && otherUid) {
-        await remove(ref(db, "userChats/" + otherUid + "/" + chatId));
-        await remove(ref(db, "privateChats/" + chatId));
-      }
-
-      delete lastMessageByChatId[chatId];
-      if (otherUid) {
-        delete unreadCountBySender[otherUid];
-      }
-      if (latestPrivateChatsMap[chatId]) {
-        delete latestPrivateChatsMap[chatId];
-      }
+      await removeUserFromPrivateListIfEmpty(chatId, otherUid, myUid);
 
       if ($("privateMessages")) $("privateMessages").innerHTML = "";
-      updatePrivateTabNotification();
-      renderOnlineUsers(myUid);
-      renderPrivateChatsList();
 
       if ($("backToPrivateBtn")) {
         $("backToPrivateBtn").click();
