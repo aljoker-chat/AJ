@@ -887,3 +887,32 @@ button:disabled {
   margin-top: auto;
   width: 100%;
 }
+/* تقليص المسافات الفاضية الكبيرة في شاشة المحادثة الخاصة */
+#privateChatPage {
+  gap: 6px;
+  min-height: auto !important;
+}
+
+#privateChatPage .private-chat-header {
+  margin-bottom: 4px;
+}
+
+#privateChatPage #privateChatStatus {
+  margin-bottom: 4px;
+}
+
+/* ضبط صندوق الرسائل ليكون متماسكاً ومناسباً لشاشة الموبايل */
+#privateChatPage #privateMessages,
+#privateChatPage .messages-container {
+  flex: 0 1 auto !important;
+  min-height: 160px !important;
+  max-height: 46dvh !important;
+  margin-bottom: 6px !important;
+}
+
+/* منع أي مساحة فاضية إضافية قبل شريط الكتابة */
+#privateChatPage .composer-wrapper,
+#privateChatPage .send,
+#privateChatPage .private-send-area {
+  margin-top: 0 !important;
+}
