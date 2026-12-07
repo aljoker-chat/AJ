@@ -17,6 +17,7 @@ import {
   set,
   get,
   update,
+  remove,
   onValue,
   onChildAdded,
   onDisconnect,
@@ -61,6 +62,8 @@ function injectJokerStyles() {
       padding: 8px 12px;
       border-radius: 14px;
       word-break: break-word;
+      transition: transform 0.16s ease, outline 0.2s ease;
+      user-select: none;
     }
     .message.is-mine {
       align-self: flex-end;
@@ -90,20 +93,20 @@ function injectJokerStyles() {
     .message-meta-right {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 6px;
     }
     .message-time {
       font-size: 11px;
       opacity: 0.82;
     }
-    .message-reply-btn {
-      background: rgba(255, 255, 255, 0.09);
-      border: 1px solid rgba(255, 255, 255, 0.22);
-      color: #ffffff;
-      border-radius: 6px;
-      padding: 2px 7px;
+    .message-read-ticks {
       font-size: 11px;
-      cursor: pointer;
+      letter-spacing: -1px;
+      color: #9ca3af;
+    }
+    .message-read-ticks.is-read {
+      color: #38bdf8;
+      font-weight: bold;
     }
     .message-reply-quote {
       background: rgba(0, 0, 0, 0.28);
@@ -129,6 +132,7 @@ function injectJokerStyles() {
     .message-text {
       font-size: 14px;
       line-height: 1.45;
+      user-select: text;
     }
     .reply-preview-bar {
       display: flex;
@@ -196,6 +200,16 @@ function injectJokerStyles() {
       cursor: pointer;
       direction: rtl;
     }
+    .delete-chat-btn {
+      margin: 6px 0 10px;
+      padding: 8px 12px;
+      border-radius: 8px;
+      border: 1px solid #ef4444;
+      background: rgba(239, 68, 68, 0.14);
+      color: #fca5a5;
+      font-size: 12px;
+      cursor: pointer;
+    }
     .reply-highlight {
       outline: 2px solid #c4b5fd;
     }
@@ -237,11 +251,13 @@ let stopOnlineUsers = null;
 let stopPrivateChats = null;
 let stopPrivateMessages = null;
 let stopTypingListener = null;
+let stopOtherReadListener = null;
 let unreadWatchersByChatId = {};
 
 let latestUsersMap = {};
 let latestPrivateChatsMap = {};
 let unreadCountBySender = {};
+let otherUserLastReadAt = 0;
 let privateTabBaseText = $("privateTab") ? $("privateTab").textContent.trim() : "الخاص";
 
 const SOUND_PREF_KEY = "aljoker_private_sound_muted";
@@ -337,6 +353,7 @@ function bindAutoScrollContainer(container, btnId) {
   });
 }
 
+// شريط الرد أعلى خانة الإدخال
 function ensureReplyBar(barId, inputEl) {
   let bar = $(barId);
   if (bar) return bar;
@@ -373,7 +390,7 @@ function renderReplyBar(scope) {
 
   const who = document.createElement("span");
   who.className = "reply-preview-author";
-  who.textContent = "↩️ رد على " + (replyObj.senderName || "عضو");
+  who.textContent = "↩️ " + (replyObj.senderName || "عضو");
 
   const snippet = document.createElement("span");
   snippet.className = "reply-preview-text";
@@ -433,6 +450,68 @@ function jumpToRepliedMessage(container, targetMsgId) {
   }, 1400);
 }
 
+// تحديث علامات الصح لرسائلك في الخاص
+function refreshPrivateReadTicks() {
+  const container = $("privateMessages");
+  if (!container) return;
+
+  const tickEls = container.querySelectorAll(".message-read-ticks[data-msg-time]");
+  tickEls.forEach(tickEl => {
+    const msgTime = Number(tickEl.dataset.msgTime || 0);
+    const isRead = msgTime > 0 && otherUserLastReadAt >= msgTime;
+    tickEl.textContent = isRead ? "✓✓" : "✓";
+    tickEl.classList.toggle("is-read", isRead);
+  });
+}
+
+// ربط السحب يمين/شمال أو النقر المزدوج للرد بدون إظهار كلمة "رد" على الرسالة
+function attachReplyGesture(el, scope, msgId, data, myUid) {
+  let startX = 0;
+  let startY = 0;
+  let currentOffset = 0;
+  let triggered = false;
+
+  el.addEventListener("touchstart", e => {
+    if (!e.touches || e.touches.length !== 1) return;
+    startX = e.touches[0].clientX;
+    startY = e.touches[0].clientY;
+    currentOffset = 0;
+    triggered = false;
+  }, { passive: true });
+
+  el.addEventListener("touchmove", e => {
+    if (!e.touches || e.touches.length !== 1 || triggered) return;
+    const dx = e.touches[0].clientX - startX;
+    const dy = e.touches[0].clientY - startY;
+
+    if (Math.abs(dy) > 28 && Math.abs(dx) < 20) return;
+
+    if (Math.abs(dx) > 12) {
+      currentOffset = Math.max(-42, Math.min(42, dx * 0.45));
+      el.style.transform = `translateX(${currentOffset}px)`;
+    }
+
+    if (Math.abs(dx) >= 58) {
+      triggered = true;
+      el.style.transform = "translateX(0px)";
+      setReplyTarget(scope, msgId, data, myUid);
+    }
+  }, { passive: true });
+
+  const resetGesture = () => {
+    el.style.transform = "translateX(0px)";
+    currentOffset = 0;
+  };
+
+  el.addEventListener("touchend", resetGesture, { passive: true });
+  el.addEventListener("touchcancel", resetGesture, { passive: true });
+
+  el.addEventListener("dblclick", e => {
+    if (e.target && e.target.closest(".message-reply-quote")) return;
+    setReplyTarget(scope, msgId, data, myUid);
+  });
+}
+
 function createMessageElement(data, myUid, msgId, container, scope) {
   const isMine = Boolean(myUid && data.uid === myUid);
 
@@ -460,15 +539,15 @@ function createMessageElement(data, myUid, msgId, container, scope) {
     rightMeta.append(timeSpan);
   }
 
-  const replyBtn = document.createElement("button");
-  replyBtn.type = "button";
-  replyBtn.className = "message-reply-btn";
-  replyBtn.textContent = "↩️ رد";
-  replyBtn.onclick = e => {
-    e.stopPropagation();
-    setReplyTarget(scope, msgId, data, myUid);
-  };
-  rightMeta.append(replyBtn);
+  if (scope === "private" && isMine) {
+    const ticks = document.createElement("span");
+    ticks.className = "message-read-ticks";
+    ticks.dataset.msgTime = String(Number(data.time || 0));
+    const isRead = Number(data.time || 0) > 0 && otherUserLastReadAt >= Number(data.time || 0);
+    ticks.textContent = isRead ? "✓✓" : "✓";
+    if (isRead) ticks.classList.add("is-read");
+    rightMeta.append(ticks);
+  }
 
   meta.append(sender, rightMeta);
   div.append(meta);
@@ -489,7 +568,10 @@ function createMessageElement(data, myUid, msgId, container, scope) {
 
     if (data.replyTo.id) {
       quoteBox.style.cursor = "pointer";
-      quoteBox.onclick = () => jumpToRepliedMessage(container, data.replyTo.id);
+      quoteBox.onclick = e => {
+        e.stopPropagation();
+        jumpToRepliedMessage(container, data.replyTo.id);
+      };
     }
 
     div.append(quoteBox);
@@ -501,6 +583,7 @@ function createMessageElement(data, myUid, msgId, container, scope) {
   content.textContent = data.text || "";
 
   div.append(content);
+  attachReplyGesture(div, scope, msgId, data, myUid);
   return div;
 }
 
@@ -521,6 +604,58 @@ function appendMessageToContainer(container, data, myUid, jumpBtnId, msgId, scop
   }
 }
 
+// زر حذف المحادثة ومسح الشخص من قائمة المحادثات الخاصة
+function ensureDeleteChatButton() {
+  let btn = $("deletePrivateChatBtn");
+  if (btn) return btn;
+
+  btn = document.createElement("button");
+  btn.id = "deletePrivateChatBtn";
+  btn.type = "button";
+  btn.className = "delete-chat-btn";
+  btn.textContent = "🗑️ حذف المحادثة";
+
+  if ($("privateChatTitle") && $("privateChatTitle").parentNode) {
+    $("privateChatTitle").after(btn);
+  } else if ($("privateChatPage")) {
+    $("privateChatPage").prepend(btn);
+  }
+
+  btn.onclick = async () => {
+    if (!currentUser || !currentPrivateChat || !currentPrivateOtherUid) return;
+
+    const targetName = currentPrivateOtherName || "هذا الشخص";
+    const confirmed = confirm(`هل تريد حذف المحادثة ومسح ${targetName} من قائمة محادثاتك الخاصة؟`);
+    if (!confirmed) return;
+
+    const myUid = currentUser.uid;
+    const chatId = currentPrivateChat;
+    const otherUid = currentPrivateOtherUid;
+
+    try {
+      btn.disabled = true;
+      await remove(ref(db, "userChats/" + myUid + "/" + chatId));
+      delete latestPrivateChatsMap[chatId];
+      delete unreadCountBySender[otherUid];
+
+      stopPrivateChatSession();
+      updatePrivateTabNotification();
+      renderPrivateChatsList();
+      if (currentUser) renderOnlineUsers(currentUser.uid);
+
+      showPage("private");
+      showChatNotice("");
+    } catch (error) {
+      showChatNotice("تعذر حذف المحادثة: " + error.message);
+    } finally {
+      btn.disabled = false;
+    }
+  };
+
+  return btn;
+}
+
+// حالة الكتابة في المحادثة الخاصة
 function ensureTypingIndicator() {
   let indicator = $("privateTypingStatus");
   if (indicator) return indicator;
@@ -530,7 +665,10 @@ function ensureTypingIndicator() {
   indicator.className = "typing-status";
   indicator.textContent = "";
 
-  if ($("privateChatTitle") && $("privateChatTitle").parentNode) {
+  const delBtn = $("deletePrivateChatBtn");
+  if (delBtn && delBtn.parentNode) {
+    delBtn.after(indicator);
+  } else if ($("privateChatTitle") && $("privateChatTitle").parentNode) {
     $("privateChatTitle").after(indicator);
   } else if ($("privateMessages") && $("privateMessages").parentNode) {
     $("privateMessages").parentNode.insertBefore(indicator, $("privateMessages"));
@@ -584,6 +722,12 @@ function stopPrivateChatSession() {
     stopTypingListener = null;
   }
 
+  if (stopOtherReadListener) {
+    stopOtherReadListener();
+    stopOtherReadListener = null;
+  }
+
+  otherUserLastReadAt = 0;
   activePrivateReply = null;
   renderReplyBar("private");
 
@@ -598,6 +742,7 @@ function stopPrivateChatSession() {
   currentPrivateOtherName = "";
 }
 
+// إشعار علوي سريع عند وصول رسالة خاصة جديدة
 function ensureTopBanner() {
   let banner = $("chatTopBanner");
   if (banner) return banner;
@@ -636,6 +781,7 @@ function showIncomingPrivateBanner(senderUid, senderName, previewText) {
   }, 5000);
 }
 
+// الصوت
 function updateSoundToggleUi() {
   const btn = $("toggleSoundBtn");
   if (!btn) return;
@@ -695,6 +841,7 @@ if ($("toggleSoundBtn")) {
   };
 }
 
+// عداد غير المقروء
 function updatePrivateTabNotification() {
   const tab = $("privateTab");
   if (!tab) return;
@@ -1256,6 +1403,7 @@ async function startChat(user) {
       }
     }
 
+    ensureDeleteChatButton();
     bindAutoScrollContainer($("messages"), "publicScrollBottomBtn");
     bindAutoScrollContainer($("privateMessages"), "privateScrollBottomBtn");
     ensureReplyBar("publicReplyBar", $("messageInput"));
@@ -1347,6 +1495,7 @@ async function openPrivateChat(otherUid, otherName) {
     currentPrivateChat = chatId;
     currentPrivateOtherUid = otherUid;
     currentPrivateOtherName = otherName || "عضو";
+    otherUserLastReadAt = 0;
 
     if ($("chatTopBanner")) {
       $("chatTopBanner").hidden = true;
@@ -1356,6 +1505,7 @@ async function openPrivateChat(otherUid, otherName) {
       $("privateChatTitle").textContent = "محادثة مع " + currentPrivateOtherName;
     }
 
+    ensureDeleteChatButton();
     const indicator = ensureTypingIndicator();
     indicator.textContent = "";
 
@@ -1365,6 +1515,13 @@ async function openPrivateChat(otherUid, otherName) {
     ensureReplyBar("privateReplyBar", $("privateMessageInput"));
     renderReplyBar("private");
     await markPrivateChatAsRead(otherUid, chatId);
+
+    // متابعة قراءة الطرف الآخر لرسائلك لعرض ✓ / ✓✓
+    const otherChatMetaRef = ref(db, "userChats/" + otherUid + "/" + chatId + "/lastReadAt");
+    stopOtherReadListener = onValue(otherChatMetaRef, snap => {
+      otherUserLastReadAt = Number(snap.val() || 0);
+      refreshPrivateReadTicks();
+    });
 
     const otherTypingRef = ref(db, "privateChats/" + chatId + "/typing/" + otherUid);
     stopTypingListener = onValue(otherTypingRef, snap => {
@@ -1477,11 +1634,15 @@ if ($("sendPrivateBtn")) {
       renderReplyBar("private");
 
       await update(ref(db, "userChats/" + currentUser.uid + "/" + currentPrivateChat), {
+        otherUid: currentPrivateOtherUid,
+        otherName: currentPrivateOtherName,
         updatedAt: now,
         lastReadAt: now
       });
 
       await update(ref(db, "userChats/" + currentPrivateOtherUid + "/" + currentPrivateChat), {
+        otherUid: currentUser.uid,
+        otherName: currentName,
         updatedAt: now
       });
 
@@ -1542,4 +1703,4 @@ if ($("logoutBtn")) {
   };
 }
 
-console.log("ALJOKER SCRIPT WORKING v4");
+console.log("ALJOKER SCRIPT WORKING v5");
