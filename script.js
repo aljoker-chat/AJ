@@ -43,6 +43,20 @@ const db = getDatabase(app);
 const $ = id => document.getElementById(id);
 
 function reportRuntimeError(msg) {
+
+  function showRuntimeError(msg) {
+  const target = $("message") || $("chatNotice");
+  if (target) target.textContent = msg;
+}
+
+window.addEventListener("error", event => {
+  showRuntimeError("خطأ في الكود: " + event.message + " (سطر " + (event.lineno || 0) + ")");
+});
+
+window.addEventListener("unhandledrejection", event => {
+  const reason = event.reason && event.reason.message ? event.reason.message : String(event.reason || "خطأ غير متوقع");
+  showRuntimeError("خطأ غير متوقع: " + reason);
+});
   const target = $("message") || $("chatNotice");
   if (target) {
     target.textContent = msg;
