@@ -61,6 +61,7 @@ let currentUser = null;
 let currentName = "";
 let currentPrivateChat = null;
 let currentPrivateOtherUid = null;
+let currentPrivateOtherName = "";
 let activeChatUid = null;
 const OWNER_UID = "AG5UvSwpqhZC9x9ncbRKOfp0qFu2";
 
@@ -68,6 +69,7 @@ let stopMessages = null;
 let stopOnlineUsers = null;
 let stopPrivateChats = null;
 let stopPrivateMessages = null;
+let stopTypingListener = null;
 let unreadWatchersByChatId = {};
 
 let latestUsersMap = {};
@@ -80,6 +82,8 @@ let isPrivateSoundMuted = safeGetStorage(SOUND_PREF_KEY) === "true";
 let jokerAudioCtx = null;
 let lastNotificationSoundAt = 0;
 let bannerHideTimer = null;
+let typingStopTimer = null;
+let lastTypingPushAt = 0;
 
 let profileSaving = false;
 let loginRunning = false;
@@ -119,6 +123,64 @@ function formatMessageTime(timestamp) {
   }
 }
 
+function isNearBottom(container) {
+  if (!container) return true;
+  return container.scrollHeight - container.scrollTop - container.clientHeight < 90;
+}
+
+function scrollToBottom(container) {
+  if (!container) return;
+  container.scrollTop = container.scrollHeight;
+}
+
+function ensureScrollButton(container, btnId, labelText) {
+  if (!container || !container.parentNode) return null;
+  let btn = $(btnId);
+  if (btn) return btn;
+
+  btn = document.createElement("button");
+  btn.id = btnId;
+  btn.type = "button";
+  btn.className = "scroll-bottom-btn";
+  btn.textContent = labelText;
+  btn.hidden = true;
+
+  btn.onclick = () => {
+    scrollToBottom(container);
+    btn.hidden = true;
+  };
+
+  container.parentNode.insertBefore(btn, container.nextSibling);
+  return btn;
+}
+
+function bindAutoScrollContainer(container, btnId) {
+  if (!container) return;
+  const btn = ensureScrollButton(container, btnId, "⬇️ أحدث الرسائل");
+
+  container.addEventListener("scroll", () => {
+    if (!btn) return;
+    btn.hidden = isNearBottom(container);
+  });
+}
+
+function appendMessageToContainer(container, data, myUid, jumpBtnId) {
+  if (!container || !data) return;
+
+  const shouldStickBottom = isNearBottom(container);
+  const div = createMessageElement(data, myUid);
+  container.appendChild(div);
+
+  const jumpBtn = jumpBtnId ? $(jumpBtnId) : null;
+
+  if (shouldStickBottom || data.uid === myUid) {
+    scrollToBottom(container);
+    if (jumpBtn) jumpBtn.hidden = true;
+  } else if (jumpBtn) {
+    jumpBtn.hidden = false;
+  }
+}
+
 function createMessageElement(data, myUid) {
   const isMine = Boolean(myUid && data.uid === myUid);
 
@@ -147,6 +209,81 @@ function createMessageElement(data, myUid) {
 
   div.append(meta, content);
   return div;
+}
+
+// حالة الكتابة في المحادثة الخاصة
+function ensureTypingIndicator() {
+  let indicator = $("privateTypingStatus");
+  if (indicator) return indicator;
+
+  indicator = document.createElement("div");
+  indicator.id = "privateTypingStatus";
+  indicator.className = "typing-status";
+  indicator.textContent = "";
+
+  if ($("privateChatTitle") && $("privateChatTitle").parentNode) {
+    $("privateChatTitle").after(indicator);
+  } else if ($("privateMessages") && $("privateMessages").parentNode) {
+    $("privateMessages").parentNode.insertBefore(indicator, $("privateMessages"));
+  }
+
+  return indicator;
+}
+
+async function setMyTypingState(isTyping) {
+  if (!currentUser || !currentPrivateChat) return;
+  try {
+    await set(
+      ref(db, "privateChats/" + currentPrivateChat + "/typing/" + currentUser.uid),
+      isTyping ? { name: currentName || "عضو", updatedAt: Date.now() } : null
+    );
+  } catch (_) {}
+}
+
+function notifyTypingActivity() {
+  if (!currentUser || !currentPrivateChat) return;
+
+  const now = Date.now();
+  if (now - lastTypingPushAt > 1200) {
+    lastTypingPushAt = now;
+    setMyTypingState(true);
+  }
+
+  if (typingStopTimer) clearTimeout(typingStopTimer);
+  typingStopTimer = setTimeout(() => {
+    setMyTypingState(false);
+  }, 2200);
+}
+
+function stopPrivateChatSession() {
+  if (typingStopTimer) {
+    clearTimeout(typingStopTimer);
+    typingStopTimer = null;
+  }
+
+  if (currentUser && currentPrivateChat) {
+    setMyTypingState(false);
+  }
+
+  if (stopPrivateMessages) {
+    stopPrivateMessages();
+    stopPrivateMessages = null;
+  }
+
+  if (stopTypingListener) {
+    stopTypingListener();
+    stopTypingListener = null;
+  }
+
+  const indicator = $("privateTypingStatus");
+  if (indicator) indicator.textContent = "";
+
+  const privJumpBtn = $("privateScrollBottomBtn");
+  if (privJumpBtn) privJumpBtn.hidden = true;
+
+  currentPrivateChat = null;
+  currentPrivateOtherUid = null;
+  currentPrivateOtherName = "";
 }
 
 // إشعار علوي سريع عند وصول رسالة خاصة جديدة
@@ -534,6 +671,10 @@ function showChatNotice(text) {
 
 // التنقل
 function showPage(page) {
+  if (page !== "privateChat" && currentPrivateChat) {
+    stopPrivateChatSession();
+  }
+
   if ($("onlinePage")) $("onlinePage").hidden = page !== "online";
   if ($("privatePage")) $("privatePage").hidden = page !== "private";
   if ($("privateChatPage")) $("privateChatPage").hidden = page !== "privateChat";
@@ -546,13 +687,7 @@ if ($("publicTab")) $("publicTab").onclick = () => showPage("public");
 
 if ($("backToPrivateBtn")) {
   $("backToPrivateBtn").onclick = () => {
-    if (stopPrivateMessages) {
-      stopPrivateMessages();
-      stopPrivateMessages = null;
-    }
-
-    currentPrivateChat = null;
-    currentPrivateOtherUid = null;
+    stopPrivateChatSession();
     showPage("private");
   };
 }
@@ -562,13 +697,12 @@ function stopAllListeners() {
   if (stopMessages) stopMessages();
   if (stopOnlineUsers) stopOnlineUsers();
   if (stopPrivateChats) stopPrivateChats();
-  if (stopPrivateMessages) stopPrivateMessages();
+  stopPrivateChatSession();
   clearUnreadWatchers();
 
   stopMessages = null;
   stopOnlineUsers = null;
   stopPrivateChats = null;
-  stopPrivateMessages = null;
 }
 
 // إنشاء حساب جديد
@@ -726,8 +860,6 @@ onAuthStateChanged(auth, async user => {
 
   stopAllListeners();
   activeChatUid = null;
-  currentPrivateChat = null;
-  currentPrivateOtherUid = null;
 
   if (!user) {
     if ($("authSection")) $("authSection").hidden = false;
@@ -815,6 +947,9 @@ async function startChat(user) {
       }
     }
 
+    bindAutoScrollContainer($("messages"), "publicScrollBottomBtn");
+    bindAutoScrollContainer($("privateMessages"), "privateScrollBottomBtn");
+
     showPage("online");
 
     // الأعضاء المتصلون
@@ -848,9 +983,12 @@ async function startChat(user) {
         const data = snap.val();
         if (!data || !$("messages")) return;
 
-        const div = createMessageElement(data, currentUser ? currentUser.uid : user.uid);
-        $("messages").appendChild(div);
-        $("messages").scrollTop = $("messages").scrollHeight;
+        appendMessageToContainer(
+          $("messages"),
+          data,
+          currentUser ? currentUser.uid : user.uid,
+          "publicScrollBottomBtn"
+        );
       },
       error => showChatNotice(error.message)
     );
@@ -869,6 +1007,8 @@ async function openPrivateChat(otherUid, otherName) {
 
   try {
     showChatNotice("جاري فتح المحادثة...");
+
+    stopPrivateChatSession();
 
     const myUid = currentUser.uid;
     const chatId = getChatId(myUid, otherUid);
@@ -895,26 +1035,40 @@ async function openPrivateChat(otherUid, otherName) {
       updatedAt: Date.now()
     });
 
-    if (stopPrivateMessages) {
-      stopPrivateMessages();
-      stopPrivateMessages = null;
-    }
-
     currentPrivateChat = chatId;
     currentPrivateOtherUid = otherUid;
+    currentPrivateOtherName = otherName || "عضو";
 
     if ($("chatTopBanner")) {
       $("chatTopBanner").hidden = true;
     }
 
     if ($("privateChatTitle")) {
-      $("privateChatTitle").textContent = "محادثة مع " + otherName;
+      $("privateChatTitle").textContent = "محادثة مع " + currentPrivateOtherName;
     }
+
+    const indicator = ensureTypingIndicator();
+    indicator.textContent = "";
 
     if ($("privateMessages")) $("privateMessages").innerHTML = "";
 
     showPage("privateChat");
     await markPrivateChatAsRead(otherUid, chatId);
+
+    // متابعة حالة كتابة الطرف الآخر
+    const otherTypingRef = ref(db, "privateChats/" + chatId + "/typing/" + otherUid);
+    stopTypingListener = onValue(otherTypingRef, snap => {
+      const typingData = snap.val();
+      const freshTyping =
+        typingData && Number(typingData.updatedAt || 0) > Date.now() - 4500;
+
+      if (freshTyping) {
+        const who = typingData.name || currentPrivateOtherName || "عضو";
+        indicator.textContent = `✍️ ${who} يكتب الآن...`;
+      } else {
+        indicator.textContent = "";
+      }
+    });
 
     const privateMsgsQuery = query(
       ref(db, "privateChats/" + chatId + "/messages"),
@@ -927,11 +1081,15 @@ async function openPrivateChat(otherUid, otherName) {
         const data = snap.val();
         if (!data || !$("privateMessages")) return;
 
-        const div = createMessageElement(data, currentUser.uid);
-        $("privateMessages").appendChild(div);
-        $("privateMessages").scrollTop = $("privateMessages").scrollHeight;
+        appendMessageToContainer(
+          $("privateMessages"),
+          data,
+          currentUser.uid,
+          "privateScrollBottomBtn"
+        );
 
         if (data.uid !== currentUser.uid) {
+          indicator.textContent = "";
           markPrivateChatAsRead(otherUid, chatId);
         }
       },
@@ -977,6 +1135,12 @@ if ($("sendPrivateBtn")) {
     try {
       const now = Date.now();
 
+      if (typingStopTimer) {
+        clearTimeout(typingStopTimer);
+        typingStopTimer = null;
+      }
+      await setMyTypingState(false);
+
       await push(ref(db, "privateChats/" + currentPrivateChat + "/messages"), {
         uid: currentUser.uid,
         name: currentName,
@@ -1001,7 +1165,7 @@ if ($("sendPrivateBtn")) {
   };
 }
 
-// الإرسال بزر Enter
+// الإرسال بزر Enter + رصد الكتابة في الخاص
 if ($("messageInput")) {
   $("messageInput").addEventListener("keydown", event => {
     if (event.key === "Enter" && $("sendBtn")) {
@@ -1011,6 +1175,14 @@ if ($("messageInput")) {
 }
 
 if ($("privateMessageInput")) {
+  $("privateMessageInput").addEventListener("input", () => {
+    if ($("privateMessageInput").value.trim()) {
+      notifyTypingActivity();
+    } else {
+      setMyTypingState(false);
+    }
+  });
+
   $("privateMessageInput").addEventListener("keydown", event => {
     if (event.key === "Enter" && $("sendPrivateBtn")) {
       $("sendPrivateBtn").click();
@@ -1034,6 +1206,7 @@ if ($("logoutBtn")) {
     if (!confirmed) return;
 
     try {
+      stopPrivateChatSession();
       await set(ref(db, "publicProfiles/" + currentUser.uid + "/online"), false);
       await signOut(auth);
       showChatNotice("");
