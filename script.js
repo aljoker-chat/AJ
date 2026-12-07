@@ -222,15 +222,25 @@ function injectJokerStyles() {
     .reply-highlight {
       outline: 2px solid #c4b5fd;
     }
-    .mod-action-btn {
+    .mod-actions-group {
+      display: flex;
+      gap: 5px;
       margin-right: auto;
-      padding: 4px 8px;
+      flex-wrap: wrap;
+    }
+    .mod-action-btn {
+      padding: 3px 7px;
       border-radius: 6px;
       border: 1px solid #f59e0b;
       background: rgba(245, 158, 11, 0.15);
       color: #fcd34d;
       font-size: 11px;
       cursor: pointer;
+    }
+    .mod-action-btn.danger {
+      border-color: #ef4444;
+      background: rgba(239, 68, 68, 0.18);
+      color: #fca5a5;
     }
     .reports-panel {
       background: #181c26;
@@ -285,6 +295,8 @@ let activeChatUid = null;
 const OWNER_UID = "AG5UvSwpqhZC9x9ncbRKOfp0qFu2";
 
 let moderatorsMap = {};
+let mutesMap = {};
+let kickedMap = {};
 let reportsMap = {};
 
 let activePublicReply = null;
@@ -297,13 +309,18 @@ let stopPrivateMessages = null;
 let stopTypingListener = null;
 let stopOtherReadListener = null;
 let stopModerators = null;
+let stopMutes = null;
+let stopKicked = null;
 let stopReports = null;
+let stopMyMuteStatus = null;
+let stopMyKickStatus = null;
 let unreadWatchersByChatId = {};
 
 let latestUsersMap = {};
 let latestPrivateChatsMap = {};
 let unreadCountBySender = {};
 let otherUserLastReadAt = 0;
+let myActiveMuteUntil = 0;
 let privateTabBaseText = $("privateTab") ? $("privateTab").textContent.trim() : "الخاص";
 
 const SOUND_PREF_KEY = "aljoker_private_sound_muted";
@@ -329,6 +346,21 @@ function getRoleBadge(uid) {
   if (isOwner(uid)) return " 👑 أدمن";
   if (moderatorsMap[uid] === true) return " ⭐ مشرف";
   return "";
+}
+
+function isMutedNow(uid) {
+  if (!uid || isOwner(uid)) return false;
+  const entry = mutesMap[uid];
+  if (!entry) return false;
+  const until = Number(entry.until || 0);
+  return until > Date.now();
+}
+
+function getMuteRemainingMinutes(uid) {
+  const entry = mutesMap[uid];
+  const until = Number((entry && entry.until) || 0);
+  const diffMs = Math.max(0, until - Date.now());
+  return Math.max(1, Math.ceil(diffMs / 60000));
 }
 
 function getChatId(uidA, uidB) {
@@ -411,6 +443,115 @@ function bindAutoScrollContainer(container, btnId) {
     if (!btn) return;
     btn.hidden = isNearBottom(container);
   });
+}
+
+// إجراءات الكتم والإخراج للأدمن والمشرفين
+async function toggleMuteUser(targetUid, targetName) {
+  if (!currentUser || !isModerator(currentUser.uid) || !targetUid || targetUid === OWNER_UID) {
+    return;
+  }
+
+  if (isMutedNow(targetUid)) {
+    if (!confirm(`فك الكتم عن ${targetName || "هذا العضو"}؟`)) return;
+    try {
+      await remove(ref(db, "moderation/mutes/" + targetUid));
+      showChatNotice("تم فك الكتم عن العضو");
+    } catch (error) {
+      showChatNotice("تعذر فك الكتم: " + error.message);
+    }
+    return;
+  }
+
+  const minutesInput = prompt(`مدة الكتم بالدقائق لـ ${targetName || "هذا العضو"}:`, "10");
+  if (minutesInput === null) return;
+  const minutes = Math.max(1, Math.min(1440, Number(minutesInput) || 10));
+
+  try {
+    await set(ref(db, "moderation/mutes/" + targetUid), {
+      mutedBy: currentUser.uid,
+      mutedByName: currentName || "مشرف",
+      until: Date.now() + minutes * 60000
+    });
+    showChatNotice(`تم كتم ${targetName || "العضو"} لمدة ${minutes} دقيقة 🔇`);
+  } catch (error) {
+    showChatNotice("تعذر كتم العضو: " + error.message);
+  }
+}
+
+async function kickUserFromChat(targetUid, targetName) {
+  if (!currentUser || !isModerator(currentUser.uid) || !targetUid || targetUid === OWNER_UID) {
+    return;
+  }
+
+  if (!confirm(`هل تريد إخراج ${targetName || "هذا العضو"} من الدردشة؟`)) return;
+
+  try {
+    await set(ref(db, "moderation/kicked/" + targetUid), {
+      kickedBy: currentUser.uid,
+      kickedByName: currentName || "مشرف",
+      kickedAt: Date.now()
+    });
+    await set(ref(db, "publicProfiles/" + targetUid + "/online"), false);
+    showChatNotice(`تم إخراج ${targetName || "العضو"} من الدردشة 🚪`);
+  } catch (error) {
+    showChatNotice("تعذر إخراج العضو: " + error.message);
+  }
+}
+
+async function unkickUser(targetUid, targetName) {
+  if (!currentUser || !isModerator(currentUser.uid) || !targetUid) return;
+  if (!confirm(`السماح بدخول ${targetName || "هذا العضو"} مرة أخرى؟`)) return;
+
+  try {
+    await remove(ref(db, "moderation/kicked/" + targetUid));
+    showChatNotice("تم السماح للعضو بالدخول مجددًا");
+  } catch (error) {
+    showChatNotice("تعذر السماح بالدخول: " + error.message);
+  }
+}
+
+function attachMyModerationGuards(user) {
+  if (stopMyKickStatus) {
+    stopMyKickStatus();
+    stopMyKickStatus = null;
+  }
+  if (stopMyMuteStatus) {
+    stopMyMuteStatus();
+    stopMyMuteStatus = null;
+  }
+
+  if (isOwner(user.uid)) return;
+
+  stopMyKickStatus = onValue(
+    ref(db, "moderation/kicked/" + user.uid),
+    async snap => {
+      if (!snap.exists()) return;
+      const kickInfo = snap.val() || {};
+      stopAllListeners();
+      activeChatUid = null;
+      try {
+        await set(ref(db, "publicProfiles/" + user.uid + "/online"), false);
+        await signOut(auth);
+      } catch (_) {}
+      showMessage(
+        "تم إخراجك من الدردشة" + (kickInfo.kickedByName ? ` بواسطة ${kickInfo.kickedByName}` : "")
+      );
+    },
+    () => {}
+  );
+
+  stopMyMuteStatus = onValue(
+    ref(db, "moderation/mutes/" + user.uid),
+    snap => {
+      if (!snap.exists()) {
+        myActiveMuteUntil = 0;
+        return;
+      }
+      const muteInfo = snap.val() || {};
+      myActiveMuteUntil = Number(muteInfo.until || 0);
+    },
+    () => {}
+  );
 }
 
 // لوحة البلاغات للأدمن والمشرفين
@@ -1293,7 +1434,8 @@ function renderOnlineUsers(currentUid) {
     if (!data || data.online !== true) return;
 
     const baseName = uid === OWNER_UID ? "♠ ALJOKER" : (data.name || "عضو");
-    const displayName = baseName + getRoleBadge(uid);
+    const mutedTag = isMutedNow(uid) ? " 🔇" : "";
+    const displayName = baseName + getRoleBadge(uid) + mutedTag;
 
     if (onlineQuery && !normalizeSearchText(displayName).includes(onlineQuery)) {
       return;
@@ -1326,16 +1468,43 @@ function renderOnlineUsers(currentUid) {
       row.appendChild(badge);
     }
 
-    if (isOwner(currentUid) && uid !== OWNER_UID) {
-      const modBtn = document.createElement("button");
-      modBtn.type = "button";
-      modBtn.className = "mod-action-btn";
-      modBtn.textContent = moderatorsMap[uid] === true ? "إزالة الإشراف" : "⭐ مشرف";
-      modBtn.onclick = e => {
+    if (isModerator(currentUid) && uid !== OWNER_UID && uid !== currentUid) {
+      const modGroup = document.createElement("div");
+      modGroup.className = "mod-actions-group";
+
+      const muteBtn = document.createElement("button");
+      muteBtn.type = "button";
+      muteBtn.className = "mod-action-btn";
+      muteBtn.textContent = isMutedNow(uid) ? "فك الكتم" : "🔇 كتم";
+      muteBtn.onclick = e => {
         e.stopPropagation();
-        toggleModeratorRole(uid, data.name || "عضو");
+        toggleMuteUser(uid, data.name || "عضو");
       };
-      row.appendChild(modBtn);
+      modGroup.appendChild(muteBtn);
+
+      const kickBtn = document.createElement("button");
+      kickBtn.type = "button";
+      kickBtn.className = "mod-action-btn danger";
+      kickBtn.textContent = "🚪 إخراج";
+      kickBtn.onclick = e => {
+        e.stopPropagation();
+        kickUserFromChat(uid, data.name || "عضو");
+      };
+      modGroup.appendChild(kickBtn);
+
+      if (isOwner(currentUid)) {
+        const roleBtn = document.createElement("button");
+        roleBtn.type = "button";
+        roleBtn.className = "mod-action-btn";
+        roleBtn.textContent = moderatorsMap[uid] === true ? "إزالة الإشراف" : "⭐ مشرف";
+        roleBtn.onclick = e => {
+          e.stopPropagation();
+          toggleModeratorRole(uid, data.name || "عضو");
+        };
+        modGroup.appendChild(roleBtn);
+      }
+
+      row.appendChild(modGroup);
     }
 
     if (uid !== currentUid) {
@@ -1419,12 +1588,19 @@ function stopAllListeners() {
   if (stopOnlineUsers) stopOnlineUsers();
   if (stopPrivateChats) stopPrivateChats();
   if (stopModerators) stopModerators();
+  if (stopMutes) stopMutes();
+  if (stopKicked) stopKicked();
   if (stopReports) stopReports();
+  if (stopMyMuteStatus) stopMyMuteStatus();
+  if (stopMyKickStatus) stopMyKickStatus();
   stopPrivateChatSession();
   clearUnreadWatchers();
 
   moderatorsMap = {};
+  mutesMap = {};
+  kickedMap = {};
   reportsMap = {};
+  myActiveMuteUntil = 0;
   activePublicReply = null;
   renderReplyBar("public");
 
@@ -1432,7 +1608,11 @@ function stopAllListeners() {
   stopOnlineUsers = null;
   stopPrivateChats = null;
   stopModerators = null;
+  stopMutes = null;
+  stopKicked = null;
   stopReports = null;
+  stopMyMuteStatus = null;
+  stopMyKickStatus = null;
 }
 
 if ($("saveProfileBtn")) {
@@ -1549,6 +1729,15 @@ if ($("loginBtn")) {
 
       currentUser = result.user;
 
+      if (!isOwner(currentUser.uid)) {
+        const kickSnap = await get(ref(db, "moderation/kicked/" + currentUser.uid));
+        if (kickSnap.exists()) {
+          await signOut(auth);
+          showMessage("حسابك تم إخراجه من الدردشة");
+          return;
+        }
+      }
+
       const snapshot = await get(ref(db, "publicProfiles/" + currentUser.uid));
 
       if (!snapshot.exists()) {
@@ -1595,6 +1784,17 @@ onAuthStateChanged(auth, async user => {
   }
 
   try {
+    if (!isOwner(user.uid)) {
+      const kickSnap = await get(ref(db, "moderation/kicked/" + user.uid));
+      if (kickSnap.exists()) {
+        await signOut(auth);
+        if ($("authSection")) $("authSection").hidden = false;
+        if ($("chatSection")) $("chatSection").hidden = true;
+        showMessage("حسابك تم إخراجه من الدردشة");
+        return;
+      }
+    }
+
     const snapshot = await get(ref(db, "publicProfiles/" + user.uid));
 
     if (!snapshot.exists() || !snapshot.val().name) {
@@ -1622,7 +1822,38 @@ function attachStaffListeners(user) {
       updateStaffUi();
       renderPrivateChatsList();
 
-      if (isModerator(user.uid) && !stopReports) {
+      const canMod = isModerator(user.uid);
+
+      if (canMod && !stopMutes) {
+        stopMutes = onValue(
+          ref(db, "moderation/mutes"),
+          mSnap => {
+            mutesMap = mSnap.val() || {};
+            renderOnlineUsers(user.uid);
+          },
+          () => {}
+        );
+      } else if (!canMod && stopMutes) {
+        stopMutes();
+        stopMutes = null;
+        mutesMap = {};
+      }
+
+      if (canMod && !stopKicked) {
+        stopKicked = onValue(
+          ref(db, "moderation/kicked"),
+          kSnap => {
+            kickedMap = kSnap.val() || {};
+          },
+          () => {}
+        );
+      } else if (!canMod && stopKicked) {
+        stopKicked();
+        stopKicked = null;
+        kickedMap = {};
+      }
+
+      if (canMod && !stopReports) {
         stopReports = onValue(
           ref(db, "reports"),
           rSnap => {
@@ -1631,7 +1862,7 @@ function attachStaffListeners(user) {
           },
           () => {}
         );
-      } else if (!isModerator(user.uid) && stopReports) {
+      } else if (!canMod && stopReports) {
         stopReports();
         stopReports = null;
         reportsMap = {};
@@ -1710,6 +1941,7 @@ async function startChat(user) {
     ensureReplyBar("privateReplyBar", $("privateMessageInput"));
 
     showPage("online");
+    attachMyModerationGuards(user);
     attachStaffListeners(user);
 
     stopOnlineUsers = onValue(
@@ -1877,6 +2109,12 @@ if ($("sendBtn")) {
 
     if (!text || !currentUser) return;
 
+    if (!isOwner(currentUser.uid) && myActiveMuteUntil > Date.now()) {
+      const mins = Math.max(1, Math.ceil((myActiveMuteUntil - Date.now()) / 60000));
+      showChatNotice(`أنت مكتوم لمدة ${mins} دقيقة تقريبًا 🔇`);
+      return;
+    }
+
     try {
       const payload = {
         uid: currentUser.uid,
@@ -1907,6 +2145,12 @@ if ($("sendPrivateBtn")) {
     const text = $("privateMessageInput") ? $("privateMessageInput").value.trim() : "";
 
     if (!text || !currentUser || !currentPrivateChat || !currentPrivateOtherUid) return;
+
+    if (!isOwner(currentUser.uid) && myActiveMuteUntil > Date.now()) {
+      const mins = Math.max(1, Math.ceil((myActiveMuteUntil - Date.now()) / 60000));
+      showChatNotice(`أنت مكتوم لمدة ${mins} دقيقة تقريبًا 🔇`);
+      return;
+    }
 
     try {
       const now = Date.now();
@@ -2003,4 +2247,4 @@ if ($("logoutBtn")) {
   };
 }
 
-console.log("ALJOKER SCRIPT WORKING v6");
+console.log("ALJOKER SCRIPT WORKING v7");
