@@ -449,7 +449,6 @@ async function deletePrivateMessage(messageId) {
       rowEl.remove();
     }
 
-    // فحص هل تبقى أي رسائل حقيقية في المحادثة
     const remainingSnap = await get(
       ref(db, "privateChats/" + chatId + "/messages")
     );
@@ -467,7 +466,6 @@ async function deletePrivateMessage(messageId) {
       });
     }
 
-    // لو مفيش رسائل باقية، شيل الشخص من قائمة الخاص فوراً
     if (!hasRemainingMsgs) {
       delete lastMessageByChatId[chatId];
       if (otherUid) {
@@ -490,29 +488,6 @@ async function deletePrivateMessage(messageId) {
       if ($("backToPrivateBtn")) {
         $("backToPrivateBtn").click();
       }
-    }
-  } catch (error) {
-    showPrivateStatus("تعذر حذف الرسالة: " + error.message);
-  }
-}
-
-  if (!currentUser || !currentPrivateChat || !messageId) return;
-
-  const confirmed = confirm("هل تريد حذف هذه الرسالة نهائياً؟");
-  if (!confirmed) return;
-
-  try {
-    await remove(
-      ref(db, "privateChats/" + currentPrivateChat + "/messages/" + messageId)
-    );
-
-    const rowEl = $("privateMessages")
-      ? $("privateMessages").querySelector(
-          `.message-row[data-msg-id="${CSS.escape(messageId)}"]`
-        )
-      : null;
-    if (rowEl) {
-      rowEl.remove();
     }
   } catch (error) {
     showPrivateStatus("تعذر حذف الرسالة: " + error.message);
@@ -1154,7 +1129,12 @@ function renderPrivateChatsList() {
     $("privateSearchInput") ? $("privateSearchInput").value : ""
   );
 
-  const entries = Object.entries(latestPrivateChatsMap || {}).filter(([, data]) => {
+  const entries = Object.entries(latestPrivateChatsMap || {}).filter(([chatId, data]) => {
+    const preview = formatLastMessagePreview(
+      lastMessageByChatId[chatId],
+      currentUser && currentUser.uid
+    );
+    if (!preview) return false;
     if (!query) return true;
     return normalizeSearchText(data && data.otherName).includes(query);
   });
@@ -1615,10 +1595,35 @@ if ($("deleteCurrentPrivateBtn")) {
     const confirmed = confirm("هل تريد مسح رسائل هذه المحادثة الخاصة؟");
     if (!confirmed) return;
 
+    const chatId = currentPrivateChat;
+    const otherUid = currentPrivateOtherUid;
+    const myUid = currentUser.uid;
+
     try {
-      await remove(ref(db, "privateChats/" + currentPrivateChat + "/messages"));
+      await remove(ref(db, "privateChats/" + chatId + "/messages"));
+      await remove(ref(db, "userChats/" + myUid + "/" + chatId));
+
+      if (myUid === OWNER_UID && otherUid) {
+        await remove(ref(db, "userChats/" + otherUid + "/" + chatId));
+        await remove(ref(db, "privateChats/" + chatId));
+      }
+
+      delete lastMessageByChatId[chatId];
+      if (otherUid) {
+        delete unreadCountBySender[otherUid];
+      }
+      if (latestPrivateChatsMap[chatId]) {
+        delete latestPrivateChatsMap[chatId];
+      }
+
       if ($("privateMessages")) $("privateMessages").innerHTML = "";
-      showPrivateStatus("تم مسح المحادثة");
+      updatePrivateTabNotification();
+      renderOnlineUsers(myUid);
+      renderPrivateChatsList();
+
+      if ($("backToPrivateBtn")) {
+        $("backToPrivateBtn").click();
+      }
     } catch (error) {
       showPrivateStatus("تعذر مسح المحادثة: " + error.message);
     }
