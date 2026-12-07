@@ -854,3 +854,36 @@ button:disabled {
 .private-chat-header {
   position: relative;
 }
+/* جعل صفحة المحادثة الخاصة عمودية وتملأ المساحة المتاحة */
+#privateChatPage {
+  display: flex;
+  flex-direction: column;
+  min-height: 75dvh;
+}
+
+/* جعل صندوق الرسائل الخاصة يتمدد ليأخذ المساحة المتاحة ويدفع شريط الكتابة للأسفل */
+#privateMessages {
+  flex: 1 1 auto;
+  min-height: 220px;
+  max-height: 58dvh;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 10px 8px;
+  background-color: var(--wa-bg);
+  background-image: radial-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 0);
+  background-size: 18px 18px;
+  border-radius: 12px;
+  border: 1px solid var(--wa-border);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+/* تثبيت منطقة الإدخال في أسفل المحادثة الخاصة بشكل متناسق */
+#privateChatPage .composer-wrapper,
+#privateChatPage .send,
+#privateChatPage .private-send-area {
+  margin-top: auto;
+  width: 100%;
+}
