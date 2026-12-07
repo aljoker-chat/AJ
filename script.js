@@ -741,7 +741,7 @@ function setViewMode(mode) {
 
   if (chatEl) {
     chatEl.hidden = !isChat;
-    chatEl.style.display = isChat ? "block" : "none";
+    chatEl.style.display = isChat ? "block" : "";
   }
 }
 
@@ -850,4 +850,379 @@ function formatLastSeen(lastSeen, isOnline) {
   if (diffSeconds < 60) return "آخر ظهور منذ ثوانٍ";
 
   const diffMinutes = Math.floor(diffSeconds / 60);
-  if (
+  if (diffMinutes < 60) return "آخر ظهور منذ " + diffMinutes + " د";
+
+  const diffHours = Math.floor(diffMinutes / 60);
+  if (diffHours < 24) return "آخر ظهور منذ " + diffHours + " س";
+
+  const diffDays = Math.floor(diffHours / 24);
+  return "آخر ظهور منذ " + diffDays + " ي";
+}
+
+function formatUnreadLabel(count) {
+  const n = Number(count) || 0;
+  if (n <= 0) return "";
+  if (n === 1) return "1 رسالة";
+  if (n === 2) return "2 رسالة";
+  return `${n} رسائل`;
+}
+
+function formatLastMessagePreview(msg, myUid) {
+  if (!hasRealMessageContent(msg)) return "";
+  const prefix = msg.uid && myUid && msg.uid === myUid ? "أنت: " : "";
+  const body =
+    msg.type === "image"
+      ? msg.text
+        ? "📷 " + msg.text
+        : "📷 صورة"
+      : msg.text || "";
+  return prefix + body;
+}
+
+function normalizeSearchText(text) {
+  return String(text || "")
+    .trim()
+    .toLowerCase()
+    .replace(/[أإآ]/g, "ا")
+    .replace(/ى/g, "ي")
+    .replace(/ة/g, "ه")
+    .replace(/[\u064B-\u065F]/g, "");
+}
+
+function createTimeElement(timestamp) {
+  const timeEl = document.createElement("span");
+  timeEl.className = "message-time";
+  timeEl.textContent = formatMessageTime(timestamp);
+  return timeEl;
+}
+
+function getPrivateMessageReadStatus(msgTime, chatId, otherUid) {
+  if (!otherUid) return false;
+
+  const otherChatMeta =
+    latestPrivateChatsMap[chatId] && latestPrivateChatsMap[chatId].otherLastReadAt
+      ? Number(latestPrivateChatsMap[chatId].otherLastReadAt)
+      : 0;
+
+  const otherUserProfile = latestUsersMap[otherUid];
+  const otherLastSeen = otherUserProfile
+    ? Number(normalizeTimestamp(otherUserProfile.lastSeen) || 0)
+    : 0;
+
+  const effectiveReadAt = Math.max(otherChatMeta, otherLastSeen);
+  const normalizedMsgTime = Number(normalizeTimestamp(msgTime) || 0);
+
+  return effectiveReadAt > 0 && normalizedMsgTime > 0 && normalizedMsgTime <= effectiveReadAt;
+}
+
+function createTicksElement(isRead) {
+  const ticksEl = document.createElement("span");
+  ticksEl.className = "message-ticks" + (isRead ? " read" : "");
+  ticksEl.textContent = "✓✓";
+  ticksEl.setAttribute("aria-label", isRead ? "مقروءة" : "مرسلة");
+  return ticksEl;
+}
+
+function refreshPrivateMessageTicks() {
+  if (!currentPrivateChat || !currentPrivateOtherUid || !$("privateMessages")) return;
+
+  const rows = $("privateMessages").querySelectorAll(".message-row.sent");
+  rows.forEach(row => {
+    const msgTime = Number(row.getAttribute("data-msg-time") || 0);
+    const ticksEl = row.querySelector(".message-ticks");
+    if (!ticksEl) return;
+
+    const isRead = getPrivateMessageReadStatus(
+      msgTime,
+      currentPrivateChat,
+      currentPrivateOtherUid
+    );
+    ticksEl.classList.toggle("read", isRead);
+    ticksEl.setAttribute("aria-label", isRead ? "مقروءة" : "مرسلة");
+  });
+}
+
+function scrollToQuotedMessage(targetMsgId, scope) {
+  if (!targetMsgId) return;
+
+  const container =
+    scope === "private" ? $("privateMessages") : $("messages");
+  if (!container) return;
+
+  const targetRow = container.querySelector(
+    `.message-row[data-msg-id="${CSS.escape(targetMsgId)}"]`
+  );
+  if (!targetRow) return;
+
+  targetRow.scrollIntoView({
+    behavior: "smooth",
+    block: "center"
+  });
+
+  targetRow.classList.remove("highlight-target");
+  void targetRow.offsetWidth;
+  targetRow.classList.add("highlight-target");
+
+  setTimeout(() => {
+    targetRow.classList.remove("highlight-target");
+  }, 2000);
+}
+
+async function removeUserFromPrivateListIfEmpty(chatId, otherUid, myUid) {
+  if (!chatId || !myUid) return;
+
+  delete lastMessageByChatId[chatId];
+  if (otherUid) {
+    delete unreadCountBySender[otherUid];
+  }
+  if (latestPrivateChatsMap[chatId]) {
+    delete latestPrivateChatsMap[chatId];
+  }
+
+  try {
+    await set(ref(db, "userChats/" + myUid + "/" + chatId), null);
+  } catch (_) {}
+
+  if (isOwner(myUid) && otherUid) {
+    try {
+      await set(ref(db, "userChats/" + otherUid + "/" + chatId), null);
+      await set(ref(db, "privateChats/" + chatId), null);
+    } catch (_) {}
+  }
+
+  updatePrivateTabNotification();
+  renderOnlineUsers(myUid);
+  renderPrivateChatsList();
+}
+
+function attachReplyInteractions(bubbleEl, rowEl, iconEl, scope, messageId, data) {
+  let startX = 0;
+  let startY = 0;
+  let currentOffsetX = 0;
+  let isSwiping = false;
+  let pressTimer = null;
+  const SWIPE_THRESHOLD = 55;
+
+  const triggerReply = () => {
+    selectMessageForReply(scope, messageId, data);
+  };
+
+  const resetBubblePosition = () => {
+    bubbleEl.style.transform = "translateX(0px)";
+    if (iconEl) {
+      iconEl.style.opacity = "0";
+      iconEl.style.transform = "translateY(-50%) scale(0.85)";
+    }
+  };
+
+  bubbleEl.addEventListener("mousedown", e => {
+    if (e.button !== 0 || e.target.tagName === "IMG") return;
+    pressTimer = setTimeout(() => {
+      triggerReply();
+    }, 500);
+  });
+
+  bubbleEl.addEventListener("mouseup", () => {
+    clearTimeout(pressTimer);
+  });
+
+  bubbleEl.addEventListener("mouseleave", () => {
+    clearTimeout(pressTimer);
+  });
+
+  bubbleEl.addEventListener("touchstart", e => {
+    if (!e.touches || e.touches.length === 0) return;
+    const touch = e.touches[0];
+    startX = touch.clientX;
+    startY = touch.clientY;
+    currentOffsetX = 0;
+    isSwiping = false;
+
+    pressTimer = setTimeout(() => {
+      if (!isSwiping) {
+        triggerReply();
+      }
+    }, 500);
+  }, { passive: true });
+
+  bubbleEl.addEventListener("touchmove", e => {
+    if (!e.touches || e.touches.length === 0) return;
+    const touch = e.touches[0];
+    const dx = touch.clientX - startX;
+    const dy = touch.clientY - startY;
+
+    if (Math.abs(dy) > 18 && !isSwiping) {
+      clearTimeout(pressTimer);
+      return;
+    }
+
+    if (Math.abs(dx) > 12) {
+      isSwiping = true;
+      clearTimeout(pressTimer);
+      currentOffsetX = Math.max(-75, Math.min(75, dx));
+      bubbleEl.style.transform = `translateX(${currentOffsetX}px)`;
+
+      const progress = Math.min(1, Math.abs(currentOffsetX) / SWIPE_THRESHOLD);
+      if (iconEl) {
+        iconEl.style.opacity = String(progress);
+        iconEl.style.transform = `translateY(-50%) scale(${0.85 + progress * 0.2})`;
+      }
+    }
+  }, { passive: true });
+
+  bubbleEl.addEventListener("touchend", () => {
+    clearTimeout(pressTimer);
+    if (isSwiping && Math.abs(currentOffsetX) >= SWIPE_THRESHOLD) {
+      triggerReply();
+    }
+    resetBubblePosition();
+    isSwiping = false;
+    currentOffsetX = 0;
+  });
+
+  bubbleEl.addEventListener("touchcancel", () => {
+    clearTimeout(pressTimer);
+    resetBubblePosition();
+    isSwiping = false;
+    currentOffsetX = 0;
+  });
+}
+
+function buildMessageElement(messageId, data, scope) {
+  const isSent = currentUser && data.uid === currentUser.uid;
+
+  const row = document.createElement("div");
+  row.className = "message-row " + (isSent ? "sent" : "received");
+  if (messageId) {
+    row.setAttribute("data-msg-id", messageId);
+  }
+
+  const swipeIcon = document.createElement("span");
+  swipeIcon.className = "swipe-reply-icon";
+  swipeIcon.textContent = "↩";
+
+  const bubble = document.createElement("div");
+  bubble.className = "message";
+
+  if (data.replyTo && (data.replyTo.name || data.replyTo.text)) {
+    const quoteBox = document.createElement("div");
+    quoteBox.className = "quoted-reply-box";
+
+    const quoteSender = document.createElement("span");
+    quoteSender.className = "quoted-reply-sender";
+    quoteSender.textContent = data.replyTo.name || "عضو";
+
+    const quoteText = document.createElement("span");
+    quoteText.className = "quoted-reply-text";
+    quoteText.textContent = data.replyTo.text || "";
+
+    quoteBox.append(quoteSender, quoteText);
+
+    if (data.replyTo.id) {
+      quoteBox.addEventListener("click", e => {
+        e.stopPropagation();
+        scrollToQuotedMessage(data.replyTo.id, scope);
+      });
+
+      quoteBox.addEventListener("touchstart", e => {
+        e.stopPropagation();
+      }, { passive: true });
+    }
+
+    bubble.appendChild(quoteBox);
+  }
+
+  const sender = document.createElement("strong");
+  sender.textContent = (data.name || "عضو") + getUserRoleBadge(data.uid);
+  bubble.appendChild(sender);
+
+  if (data.type === "image" && data.imageData) {
+    bubble.classList.add("has-image");
+
+    const img = document.createElement("img");
+    img.src = data.imageData;
+    img.alt = "صورة";
+    img.className = "chat-image";
+    img.onclick = e => {
+      e.stopPropagation();
+      openImageLightbox(data.imageData);
+    };
+    bubble.appendChild(img);
+
+    if (data.text) {
+      const caption = document.createElement("div");
+      caption.className = "message-with-text";
+      caption.textContent = data.text;
+      bubble.appendChild(caption);
+    }
+  } else {
+    const content = document.createElement("span");
+    content.textContent = data.text || "";
+    bubble.appendChild(content);
+  }
+
+  const metaEl = document.createElement("span");
+  metaEl.className = "message-meta";
+  metaEl.appendChild(createTimeElement(data.time));
+
+  if (scope === "private" && isSent) {
+    const isRead = getPrivateMessageReadStatus(
+      data.time,
+      currentPrivateChat,
+      currentPrivateOtherUid
+    );
+    metaEl.appendChild(createTicksElement(isRead));
+    row.setAttribute("data-msg-time", String(normalizeTimestamp(data.time) || data.time || 0));
+  }
+
+  bubble.appendChild(metaEl);
+
+  // تم تعطيل حذف الرسالة الفردية نهائياً؛ الحذف متاح للمحادثة كاملة فقط
+  attachReplyInteractions(bubble, row, swipeIcon, scope, messageId, data);
+
+  row.append(swipeIcon, bubble);
+  return row;
+}
+
+async function touchActivity(uid) {
+  if (!uid) return;
+  try {
+    await update(ref(db, "publicProfiles/" + uid), {
+      online: true,
+      lastSeen: serverTimestamp()
+    });
+  } catch (_) {}
+}
+
+function showMessage(text) {
+  if ($("message")) $("message").textContent = text;
+}
+
+function showChatNotice(text) {
+  if ($("chatNotice")) $("chatNotice").textContent = text;
+}
+
+function showPrivateStatus(text) {
+  if ($("privateChatStatus")) $("privateChatStatus").textContent = text;
+}
+
+function showPage(page) {
+  const pages = [
+    { id: "onlinePage", active: page === "online", display: "block" },
+    { id: "privatePage", active: page === "private", display: "block" },
+    { id: "privateChatPage", active: page === "privateChat", display: "flex" },
+    { id: "publicPage", active: page === "public", display: "block" }
+  ];
+
+  pages.forEach(item => {
+    const el = $(item.id);
+    if (!el) return;
+    el.hidden = !item.active;
+    el.style.display = item.active ? item.display : "none";
+  });
+
+  if ($("privateMenu")) $("privateMenu").hidden = true;
+  if (page === "online") updateModerationPanelUi();
+}
+
+if ($
