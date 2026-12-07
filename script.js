@@ -43,7 +43,7 @@ const db = getDatabase(app);
 const $ = id => document.getElementById(id);
 
 function reportRuntimeError(msg) {
-  const target = $("message") \vert{}\vert{} $("chatNotice");
+  const target = $("message") || $("chatNotice");
   if (target) {
     target.textContent = msg;
   }
