@@ -39,7 +39,7 @@
   }
   </script>
 
-  <link rel="stylesheet" href="style.css?v=15">
+  <link rel="stylesheet" href="style.css?v=17">
   <meta name="google-site-verification" content="2vhWb3YUkI3L4FQrl-l_XXsPX8RcApIrdKZ4MIaNNPo" />
 
   <style>
@@ -60,11 +60,49 @@
       display: none !important;
     }
 
-    /* شريط علوي مرتب للمحادثة الخاصة */
+    /* فرش الدردشة في كامل عرض الشاشة بدون حدود ضيقة */
+    .app,
+    #chatSection,
+    #privateChatPage,
+    #publicPage,
+    #onlinePage,
+    #privatePage {
+      width: 100% !important;
+      max-width: 100% !important;
+      border-radius: 0 !important;
+      border-left: none !important;
+      border-right: none !important;
+      padding-left: 6px !important;
+      padding-right: 6px !important;
+    }
+
+    /* صف علوي مدمج للصوت وتسجيل الخروج ورفع التبويبات */
+    .top-utility-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin: 4px 0 6px;
+    }
+
+    .top-utility-row .logout,
+    .top-utility-row .logout-btn {
+      margin-top: 0 !important;
+      padding: 5px 10px !important;
+      font-size: 11.5px !important;
+      cursor: pointer;
+    }
+
+    .main-tabs {
+      margin-top: 4px !important;
+      margin-bottom: 6px !important;
+    }
+
+    /* شريط علوي مرتب يجمع الاسم وآخر ظهور والتلات نقط */
     #privateChatPage {
       display: flex;
       flex-direction: column;
-      gap: 8px;
+      gap: 6px;
     }
 
     .private-top-bar {
@@ -73,8 +111,8 @@
       align-items: center;
       justify-content: space-between;
       gap: 8px;
-      padding: 8px 10px;
-      border-radius: 12px;
+      padding: 6px 8px;
+      border-radius: 8px;
       background: rgba(255, 255, 255, 0.04);
       border: 1px solid rgba(255, 255, 255, 0.1);
     }
@@ -110,13 +148,6 @@
       flex-shrink: 0;
     }
 
-    .private-control-btn {
-      padding: 5px 10px;
-      font-size: 11.5px;
-      border-radius: 8px;
-      cursor: pointer;
-    }
-
     #privateMenu {
       position: absolute;
       top: calc(100% + 6px);
@@ -125,11 +156,19 @@
       display: flex;
       flex-direction: column;
       gap: 4px;
-      min-width: 155px;
+      min-width: 165px;
       padding: 6px;
       border-radius: 10px;
       background: #141b1f;
       border: 1px solid rgba(255, 255, 255, 0.14);
+    }
+
+    #privateMenu button {
+      text-align: right;
+      padding: 6px 8px;
+      border-radius: 7px;
+      font-size: 12px;
+      cursor: pointer;
     }
 
     .private-status-notice {
@@ -142,12 +181,12 @@
 
     /* برواز رسائل واحد كبير ومريح بدون تكرار */
     #privateMessagesContainer {
-      min-height: 52dvh;
-      max-height: 58dvh;
+      min-height: 64dvh;
+      max-height: 70dvh;
       overflow-y: auto;
       -webkit-overflow-scrolling: touch;
-      padding: 8px 10px;
-      border-radius: 12px;
+      padding: 6px 8px;
+      border-radius: 8px;
       display: flex;
       flex-direction: column;
     }
@@ -162,7 +201,7 @@
     }
 
     #messages {
-      max-height: 54dvh;
+      max-height: 66dvh;
       padding: 6px 8px;
     }
 
@@ -204,14 +243,6 @@
       padding: 4px 7px;
       font-size: 11px;
       margin-bottom: 4px;
-    }
-
-    .logout-btn,
-    .logout {
-      padding: 6px 10px;
-      font-size: 12px;
-      margin-top: 8px;
-      cursor: pointer;
     }
 
     .moderation-panel {
@@ -291,7 +322,11 @@
 
       <h2>♠ شات الجوكر - عالم الجوكر ♠</h2>
       <p id="welcome"></p>
-      <button id="toggleSoundBtn" type="button" class="sound-toggle-btn">🔊 الصوت مفعل</button>
+
+      <div class="top-utility-row">
+        <button id="toggleSoundBtn" type="button" class="sound-toggle-btn">🔊 الصوت مفعل</button>
+        <button id="logoutBtn" type="button" class="logout">تسجيل الخروج</button>
+      </div>
 
       <nav class="main-tabs">
         <button id="onlineTab" type="button">المتصلين</button>
@@ -359,11 +394,11 @@
           </div>
 
           <div class="private-header-actions">
-            <button id="lockPrivateBtn" type="button" class="private-control-btn">🔒 قفل الخاص</button>
             <button id="privateMenuBtn" type="button" aria-label="خيارات المحادثة">⋮</button>
           </div>
 
           <div id="privateMenu" hidden>
+            <button id="lockPrivateBtn" type="button" class="private-control-btn">🔒 قفل الخاص</button>
             <button id="reportPrivateUserBtn" type="button">🚩 الإبلاغ للإدارة</button>
             <button id="blockPrivateUserBtn" type="button">🚫 حظر المستخدم</button>
             <button id="deleteCurrentPrivateBtn" type="button">🗑️ حذف المحادثة</button>
@@ -418,12 +453,10 @@
 
       <p id="chatNotice"></p>
 
-      <button id="logoutBtn" type="button" class="logout">تسجيل الخروج</button>
-
     </section>
 
   </div>
 
-  <script type="module" src="script.js?v=15"></script>
+  <script type="module" src="script.js?v=17"></script>
 </body>
 </html>
