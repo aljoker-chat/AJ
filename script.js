@@ -55,11 +55,13 @@ let stopPrivateChats = null;
 let stopPrivateMessages = null;
 let stopOtherReadWatcher = null;
 let stopUnreadWatchers = [];
+let stopLastMessageWatchers = [];
 let activityInterval = null;
 let refreshUiInterval = null;
 
 let latestUsersMap = {};
 let latestPrivateChatsMap = {};
+let lastMessageByChatId = {};
 let unreadCountBySender = {};
 let privateTabBaseText = $("privateTab") ? $("privateTab").textContent.trim() : "الخاص";
 
@@ -70,6 +72,72 @@ let selectedBroadcastUids = new Set();
 let sendingPublicMessage = false;
 let publicReplyTo = null;
 let privateReplyTo = null;
+
+// إعدادات الصوت والإشعارات
+const SOUND_PREF_KEY = "aljoker_private_sound_muted";
+let isPrivateSoundMuted = localStorage.getItem(SOUND_PREF_KEY) === "true";
+let jokerAudioCtx = null;
+let lastNotificationSoundAt = 0;
+
+function updateSoundToggleUi() {
+  const btn = $("toggleSoundBtn");
+  if (!btn) return;
+  btn.textContent = isPrivateSoundMuted ? "🔇 الصوت مكتوم" : "🔊 الصوت مفعل";
+  btn.classList.toggle("muted", isPrivateSoundMuted);
+}
+
+function playSoftPrivateMessageSound() {
+  if (isPrivateSoundMuted) return;
+
+  const now = Date.now();
+  if (now - lastNotificationSoundAt < 900) return;
+  lastNotificationSoundAt = now;
+
+  try {
+    const AudioContextClass =
+      window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) return;
+
+    if (!jokerAudioCtx) {
+      jokerAudioCtx = new AudioContextClass();
+    }
+    if (jokerAudioCtx.state === "suspended") {
+      jokerAudioCtx.resume();
+    }
+
+    const startTime = jokerAudioCtx.currentTime;
+    const osc = jokerAudioCtx.createOscillator();
+    const gain = jokerAudioCtx.createGain();
+
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(660, startTime);
+    osc.frequency.exponentialRampToValueAtTime(880, startTime + 0.11);
+
+    gain.gain.setValueAtTime(0.0001, startTime);
+    gain.gain.linearRampToValueAtTime(0.06, startTime + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001, startTime + 0.22);
+
+    osc.connect(gain);
+    gain.connect(jokerAudioCtx.destination);
+
+    osc.start(startTime);
+    osc.stop(startTime + 0.23);
+  } catch (_) {}
+}
+
+if ($("toggleSoundBtn")) {
+  updateSoundToggleUi();
+  $("toggleSoundBtn").onclick = () => {
+    isPrivateSoundMuted = !isPrivateSoundMuted;
+    localStorage.setItem(SOUND_PREF_KEY, String(isPrivateSoundMuted));
+    updateSoundToggleUi();
+
+    if (!isPrivateSoundMuted) {
+      lastNotificationSoundAt = 0;
+      playSoftPrivateMessageSound();
+    }
+  };
+}
 
 function selectMessageForReply(scope, messageId, data) {
   const isPrivate = scope === "private";
@@ -247,6 +315,26 @@ function formatLastSeen(lastSeen, isOnline) {
   return "آخر ظهور منذ " + diffDays + " ي";
 }
 
+function formatUnreadLabel(count) {
+  const n = Number(count) || 0;
+  if (n <= 0) return "";
+  if (n === 1) return "1 رسالة";
+  if (n === 2) return "2 رسالة";
+  return `${n} رسائل`;
+}
+
+function formatLastMessagePreview(msg, myUid) {
+  if (!msg) return "";
+  const prefix = msg.uid && myUid && msg.uid === myUid ? "أنت: " : "";
+  const body =
+    msg.type === "image"
+      ? msg.text
+        ? "📷 " + msg.text
+        : "📷 صورة"
+      : msg.text || "";
+  return prefix + body;
+}
+
 function createTimeElement(timestamp) {
   const timeEl = document.createElement("span");
   timeEl.className = "message-time";
@@ -298,6 +386,32 @@ function refreshPrivateMessageTicks() {
     ticksEl.classList.toggle("read", isRead);
     ticksEl.setAttribute("aria-label", isRead ? "مقروءة" : "مرسلة");
   });
+}
+
+function scrollToQuotedMessage(targetMsgId, scope) {
+  if (!targetMsgId) return;
+
+  const container =
+    scope === "private" ? $("privateMessages") : $("messages");
+  if (!container) return;
+
+  const targetRow = container.querySelector(
+    `.message-row[data-msg-id="${CSS.escape(targetMsgId)}"]`
+  );
+  if (!targetRow) return;
+
+  targetRow.scrollIntoView({
+    behavior: "smooth",
+    block: "center"
+  });
+
+  targetRow.classList.remove("highlight-target");
+  void targetRow.offsetWidth;
+  targetRow.classList.add("highlight-target");
+
+  setTimeout(() => {
+    targetRow.classList.remove("highlight-target");
+  }, 2000);
 }
 
 function attachReplyInteractions(bubbleEl, rowEl, iconEl, scope, messageId, data) {
@@ -422,6 +536,18 @@ function buildMessageElement(messageId, data, scope) {
     quoteText.textContent = data.replyTo.text || "";
 
     quoteBox.append(quoteSender, quoteText);
+
+    if (data.replyTo.id) {
+      quoteBox.addEventListener("click", e => {
+        e.stopPropagation();
+        scrollToQuotedMessage(data.replyTo.id, scope);
+      });
+
+      quoteBox.addEventListener("touchstart", e => {
+        e.stopPropagation();
+      }, { passive: true });
+    }
+
     bubble.appendChild(quoteBox);
   }
 
@@ -538,6 +664,14 @@ function clearUnreadWatchers() {
   updatePrivateTabNotification();
 }
 
+function clearLastMessageWatchers() {
+  stopLastMessageWatchers.forEach(unsub => {
+    if (typeof unsub === "function") unsub();
+  });
+  stopLastMessageWatchers = [];
+  lastMessageByChatId = {};
+}
+
 function stopAllListeners() {
   if (stopMessages) stopMessages();
   if (stopOnlineUsers) stopOnlineUsers();
@@ -545,6 +679,7 @@ function stopAllListeners() {
   if (stopPrivateMessages) stopPrivateMessages();
   if (stopOtherReadWatcher) stopOtherReadWatcher();
   clearUnreadWatchers();
+  clearLastMessageWatchers();
 
   if (activityInterval) {
     clearInterval(activityInterval);
@@ -599,6 +734,7 @@ async function markPrivateChatAsRead(otherUid, chatId) {
 
 function syncUnreadListeners(myUid, chatsMap) {
   clearUnreadWatchers();
+  clearLastMessageWatchers();
   const entries = Object.entries(chatsMap || {});
 
   entries.forEach(([chatId, chatMeta]) => {
@@ -608,29 +744,46 @@ function syncUnreadListeners(myUid, chatsMap) {
     const msgsRef = ref(db, "privateChats/" + chatId + "/messages");
 
     const unsub = onValue(msgsRef, snap => {
-      if (currentPrivateChat === chatId) {
-        unreadCountBySender[otherUid] = 0;
-        updatePrivateTabNotification();
-        renderOnlineUsers(myUid);
-        renderPrivateChatsList();
-        return;
-      }
+      let lastMsg = null;
+      let lastTime = -1;
+      let unread = 0;
+      let hasNewIncomingMsg = false;
 
       const lastReadAt = Number(
         (latestPrivateChatsMap[chatId] && latestPrivateChatsMap[chatId].lastReadAt) || 0
       );
-      let unread = 0;
 
       snap.forEach(childSnap => {
         const msg = childSnap.val();
         if (!msg) return;
+
         const msgTime = Number(msg.time || 0);
-        if (msg.uid !== myUid && msgTime > lastReadAt) {
+        if (msgTime >= lastTime) {
+          lastTime = msgTime;
+          lastMsg = msg;
+        }
+
+        if (currentPrivateChat !== chatId && msg.uid !== myUid && msgTime > lastReadAt) {
           unread++;
+          if (msgTime > Date.now() - 8000) {
+            hasNewIncomingMsg = true;
+          }
         }
       });
 
-      unreadCountBySender[otherUid] = unread;
+      lastMessageByChatId[chatId] = lastMsg;
+
+      if (currentPrivateChat === chatId) {
+        unreadCountBySender[otherUid] = 0;
+      } else {
+        const prevUnread = unreadCountBySender[otherUid] || 0;
+        unreadCountBySender[otherUid] = unread;
+
+        if (unread > prevUnread && hasNewIncomingMsg) {
+          playSoftPrivateMessageSound();
+        }
+      }
+
       updatePrivateTabNotification();
       renderOnlineUsers(myUid);
       renderPrivateChatsList();
@@ -869,6 +1022,14 @@ function renderPrivateChatsList() {
     return;
   }
 
+  entries.sort(([, a], [, b]) => {
+    const unreadA = a && a.otherUid ? (unreadCountBySender[a.otherUid] || 0) : 0;
+    const unreadB = b && b.otherUid ? (unreadCountBySender[b.otherUid] || 0) : 0;
+    if (unreadA > 0 && unreadB === 0) return -1;
+    if (unreadB > 0 && unreadA === 0) return 1;
+    return (Number(b && b.updatedAt) || 0) - (Number(a && a.updatedAt) || 0);
+  });
+
   entries.forEach(([chatId, data]) => {
     const otherUid = data.otherUid;
     const otherProfile = otherUid ? latestUsersMap[otherUid] : null;
@@ -885,15 +1046,31 @@ function renderPrivateChatsList() {
     if (otherUid) button.setAttribute("data-user-id", otherUid);
     if (unreadCount > 0) button.classList.add("has-unread");
 
+    const topRow = document.createElement("div");
+    topRow.className = "private-chat-top";
+
     const labelSpan = document.createElement("span");
     labelSpan.textContent = "♠ " + (data.otherName || "عضو") + " • " + lastSeenText;
-    button.appendChild(labelSpan);
+    topRow.appendChild(labelSpan);
 
     if (unreadCount > 0) {
       const badge = document.createElement("span");
       badge.className = "unread-count-badge";
-      badge.textContent = unreadCount;
-      button.appendChild(badge);
+      badge.textContent = formatUnreadLabel(unreadCount);
+      topRow.appendChild(badge);
+    }
+
+    button.appendChild(topRow);
+
+    const previewText = formatLastMessagePreview(
+      lastMessageByChatId[chatId],
+      currentUser && currentUser.uid
+    );
+    if (previewText) {
+      const lastMsgEl = document.createElement("span");
+      lastMsgEl.className = "private-chat-last-msg";
+      lastMsgEl.textContent = previewText;
+      button.appendChild(lastMsgEl);
     }
 
     button.onclick = () => {
@@ -927,7 +1104,15 @@ function renderOnlineUsers(currentUid) {
 
   let count = 0;
 
-  Object.entries(users).forEach(([uid, data]) => {
+  const sortedUsers = Object.entries(users).sort(([uidA], [uidB]) => {
+    const unreadA = unreadCountBySender[uidA] || 0;
+    const unreadB = unreadCountBySender[uidB] || 0;
+    if (unreadA > 0 && unreadB === 0) return -1;
+    if (unreadB > 0 && unreadA === 0) return 1;
+    return 0;
+  });
+
+  sortedUsers.forEach(([uid, data]) => {
     if (!isUserActuallyOnline(data)) return;
 
     count++;
@@ -963,7 +1148,7 @@ function renderOnlineUsers(currentUid) {
     if (unreadCount > 0) {
       const badge = document.createElement("span");
       badge.className = "unread-count-badge";
-      badge.textContent = unreadCount;
+      badge.textContent = formatUnreadLabel(unreadCount);
       row.appendChild(badge);
     }
 
