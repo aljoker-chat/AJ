@@ -110,6 +110,13 @@
 
     <!-- تم إضافة class private-send-area لتنسيق منطقة الإرسال في الخاص -->
     <div class="send private-send-area">
+      <div id="privateReplyPreview" class="reply-preview" hidden>
+  <div class="reply-preview-content">
+    <strong>الرد على الرسالة</strong>
+    <span id="privateReplyText"></span>
+  </div>
+  <button id="cancelPrivateReply" type="button">✕</button>
+</div>
       <!-- إضافة زر اختيار الصور هنا (مخفي) -->
       <input type="file" id="privateImageInput" accept="image/*" style="display: none;">
       <!-- إضافة زر ظاهر لفتح ملف الصورة -->
@@ -119,7 +126,20 @@
       <button id="sendPrivateBtn">إرسال</button>
     </div>
   </div>
-
+  <div id="publicReplyPreview" class="reply-preview" hidden>
+  <div class="reply-preview-content">
+    <strong>الرد على الرسالة</strong>
+    <span id="publicReplyText"></span>
+  </div>
+  <button id="cancelPublicReply" type="button">✕</button>
+</div>
+<div id="publicReplyPreview" class="reply-preview" hidden>
+  <div class="reply-preview-content">
+    <strong>الرد على الرسالة</strong>
+    <span id="publicReplyText"></span>
+  </div>
+  <button id="cancelPublicReply" type="button">✕</button>
+</div>
   <!-- العامة -->
   <div id="publicPage" hidden>
     <h3 class="messages-title">المحادثة العامة</h3>
