@@ -90,6 +90,191 @@ let sendingPublicMessage = false;
 let publicReplyTo = null;
 let privateReplyTo = null;
 
+let stopPrivateBlockByMe = null;
+let stopPrivateBlockByOther = null;
+let stopPrivateLockByMe = null;
+let stopPrivateLockByOther = null;
+
+let isPrivateBlockedByMe = false;
+let isPrivateBlockedByOther = false;
+let isPrivateLockedByMe = false;
+let isPrivateLockedByOther = false;
+
+function stopPrivateAccessWatchers() {
+  if (typeof stopPrivateBlockByMe === "function") stopPrivateBlockByMe();
+  if (typeof stopPrivateBlockByOther === "function") stopPrivateBlockByOther();
+  if (typeof stopPrivateLockByMe === "function") stopPrivateLockByMe();
+  if (typeof stopPrivateLockByOther === "function") stopPrivateLockByOther();
+
+  stopPrivateBlockByMe = null;
+  stopPrivateBlockByOther = null;
+  stopPrivateLockByMe = null;
+  stopPrivateLockByOther = null;
+}
+
+function updatePrivateAccessUi() {
+  const blockBtn = $("blockPrivateUserBtn");
+  const lockBtn = $("lockPrivateBtn");
+  const noticeEl = $("privateStatusNotice");
+  const inputEl = $("privateMessageInput");
+  const sendBtn = $("sendPrivateBtn");
+  const imgBtn = $("privateImageBtn");
+
+  if (blockBtn) {
+    blockBtn.disabled = !currentUser || !currentPrivateOtherUid;
+    blockBtn.textContent = isPrivateBlockedByMe ? "✅ فك الحظر" : "🚫 حظر";
+  }
+
+  if (lockBtn) {
+    lockBtn.disabled = !currentUser;
+    lockBtn.textContent = isPrivateLockedByMe ? "🔓 فتح الخاص" : "🔒 قفل الخاص";
+  }
+
+  let reason = "";
+  if (isPrivateBlockedByMe) {
+    reason = "لقد قمت بحظر هذا المستخدم في الخاص.";
+  } else if (isPrivateBlockedByOther) {
+    reason = "تم حظرك من مراسلة هذا المستخدم في الخاص.";
+  } else if (isPrivateLockedByMe) {
+    reason = "أنت قافل الخاص حالياً. اضغط «فتح الخاص» للمراسلة.";
+  } else if (isPrivateLockedByOther) {
+    reason = "هذا المستخدم قافل الخاص حالياً.";
+  }
+
+  const isLockedOrBlocked = Boolean(reason);
+
+  if (noticeEl) {
+    noticeEl.textContent = reason;
+    noticeEl.style.display = isLockedOrBlocked ? "block" : "none";
+  }
+
+  if (inputEl) {
+    inputEl.disabled = isLockedOrBlocked;
+    inputEl.placeholder = isLockedOrBlocked
+      ? "الخاص مقفول أو محظور"
+      : "اكتب رسالتك الخاصة...";
+  }
+
+  if (sendBtn) {
+    sendBtn.disabled = isLockedOrBlocked;
+  }
+
+  if (imgBtn) {
+    imgBtn.disabled = isLockedOrBlocked || sendingPrivateImage;
+  }
+}
+
+function startPrivateAccessWatchers(myUid, otherUid) {
+  stopPrivateAccessWatchers();
+
+  isPrivateBlockedByMe = false;
+  isPrivateBlockedByOther = false;
+  isPrivateLockedByMe = false;
+  isPrivateLockedByOther = false;
+
+  if (!myUid) {
+    updatePrivateAccessUi();
+    return;
+  }
+
+  stopPrivateBlockByMe = onValue(
+    ref(db, "privateBlocks/" + myUid + "/" + otherUid),
+    snap => {
+      if (!otherUid) return;
+      isPrivateBlockedByMe = Boolean(snap.val());
+      updatePrivateAccessUi();
+    }
+  );
+
+  stopPrivateBlockByOther = onValue(
+    ref(db, "privateBlocks/" + otherUid + "/" + myUid),
+    snap => {
+      if (!otherUid) return;
+      isPrivateBlockedByOther = Boolean(snap.val());
+      updatePrivateAccessUi();
+    }
+  );
+
+  stopPrivateLockByMe = onValue(
+    ref(db, "privateLock/" + myUid),
+    snap => {
+      isPrivateLockedByMe = Boolean(snap.val());
+      updatePrivateAccessUi();
+    }
+  );
+
+  stopPrivateLockByOther = onValue(
+    ref(db, "privateLock/" + otherUid),
+    snap => {
+      if (!otherUid) return;
+      isPrivateLockedByOther = Boolean(snap.val());
+      updatePrivateAccessUi();
+    }
+  );
+
+  updatePrivateAccessUi();
+}
+
+async function canSendPrivateMessage(myUid, otherUid) {
+  if (!myUid || !otherUid) return false;
+
+  const [bMe, bOther, lMe, lOther] = await Promise.all([
+    get(ref(db, "privateBlocks/" + myUid + "/" + otherUid)),
+    get(ref(db, "privateBlocks/" + otherUid + "/" + myUid)),
+    get(ref(db, "privateLock/" + myUid)),
+    get(ref(db, "privateLock/" + otherUid))
+  ]);
+
+  isPrivateBlockedByMe = Boolean(bMe.exists() && bMe.val());
+  isPrivateBlockedByOther = Boolean(bOther.exists() && bOther.val());
+  isPrivateLockedByMe = Boolean(lMe.exists() && lMe.val());
+  isPrivateLockedByOther = Boolean(lOther.exists() && lOther.val());
+
+  updatePrivateAccessUi();
+
+  return !(
+    isPrivateBlockedByMe ||
+    isPrivateBlockedByOther ||
+    isPrivateLockedByMe ||
+    isPrivateLockedByOther
+  );
+}
+
+if ($("blockPrivateUserBtn")) {
+  $("blockPrivateUserBtn").onclick = async () => {
+    if (!currentUser || !currentPrivateOtherUid) return;
+    const blockRef = ref(
+      db,
+      "privateBlocks/" + currentUser.uid + "/" + currentPrivateOtherUid
+    );
+
+    try {
+      if (isPrivateBlockedByMe) {
+        await remove(blockRef);
+      } else {
+        const ok = confirm("هل تريد حظر هذا المستخدم في المحادثة الخاصة؟");
+        if (!ok) return;
+        await set(blockRef, true);
+      }
+    } catch (error) {
+      showPrivateStatus("تعذر تحديث حالة الحظر: " + error.message);
+    }
+  };
+}
+
+if ($("lockPrivateBtn")) {
+  $("lockPrivateBtn").onclick = async () => {
+    if (!currentUser) return;
+    const lockRef = ref(db, "privateLock/" + currentUser.uid);
+
+    try {
+      await set(lockRef, !isPrivateLockedByMe);
+    } catch (error) {
+      showPrivateStatus("تعذر تحديث قفل الخاص: " + error.message);
+    }
+  };
+}
+
 // إعدادات الصوت والإشعارات
 const SOUND_PREF_KEY = "aljoker_private_sound_muted";
 let isPrivateSoundMuted = safeGetStorage(SOUND_PREF_KEY) === "true";
