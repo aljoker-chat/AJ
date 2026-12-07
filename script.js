@@ -20,6 +20,7 @@ import {
   remove,
   onValue,
   onChildAdded,
+  onChildRemoved,
   onDisconnect,
   serverTimestamp
 } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-database.js";
@@ -335,6 +336,16 @@ function formatLastMessagePreview(msg, myUid) {
   return prefix + body;
 }
 
+function normalizeSearchText(text) {
+  return String(text || "")
+    .trim()
+    .toLowerCase()
+    .replace(/[أإآ]/g, "ا")
+    .replace(/ى/g, "ي")
+    .replace(/ة/g, "ه")
+    .replace(/[\u064B-\u065F]/g, "");
+}
+
 function createTimeElement(timestamp) {
   const timeEl = document.createElement("span");
   timeEl.className = "message-time";
@@ -414,6 +425,30 @@ function scrollToQuotedMessage(targetMsgId, scope) {
   }, 2000);
 }
 
+async function deletePrivateMessage(messageId) {
+  if (!currentUser || !currentPrivateChat || !messageId) return;
+
+  const confirmed = confirm("هل تريد حذف هذه الرسالة نهائياً؟");
+  if (!confirmed) return;
+
+  try {
+    await remove(
+      ref(db, "privateChats/" + currentPrivateChat + "/messages/" + messageId)
+    );
+
+    const rowEl = $("privateMessages")
+      ? $("privateMessages").querySelector(
+          `.message-row[data-msg-id="${CSS.escape(messageId)}"]`
+        )
+      : null;
+    if (rowEl) {
+      rowEl.remove();
+    }
+  } catch (error) {
+    showPrivateStatus("تعذر حذف الرسالة: " + error.message);
+  }
+}
+
 function attachReplyInteractions(bubbleEl, rowEl, iconEl, scope, messageId, data) {
   let startX = 0;
   let startY = 0;
@@ -435,7 +470,7 @@ function attachReplyInteractions(bubbleEl, rowEl, iconEl, scope, messageId, data
   };
 
   bubbleEl.addEventListener("mousedown", e => {
-    if (e.button !== 0 || e.target.tagName === "IMG") return;
+    if (e.button !== 0 || e.target.tagName === "IMG" || e.target.closest(".delete-msg-btn")) return;
     pressTimer = setTimeout(() => {
       triggerReply();
     }, 500);
@@ -595,6 +630,32 @@ function buildMessageElement(messageId, data, scope) {
   }
 
   bubble.appendChild(metaEl);
+
+  const canDeletePrivateMsg =
+    scope === "private" &&
+    messageId &&
+    currentUser &&
+    (data.uid === currentUser.uid || currentUser.uid === OWNER_UID);
+
+  if (canDeletePrivateMsg) {
+    const deleteBtn = document.createElement("button");
+    deleteBtn.type = "button";
+    deleteBtn.className = "delete-msg-btn";
+    deleteBtn.textContent = "🗑";
+    deleteBtn.title = "حذف الرسالة";
+    deleteBtn.setAttribute("aria-label", "حذف الرسالة");
+
+    deleteBtn.addEventListener("touchstart", e => {
+      e.stopPropagation();
+    }, { passive: true });
+
+    deleteBtn.addEventListener("click", e => {
+      e.stopPropagation();
+      deletePrivateMessage(messageId);
+    });
+
+    bubble.appendChild(deleteBtn);
+  }
 
   attachReplyInteractions(bubble, row, swipeIcon, scope, messageId, data);
 
@@ -756,6 +817,10 @@ function syncUnreadListeners(myUid, chatsMap) {
       snap.forEach(childSnap => {
         const msg = childSnap.val();
         if (!msg) return;
+
+        const hasText = typeof msg.text === "string" && msg.text.trim().length > 0;
+        const hasImage = msg.type === "image" && Boolean(msg.imageData);
+        if (!hasText && !hasImage) return;
 
         const msgTime = Number(msg.time || 0);
         if (msgTime >= lastTime) {
@@ -1015,10 +1080,22 @@ function renderPrivateChatsList() {
   if (!list) return;
 
   list.innerHTML = "";
-  const entries = Object.entries(latestPrivateChatsMap || {});
+  const query = normalizeSearchText(
+    $("privateSearchInput") ? $("privateSearchInput").value : ""
+  );
+
+  const entries = Object.entries(latestPrivateChatsMap || {}).filter(([, data]) => {
+    if (!query) return true;
+    return normalizeSearchText(data && data.otherName).includes(query);
+  });
 
   if (entries.length === 0) {
-    list.textContent = "لسه مفيش محادثات خاصة";
+    const emptyEl = document.createElement("p");
+    emptyEl.className = "empty-search-notice";
+    emptyEl.textContent = query
+      ? "لا توجد محادثات مطابقة للبحث"
+      : "لسه مفيش محادثات خاصة";
+    list.appendChild(emptyEl);
     return;
   }
 
@@ -1103,6 +1180,9 @@ function renderOnlineUsers(currentUid) {
   renderPrivateChatsList();
 
   let count = 0;
+  const onlineQuery = normalizeSearchText(
+    $("onlineSearchInput") ? $("onlineSearchInput").value : ""
+  );
 
   const sortedUsers = Object.entries(users).sort(([uidA], [uidB]) => {
     const unreadA = unreadCountBySender[uidA] || 0;
@@ -1114,6 +1194,12 @@ function renderOnlineUsers(currentUid) {
 
   sortedUsers.forEach(([uid, data]) => {
     if (!isUserActuallyOnline(data)) return;
+
+    const displayName =
+      uid === OWNER_UID ? "ALJOKER صاحب الموقع" : (data.name || "عضو");
+    if (onlineQuery && !normalizeSearchText(displayName).includes(onlineQuery)) {
+      return;
+    }
 
     count++;
 
@@ -1185,7 +1271,12 @@ function renderOnlineUsers(currentUid) {
   });
 
   if (count === 0) {
-    container.textContent = "لا يوجد أعضاء متصلون حالياً";
+    const emptyEl = document.createElement("p");
+    emptyEl.className = "empty-search-notice";
+    emptyEl.textContent = onlineQuery
+      ? "لا يوجد متصلون يطابقون البحث"
+      : "لا يوجد أعضاء متصلون حالياً";
+    container.appendChild(emptyEl);
   }
 }
 
@@ -1399,11 +1490,22 @@ async function openPrivateChat(otherUid, otherName) {
 
     showPage("privateChat");
 
-    stopPrivateMessages = onChildAdded(
-      ref(db, "privateChats/" + chatId + "/messages"),
+    const privateMsgsRef = ref(db, "privateChats/" + chatId + "/messages");
+
+    const onPrivateMsgAdded = onChildAdded(
+      privateMsgsRef,
       snap => {
         const data = snap.val();
         if (!data || !$("privateMessages")) return;
+
+        const hasText = typeof data.text === "string" && data.text.trim().length > 0;
+        const hasImage = data.type === "image" && Boolean(data.imageData);
+        if (!hasText && !hasImage) return;
+
+        const existingRow = $("privateMessages").querySelector(
+          `.message-row[data-msg-id="${CSS.escape(snap.key)}"]`
+        );
+        if (existingRow) return;
 
         const rowEl = buildMessageElement(snap.key, data, "private");
         $("privateMessages").appendChild(rowEl);
@@ -1416,6 +1518,21 @@ async function openPrivateChat(otherUid, otherName) {
       },
       error => showPrivateStatus(error.message)
     );
+
+    const onPrivateMsgRemoved = onChildRemoved(privateMsgsRef, snap => {
+      if (!$("privateMessages") || !snap.key) return;
+      const rowToRemove = $("privateMessages").querySelector(
+        `.message-row[data-msg-id="${CSS.escape(snap.key)}"]`
+      );
+      if (rowToRemove) {
+        rowToRemove.remove();
+      }
+    });
+
+    stopPrivateMessages = () => {
+      if (typeof onPrivateMsgAdded === "function") onPrivateMsgAdded();
+      if (typeof onPrivateMsgRemoved === "function") onPrivateMsgRemoved();
+    };
   } catch (error) {
     showPrivateStatus("تعذر فتح المحادثة: " + error.message);
   }
@@ -1644,6 +1761,20 @@ if ($("privateImageBtn") && $("privateImageInput")) {
       if ($("privateImageBtn")) $("privateImageBtn").disabled = false;
     }
   };
+}
+
+if ($("onlineSearchInput")) {
+  $("onlineSearchInput").addEventListener("input", () => {
+    if (currentUser) {
+      renderOnlineUsers(currentUser.uid);
+    }
+  });
+}
+
+if ($("privateSearchInput")) {
+  $("privateSearchInput").addEventListener("input", () => {
+    renderPrivateChatsList();
+  });
 }
 
 if ($("messageInput")) {
