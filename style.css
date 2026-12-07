@@ -576,3 +576,9 @@ button:disabled {
 .message-ticks.read {
   color: #53BDEB; /* أزرق الواتساب في الوضع الليلي */
 }
+/* تظليل الرسالة الأصلية عند الانتقال إليها من الرد المقتبس */
+.message-row.highlight-target .message {
+  outline: 2px solid var(--wa-accent);
+  background-color: rgba(0, 168, 132, 0.24);
+  transition: background-color 0.25s ease, outline-color 0.25s ease;
+}
