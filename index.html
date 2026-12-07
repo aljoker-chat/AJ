@@ -29,10 +29,6 @@
 
   <script type="application/ld+json">
   {
-    saveProfileBtn.addEventListener("click", function () {
-  alert("وصلت لجوه زرار دخول عالم الجوكر");
-});
-
     "@context": "https://schema.org",
     "@type": "WebSite",
     "name": "شات الجوكر - ALJOKER CHAT",
@@ -43,7 +39,7 @@
   }
   </script>
 
-  <link rel="stylesheet" href="style.css?v=24">
+  <link rel="stylesheet" href="style.css?v=25">
   <meta name="google-site-verification" content="2vhWb3YUkI3L4FQrl-l_XXsPX8RcApIrdKZ4MIaNNPo" />
 
   <style>
@@ -64,7 +60,6 @@
       display: none !important;
     }
 
-    /* فرش الدردشة في كامل عرض الشاشة بدون حدود ضيقة */
     .app,
     #chatSection,
     #privateChatPage,
@@ -80,7 +75,6 @@
       padding-right: 6px !important;
     }
 
-    /* صف علوي مدمج للصوت وتسجيل الخروج ورفع التبويبات */
     .top-utility-row {
       display: flex;
       align-items: center;
@@ -102,7 +96,6 @@
       margin-bottom: 6px !important;
     }
 
-    /* شريط علوي مرتب يجمع الاسم وآخر ظهور والتلات نقط */
     #privateChatPage:not([hidden]) {
       display: flex;
       flex-direction: column;
@@ -183,7 +176,6 @@
       border: 1px solid rgba(255, 77, 79, 0.45);
     }
 
-    /* برواز رسائل واحد كبير ومريح بدون تكرار */
     #privateMessagesContainer {
       min-height: 64dvh;
       max-height: 70dvh;
@@ -209,7 +201,6 @@
       padding: 6px 8px;
     }
 
-    /* تثبيت خانة الكتابة وزر الإرسال في مكانها الطبيعي بدون نزول للأسفل */
     .composer-wrapper,
     .send,
     .private-send-area {
@@ -303,7 +294,6 @@
 </head>
 <body>
 
-  <!-- نافذة تكبير الصورة عند الضغط عليها -->
   <div id="imageLightbox" class="image-lightbox" hidden>
     <button id="closeLightboxBtn" type="button" class="lightbox-close" aria-label="إغلاق">✕</button>
     <img id="lightboxImg" src="" alt="عرض الصورة مكبرة" class="lightbox-img">
@@ -347,7 +337,6 @@
         <button id="publicTab" type="button">العامة</button>
       </nav>
 
-      <!-- المتصلين -->
       <div id="onlinePage" hidden>
         <div class="members-box">
           <h3>♠ أعضاء الجوكر المتصلين</h3>
@@ -356,7 +345,6 @@
             <p>جاري تحميل الأعضاء...</p>
           </div>
 
-          <!-- لوحة إدارة المشرفين والحظر العام (تظهر للأدمن والمشرف) -->
           <div id="moderationPanel" class="moderation-panel" hidden>
             <h4>🛡️ لوحة الإدارة والإشراف</h4>
             <div id="adminModControls" hidden>
@@ -389,7 +377,6 @@
         </div>
       </div>
 
-      <!-- قائمة الخاص -->
       <div id="privatePage" hidden>
         <h3>♠ المحادثات الخاصة ♠</h3>
         <input id="privateSearchInput" type="search" class="list-search-input" placeholder="ابحث في محادثاتك الخاصة...">
@@ -398,7 +385,6 @@
         </div>
       </div>
 
-      <!-- المحادثة الخاصة -->
       <div id="privateChatPage" hidden>
         <div class="private-top-bar">
           <div class="private-user-meta">
@@ -442,7 +428,6 @@
         </div>
       </div>
 
-      <!-- العامة -->
       <div id="publicPage" hidden>
         <h3 class="messages-title">المحادثة العامة</h3>
         <button id="clearPublicChatBtn" type="button" hidden>مسح الشات العام</button>
@@ -470,15 +455,6 @@
 
   </div>
 
-  <script type="module" src="script.js?v=24"></script>
-  <script>
-document.getElementById("loginBtn").onclick = function () {
-  alert("زرار الدخول شغال");
-};
-document.getElementById("saveProfileBtn").onclick = function () {
-  alert("زرار دخول عالم الجوكر شغال");
-};
-  </script>
-  
+  <script type="module" src="script.js?v=25"></script>
 </body>
 </html>
