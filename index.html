@@ -1,169 +1,153 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>شات الجوكر | ALJOKER CHAT</title>
-<meta name="description" content="شات الجوكر للتعارف والدردشة العامة والخاصة بواجهة داكنة سريعة ومباشرة.">
-<meta name="keywords" content="شات الجوكر, ALJOKER CHAT, دردشة, شات عربي">
-<meta property="og:title" content="شات الجوكر | ALJOKER CHAT">
-<meta property="og:description" content="شات الجوكر للدردشة العامة والخاصة بسهولة.">
-  
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>♠ ALJOKER ♠ - شات الجوكر وعالم الدردشة</title>
-<meta name="description" content="ALJOKER - عالمك الخاص للدردشة والتواصل مع الأصدقاء في شات الجوكر. انضم إلى عالم الجوكر وابدأ محادثاتك العامة والخاصة." />
-<meta name="keywords" content="ALJOKER, الجوكر, شات الجوكر, عالم الجوكر, دردشة, شات عربي, محادثات, ALJOKER CHAT" />
-<meta name="robots" content="index, follow" />
-<link rel="canonical" href="https://aljoker-chat.github.io/ALJOKER-CHAT/" />
+  <meta name="description" content="شات الجوكر للتعارف والدردشة العامة والخاصة بواجهة داكنة سريعة ومباشرة.">
+  <meta name="keywords" content="شات الجوكر, ALJOKER CHAT, دردشة, شات عربي, عالم الجوكر, محادثات">
+  <meta name="robots" content="index, follow" />
+  <link rel="canonical" href="https://aljoker-chat.github.io/ALJOKER-CHAT/" />
 
-<meta property="og:title" content="♠ ALJOKER ♠ - شات الجوكر وعالم الدردشة" />
-<meta property="og:description" content="عالمك الخاص للدردشة والتواصل مع الأصدقاء في شات الجوكر." />
-<meta property="og:type" content="website" />
-<meta property="og:url" content="https://aljoker-chat.github.io/ALJOKER-CHAT/" />
+  <meta property="og:title" content="♠ ALJOKER ♠ - شات الجوكر وعالم الدردشة" />
+  <meta property="og:description" content="عالمك الخاص للدردشة والتواصل مع الأصدقاء في شات الجوكر." />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://aljoker-chat.github.io/ALJOKER-CHAT/" />
 
-<link rel="stylesheet" href="style.css?v=5">
-<meta name="google-site-verification" content="2vhWb3YUkI3L4FQrl-l_XXsPX8RcApIrdKZ4MIaNNPo" />
+  <link rel="stylesheet" href="style.css?v=8">
+  <meta name="google-site-verification" content="2vhWb3YUkI3L4FQrl-l_XXsPX8RcApIrdKZ4MIaNNPo" />
 </head>
-<!-- نافذة تكبير الصورة عند الضغط عليها -->
-<div id="imageLightbox" class="image-lightbox" hidden>
-  <button id="closeLightboxBtn" type="button" class="lightbox-close" aria-label="إغلاق">✕</button>
-  <img id="lightboxImg" src="" alt="عرض الصورة مكبرة" class="lightbox-img">
-</div>
-
 <body>
 
-<div class="app">
+  <!-- نافذة تكبير الصورة عند الضغط عليها -->
+  <div id="imageLightbox" class="image-lightbox" hidden>
+    <button id="closeLightboxBtn" type="button" class="lightbox-close" aria-label="إغلاق">✕</button>
+    <img id="lightboxImg" src="" alt="عرض الصورة مكبرة" class="lightbox-img">
+  </div>
 
-<header>
-  <h1>♠ ALJOKER ♠</h1>
-  <p>عالمك الخاص للدردشة</p>
-</header>
+  <div class="app">
 
-<section id="authSection">
-  <h2>أهلاً بيك في عالم الجوكر 🃏</h2>
-  <input id="name" type="text" placeholder="اكتب اسمك">
-  <input id="age" type="number" placeholder="اكتب عمرك">
-  <select id="gender">
-    <option value="">اختر النوع (ذكر / أنثى)</option>
-    <option value="male">ذكر</option>
-    <option value="female">أنثى</option>
-  </select>
-  <input id="password" type="password" placeholder="اكتب كلمة السر">
-  <button id="saveProfileBtn">دخول عالم الجوكر</button>
-  <button id="loginBtn" type="button">تسجيل الدخول لحساب موجود</button>
-  <p id="message"></p>
-</section>
+    <header>
+      <h1>♠ ALJOKER ♠</h1>
+      <p>عالمك الخاص للدردشة</p>
+    </header>
 
-<section id="chatSection" hidden>
+    <section id="authSection">
+      <h2>أهلاً بيك في عالم الجوكر 🃏</h2>
+      <input id="name" type="text" placeholder="اكتب اسمك">
+      <input id="age" type="number" placeholder="اكتب عمرك">
+      <select id="gender">
+        <option value="">اختر النوع (ذكر / أنثى)</option>
+        <option value="male">ذكر</option>
+        <option value="female">أنثى</option>
+      </select>
+      <input id="password" type="password" placeholder="اكتب كلمة السر">
+      <button id="saveProfileBtn">دخول عالم الجوكر</button>
+      <button id="loginBtn" type="button">تسجيل الدخول لحساب موجود</button>
+      <p id="message"></p>
+    </section>
 
-  <h2>♠ عالم الجوكر ♠</h2>
-  <p id="welcome"></p>
+    <section id="chatSection" hidden>
 
-  <nav class="main-tabs">
-    <button id="onlineTab">المتصلين</button>
-    <button id="privateTab">الخاص</button>
-    <button id="publicTab">العامة</button>
-  </nav>
+      <h2>♠ عالم الجوكر ♠</h2>
+      <p id="welcome"></p>
 
-  <!-- المتصلين -->
-  <div id="onlinePage" hidden>
-    <div class="members-box">
-      <h3>♠ أعضاء الجوكر المتصلين</h3>
-      <div id="onlineUsers">
-        <p>جاري تحميل الأعضاء...</p>
-      </div>
+      <nav class="main-tabs">
+        <button id="onlineTab">المتصلين</button>
+        <button id="privateTab">الخاص</button>
+        <button id="publicTab">العامة</button>
+      </nav>
 
-      
-      <div id="broadcastBox" class="broadcast-box">
-        <h4>إرسال جماعي للأعضاء المحددين</h4>
-        <div id="broadcastTargets" class="broadcast-targets"></div>
-        <div class="send">
-          <input id="broadcastInput" type="text" placeholder="اكتب رسالة جماعية للمحددين...">
-          <button id="sendBroadcastBtn" type="button">إرسال للكل</button>
+      <!-- المتصلين -->
+      <div id="onlinePage" hidden>
+        <div class="members-box">
+          <h3>♠ أعضاء الجوكر المتصلين</h3>
+          <div id="onlineUsers">
+            <p>جاري تحميل الأعضاء...</p>
+          </div>
+
+          <div id="broadcastBox" class="broadcast-box">
+            <h4>إرسال جماعي للأعضاء المحددين</h4>
+            <div id="broadcastTargets" class="broadcast-targets"></div>
+            <div class="send">
+              <input id="broadcastInput" type="text" placeholder="اكتب رسالة جماعية للمحددين...">
+              <button id="sendBroadcastBtn" type="button">إرسال للكل</button>
+            </div>
+            <p id="broadcastStatus" class="broadcast-status"></p>
+          </div>
         </div>
-        <p id="broadcastStatus" class="broadcast-status"></p>
       </div>
-    </div>
+
+      <!-- قائمة الخاص -->
+      <div id="privatePage" hidden>
+        <h3>♠ المحادثات الخاصة ♠</h3>
+        <div id="privateChatsList">
+          <p>لسه مفيش محادثات خاصة</p>
+        </div>
+      </div>
+
+      <!-- المحادثة الخاصة -->
+      <div id="privateChatPage" hidden>
+        <div class="private-chat-header">
+          <button id="backToPrivateBtn" type="button">رجوع للمحادثات</button>
+          <button id="deleteCurrentPrivateBtn" type="button">مسح المحادثة</button>
+        </div>
+        <h3 id="privateChatTitle">المحادثة الخاصة</h3>
+        <div id="privateChatStatus"></div>
+
+        <div id="privateMessagesContainer" class="messages-container">
+          <div id="privateMessages"></div>
+        </div>
+
+        <div class="composer-wrapper">
+          <div id="privateReplyPreview" class="reply-preview" hidden>
+            <div class="reply-preview-content">
+              <strong>الرد على الرسالة</strong>
+              <span id="privateReplyText"></span>
+            </div>
+            <button id="cancelPrivateReply" type="button">✕</button>
+          </div>
+
+          <div class="send private-send-area">
+            <input type="file" id="privateImageInput" accept="image/*" style="display: none;">
+            <button id="privateImageBtn" type="button" class="icon-btn">🖼️</button>
+            <input id="privateMessageInput" placeholder="اكتب رسالتك الخاصة...">
+            <button id="sendPrivateBtn">إرسال</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- العامة -->
+      <div id="publicPage" hidden>
+        <h3 class="messages-title">المحادثة العامة</h3>
+        <button id="clearPublicChatBtn" type="button" hidden>مسح الشات العام</button>
+        <div id="messages"></div>
+
+        <div class="composer-wrapper">
+          <div id="publicReplyPreview" class="reply-preview" hidden>
+            <div class="reply-preview-content">
+              <strong>الرد على الرسالة</strong>
+              <span id="publicReplyText"></span>
+            </div>
+            <button id="cancelPublicReply" type="button">✕</button>
+          </div>
+
+          <div class="send">
+            <input id="messageInput" placeholder="اكتب رسالتك...">
+            <button id="sendBtn">إرسال</button>
+          </div>
+        </div>
+      </div>
+
+      <p id="chatNotice"></p>
+
+      <button id="logoutBtn" class="logout">تسجيل الخروج</button>
+
+    </section>
+
   </div>
 
-  <!-- قائمة الخاص -->
-  <div id="privatePage" hidden>
-    <h3>♠ المحادثات الخاصة ♠</h3>
-    <div id="privateChatsList">
-      <p>لسه مفيش محادثات خاصة</p>
-    </div>
-  </div>
-
-  <!-- المحادثة الخاصة -->
-  <div id="privateChatPage" hidden>
-    <div class="private-chat-header">
-      <button id="backToPrivateBtn" type="button">رجوع للمحادثات</button>
-      <button id="deleteCurrentPrivateBtn" type="button">مسح المحادثة</button>
-    </div>
-    <h3 id="privateChatTitle">المحادثة الخاصة</h3>
-    <div id="privateChatStatus"></div>
-    
-    <!-- تم تغيير الـ ID هنا من privateMessages إلى privateMessagesContainer -->
-    <!-- وأضفنا class messages-container لتنسيق الحاوية -->
-    <div id="privateMessagesContainer" class="messages-container">
-        <div id="privateMessages"></div>
-    </div>
-
-    <!-- تم إضافة class private-send-area لتنسيق منطقة الإرسال في الخاص -->
-    <div class="send private-send-area">
-      <div id="privateReplyPreview" class="reply-preview" hidden>
-  <div class="reply-preview-content">
-    <strong>الرد على الرسالة</strong>
-    <span id="privateReplyText"></span>
-  </div>
-  <button id="cancelPrivateReply" type="button">✕</button>
-</div>
-      <!-- إضافة زر اختيار الصور هنا (مخفي) -->
-      <input type="file" id="privateImageInput" accept="image/*" style="display: none;">
-      <!-- إضافة زر ظاهر لفتح ملف الصورة -->
-      <button id="privateImageBtn" type="button" class="icon-btn">🖼️</button>
-
-      <input id="privateMessageInput" placeholder="اكتب رسالتك الخاصة...">
-      <button id="sendPrivateBtn">إرسال</button>
-    </div>
-  </div>
-  <div id="publicReplyPreview" class="reply-preview" hidden>
-  <div class="reply-preview-content">
-    <strong>الرد على الرسالة</strong>
-    <span id="publicReplyText"></span>
-  </div>
-  <button id="cancelPublicReply" type="button">✕</button>
-</div>
-<div id="publicReplyPreview" class="reply-preview" hidden>
-  <div class="reply-preview-content">
-    <strong>الرد على الرسالة</strong>
-    <span id="publicReplyText"></span>
-  </div>
-  <button id="cancelPublicReply" type="button">✕</button>
-</div>
-  <!-- العامة -->
-  <div id="publicPage" hidden>
-    <h3 class="messages-title">المحادثة العامة</h3>
-    <button id="clearPublicChatBtn" type="button" hidden>مسح الشات العام</button>
-    <div id="messages"></div>
-
-    <div class="send">
-      <input id="messageInput" placeholder="اكتب رسالتك...">
-      <button id="sendBtn">إرسال</button>
-    </div>
-  </div>
-
-  <p id="chatNotice"></p>
-
-  <button id="logoutBtn" class="logout">تسجيل الخروج</button>
-
-</section>
-
-</div>
-
-<script type="module" src="script.js?v=5"></script>
+  <script type="module" src="script.js?v=8"></script>
 
 </body>
 </html>
-<link rel="stylesheet" href="style.css?v=7">
-...
-<script type="module" src="script.js?v=7"></script>
