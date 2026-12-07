@@ -775,3 +775,22 @@ button:disabled {
   padding: 8px 10px !important;
   border-radius: 8px !important;
 }
+
+/* تثبيت خانة كتابة الرسائل وظهورها دائماً في أسفل الشاشة */
+.composer-wrapper,
+.send,
+.private-send-area {
+  position: sticky !important;
+  bottom: 0 !important;
+  z-index: 50 !important;
+  background: #111816 !important;
+  padding: 6px 8px !important;
+}
+
+/* جعل منطقة الرسائل قابلة للتمرير داخل مساحتها دون إخفاء خانة الكتابة */
+#messages,
+#privateMessagesContainer,
+#privateMessages {
+  max-height: 45vh !important;
+  overflow-y: auto !important;
+}
