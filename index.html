@@ -39,24 +39,16 @@
   }
   </script>
 
-  <link rel="stylesheet" href="style.css?v=10">
+  <link rel="stylesheet" href="style.css?v=11">
   <meta name="google-site-verification" content="2vhWb3YUkI3L4FQrl-l_XXsPX8RcApIrdKZ4MIaNNPo" />
 
   <style>
     html, body {
-      height: 100dvh;
+      min-height: 100dvh;
       margin: 0;
       padding: 0;
-      overflow: hidden;
+      overflow-x: hidden;
       font-size: 13px;
-    }
-
-    .chat-wrapper, .chat-container {
-      height: 100dvh;
-      max-height: 100dvh;
-      display: flex;
-      flex-direction: column;
-      overflow: hidden;
     }
 
     .chat-header {
@@ -85,8 +77,7 @@
     }
 
     .chat-header .online-status,
-    .online-status,
-    [class*="online"] {
+    .online-status {
       display: inline-flex;
       align-items: center;
       gap: 4px;
@@ -95,13 +86,12 @@
       white-space: nowrap;
     }
 
-    .messages-area,
-    .chat-messages,
-    .messages,
-    [class*="messages"] {
-      flex: 1 1 auto;
-      min-height: 0;
+    #messages,
+    #privateMessagesContainer,
+    #privateMessages {
+      max-height: 48dvh;
       overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
       padding: 6px 8px;
       display: flex;
       flex-direction: column;
@@ -109,9 +99,7 @@
     }
 
     .message-bubble,
-    .message,
-    [class*="message-item"],
-    [class*="bubble"] {
+    .message {
       padding: 5px 8px;
       font-size: 12.5px;
       line-height: 1.28;
@@ -133,8 +121,7 @@
     .input-area i,
     button svg,
     button i,
-    .icon,
-    [class*="icon"] {
+    .icon {
       width: 16px;
       height: 16px;
       font-size: 15px;
@@ -158,19 +145,22 @@
       font-size: 11px;
     }
 
-    .chat-footer,
-    .input-area,
-    [class*="input-box"],
-    [class*="composer"] {
-      flex-shrink: 0;
-      padding: 5px 8px;
+    .composer-wrapper,
+    .send,
+    .private-send-area {
+      position: sticky;
+      bottom: 0;
+      z-index: 30;
+      padding: 6px 8px;
       gap: 5px;
+      background: inherit;
     }
 
     .chat-footer input,
     .chat-footer textarea,
     .input-area input,
-    .input-area textarea {
+    .input-area textarea,
+    .send input {
       padding: 6px 9px;
       font-size: 12.5px;
       min-height: 32px;
@@ -179,24 +169,25 @@
 
     .chat-footer button,
     .input-area button,
-    .send-btn {
+    .send-btn,
+    .send button {
       padding: 5px 10px;
       font-size: 12px;
       min-height: 30px;
     }
 
     .reply-box,
-    [class*="reply"] {
+    .reply-preview {
       padding: 4px 7px;
       font-size: 11px;
       margin-bottom: 4px;
     }
 
     .logout-btn,
-    [class*="logout"] {
+    .logout {
       padding: 5px 8px;
       font-size: 11.5px;
-      margin-top: 2px;
+      margin-top: 6px;
     }
 
     /* أزرار التحكم في الخاص (حظر / قفل الخاص) */
@@ -221,6 +212,50 @@
       font-size: 12px;
       background: rgba(255, 77, 79, 0.15);
       border: 1px solid rgba(255, 77, 79, 0.45);
+    }
+
+    /* تنسيق لوحة الإدارة والإشراف للموبايل */
+    .moderation-panel {
+      margin: 10px 0;
+      padding: 10px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+    }
+
+    .moderation-panel h4 {
+      margin: 0 0 8px;
+      font-size: 13.5px;
+    }
+
+    .moderation-panel input {
+      width: 100%;
+      box-sizing: border-box;
+      margin-bottom: 6px;
+      padding: 8px 10px;
+      border-radius: 9px;
+      font-size: 12.5px;
+    }
+
+    .mod-actions-row {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-bottom: 6px;
+    }
+
+    .mod-actions-row button {
+      flex: 1 1 120px;
+      padding: 7px 10px;
+      font-size: 12px;
+      border-radius: 9px;
+      cursor: pointer;
+    }
+
+    .moderation-status {
+      margin: 4px 0 0;
+      font-size: 11.5px;
+      line-height: 1.35;
     }
   </style>
 </head>
@@ -273,6 +308,27 @@
           <input id="onlineSearchInput" type="search" class="list-search-input" placeholder="ابحث عن عضو متصل بالاسم...">
           <div id="onlineUsers">
             <p>جاري تحميل الأعضاء...</p>
+          </div>
+
+          <!-- لوحة إدارة المشرفين والحظر العام (تظهر للأدمن والمشرف) -->
+          <div id="moderationPanel" class="moderation-panel" hidden>
+            <h4>🛡️ لوحة الإدارة والإشراف</h4>
+            <div id="adminModControls" hidden>
+              <input id="modTargetUidInput" type="text" placeholder="أدخل UID العضو لترقيته أو سحب الإشراف...">
+              <div class="mod-actions-row">
+                <button id="grantModBtn" type="button">تعيين مشرف</button>
+                <button id="revokeModBtn" type="button">سحب الإشراف</button>
+              </div>
+            </div>
+            <div class="mod-ban-box">
+              <input id="banUidInput" type="text" placeholder="أدخل UID العضو لحظر حسابه من الموقع...">
+              <input id="banReasonInput" type="text" placeholder="سبب الحظر (اختياري)...">
+              <div class="mod-actions-row">
+                <button id="banSiteUserBtn" type="button">حظر من الموقع</button>
+                <button id="unbanSiteUserBtn" type="button">فك الحظر العام</button>
+              </div>
+            </div>
+            <p id="moderationStatus" class="moderation-status"></p>
           </div>
 
           <div id="broadcastBox" class="broadcast-box">
@@ -364,27 +420,6 @@
 
   </div>
 
-  <script type="module" src="script.js?v=10"></script>
-
-  <div id="moderationPanel" class="moderation-panel" hidden>
-  <h4>🛡️ لوحة الإدارة والإشراف</h4>
-  <div id="adminModControls" hidden>
-    <input id="modTargetUidInput" type="text" placeholder="أدخل UID العضو لترقيته أو سحب الإشراف...">
-    <div class="mod-actions-row">
-      <button id="grantModBtn" type="button">تعيين مشرف</button>
-      <button id="revokeModBtn" type="button">سحب الإشراف</button>
-    </div>
-  </div>
-  <div class="mod-ban-box">
-    <input id="banUidInput" type="text" placeholder="أدخل UID العضو لحظر حسابه من الموقع...">
-    <input id="banReasonInput" type="text" placeholder="سبب الحظر (اختياري)...">
-    <div class="mod-actions-row">
-      <button id="banSiteUserBtn" type="button">حظر من الموقع</button>
-      <button id="unbanSiteUserBtn" type="button">فك الحظر العام</button>
-    </div>
-  </div>
-  <p id="moderationStatus" class="moderation-status"></p>
-</div>
-
+  <script type="module" src="script.js?v=11"></script>
 </body>
 </html>
