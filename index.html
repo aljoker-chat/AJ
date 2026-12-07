@@ -206,7 +206,7 @@
     margin: 0;
     padding: 0;
     overflow: hidden;
-    font-size: 14px;
+    font-size: 13px;
   }
 
   .chat-wrapper, .chat-container {
@@ -217,50 +217,149 @@
     overflow: hidden;
   }
 
+  /* هيدر مضغوط وثابت مع بقاء متصل الآن ظاهرة */
   .chat-header {
     flex-shrink: 0;
     position: sticky;
     top: 0;
     z-index: 20;
-    padding: 8px 12px;
+    padding: 5px 10px;
+    min-height: unset;
   }
 
-  .chat-header .online-status {
+  .chat-header h1,
+  .chat-header h2,
+  .chat-header .title,
+  .chat-header .room-title {
+    font-size: 14px;
+    line-height: 1.2;
+    margin: 0;
+  }
+
+  .chat-header .subtitle,
+  .chat-header .tagline {
+    font-size: 10.5px;
+    line-height: 1.15;
+    margin: 0;
+  }
+
+  .chat-header .online-status,
+  .online-status,
+  [class*="online"] {
     display: inline-flex;
     align-items: center;
     gap: 4px;
-    font-size: 12px;
+    font-size: 11px;
+    line-height: 1.1;
     white-space: nowrap;
   }
 
-  .messages-area, .chat-messages {
+  /* مساحة الرسايل تاخد أكبر مساحة ممكنة ورسايل أكتر تبان */
+  .messages-area,
+  .chat-messages,
+  .messages,
+  [class*="messages"] {
     flex: 1 1 auto;
     min-height: 0;
     overflow-y: auto;
-    padding: 8px 10px;
-    gap: 6px;
+    padding: 6px 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
   }
 
-  .message-bubble {
-    padding: 6px 10px;
-    font-size: 13.5px;
-    line-height: 1.35;
-  }
-
-  .chat-footer, .input-area {
-    flex-shrink: 0;
-    padding: 6px 10px;
-    gap: 6px;
-  }
-
-  .reply-box {
+  .message-bubble,
+  .message,
+  [class*="message-item"],
+  [class*="bubble"] {
     padding: 5px 8px;
-    font-size: 12px;
+    font-size: 12.5px;
+    line-height: 1.28;
+    border-radius: 10px;
   }
 
-  .logout-btn {
-    padding: 6px 10px;
+  .message-bubble .sender,
+  .message-bubble .author,
+  .message-bubble .time {
+    font-size: 10px;
+    line-height: 1.1;
+  }
+
+  /* تصغير الأيقونات والصور الصغيرة داخل الأزرار والهيدر والرسايل */
+  .chat-header svg,
+  .chat-header i,
+  .chat-footer svg,
+  .chat-footer i,
+  .input-area svg,
+  .input-area i,
+  button svg,
+  button i,
+  .icon,
+  [class*="icon"] {
+    width: 16px;
+    height: 16px;
+    font-size: 15px;
+    flex-shrink: 0;
+  }
+
+  .message-bubble img,
+  .chat-header img,
+  .chat-footer img {
+    max-width: 140px;
+    max-height: 140px;
+    object-fit: cover;
+    border-radius: 8px;
+  }
+
+  /* لو في صورة صغيرة جداً زي أفاتار أو أيقونة بجانب اسم أو زر */
+  .avatar,
+  .badge-icon,
+  .online-dot {
+    width: 18px;
+    height: 18px;
+    font-size: 11px;
+  }
+
+  /* ضغط منطقة الكتابة والرد وزر تسجيل الخروج */
+  .chat-footer,
+  .input-area,
+  [class*="input-box"],
+  [class*="composer"] {
+    flex-shrink: 0;
+    padding: 5px 8px;
+    gap: 5px;
+  }
+
+  .chat-footer input,
+  .chat-footer textarea,
+  .input-area input,
+  .input-area textarea {
+    padding: 6px 9px;
     font-size: 12.5px;
+    min-height: 32px;
+    max-height: 70px;
+  }
+
+  .chat-footer button,
+  .input-area button,
+  .send-btn {
+    padding: 5px 10px;
+    font-size: 12px;
+    min-height: 30px;
+  }
+
+  .reply-box,
+  [class*="reply"] {
+    padding: 4px 7px;
+    font-size: 11px;
+    margin-bottom: 4px;
+  }
+
+  .logout-btn,
+  [class*="logout"] {
+    padding: 5px 8px;
+    font-size: 11.5px;
+    margin-top: 2px;
   }
 </style>
 
