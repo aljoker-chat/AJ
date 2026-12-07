@@ -65,6 +65,9 @@ let currentPrivateOtherName = "";
 let activeChatUid = null;
 const OWNER_UID = "AG5UvSwpqhZC9x9ncbRKOfp0qFu2";
 
+let activePublicReply = null;
+let activePrivateReply = null;
+
 let stopMessages = null;
 let stopOnlineUsers = null;
 let stopPrivateChats = null;
@@ -123,6 +126,12 @@ function formatMessageTime(timestamp) {
   }
 }
 
+function truncateText(text, maxLen = 65) {
+  const clean = String(text || "").trim();
+  if (clean.length <= maxLen) return clean;
+  return clean.slice(0, maxLen) + "...";
+}
+
 function isNearBottom(container) {
   if (!container) return true;
   return container.scrollHeight - container.scrollTop - container.clientHeight < 90;
@@ -164,11 +173,177 @@ function bindAutoScrollContainer(container, btnId) {
   });
 }
 
-function appendMessageToContainer(container, data, myUid, jumpBtnId) {
+// شريط الرد أعلى خانة الإدخال
+function ensureReplyBar(barId, inputEl) {
+  let bar = $(barId);
+  if (bar) return bar;
+  if (!inputEl || !inputEl.parentNode) return null;
+
+  bar = document.createElement("div");
+  bar.id = barId;
+  bar.className = "reply-preview-bar";
+  bar.hidden = true;
+
+  inputEl.parentNode.insertBefore(bar, inputEl);
+  return bar;
+}
+
+function renderReplyBar(scope) {
+  const isPrivate = scope === "private";
+  const replyObj = isPrivate ? activePrivateReply : activePublicReply;
+  const barId = isPrivate ? "privateReplyBar" : "publicReplyBar";
+  const inputEl = isPrivate ? $("privateMessageInput") : $("messageInput");
+  const bar = ensureReplyBar(barId, inputEl);
+  if (!bar) return;
+
+  if (!replyObj) {
+    bar.hidden = true;
+    bar.innerHTML = "";
+    return;
+  }
+
+  bar.hidden = false;
+  bar.innerHTML = "";
+
+  const info = document.createElement("div");
+  info.className = "reply-preview-info";
+
+  const who = document.createElement("span");
+  who.className = "reply-preview-author";
+  who.textContent = "↩️ رد على " + (replyObj.senderName || "عضو");
+
+  const snippet = document.createElement("span");
+  snippet.className = "reply-preview-text";
+  snippet.textContent = truncateText(replyObj.text, 55);
+
+  info.append(who, snippet);
+
+  const cancelBtn = document.createElement("button");
+  cancelBtn.type = "button";
+  cancelBtn.className = "reply-cancel-btn";
+  cancelBtn.textContent = "✕";
+  cancelBtn.title = "إلغاء الرد";
+  cancelBtn.onclick = () => {
+    if (isPrivate) {
+      activePrivateReply = null;
+    } else {
+      activePublicReply = null;
+    }
+    renderReplyBar(scope);
+  };
+
+  bar.append(info, cancelBtn);
+}
+
+function setReplyTarget(scope, msgId, data, myUid) {
+  if (!data) return;
+  const senderDisplay =
+    myUid && data.uid === myUid ? "أنت" : (data.name || "عضو");
+
+  const payload = {
+    id: msgId || "",
+    senderName: senderDisplay,
+    text: truncateText(data.text || "", 120)
+  };
+
+  if (scope === "private") {
+    activePrivateReply = payload;
+  } else {
+    activePublicReply = payload;
+  }
+
+  renderReplyBar(scope);
+
+  const inputEl = scope === "private" ? $("privateMessageInput") : $("messageInput");
+  if (inputEl) inputEl.focus();
+}
+
+function jumpToRepliedMessage(container, targetMsgId) {
+  if (!container || !targetMsgId) return;
+  const targetEl = container.querySelector(`[data-msg-id="${CSS.escape(targetMsgId)}"]`);
+  if (!targetEl) return;
+
+  targetEl.scrollIntoView({ behavior: "smooth", block: "center" });
+  targetEl.classList.add("reply-highlight");
+  setTimeout(() => {
+    targetEl.classList.remove("reply-highlight");
+  }, 1400);
+}
+
+function createMessageElement(data, myUid, msgId, container, scope) {
+  const isMine = Boolean(myUid && data.uid === myUid);
+
+  const div = document.createElement("div");
+  div.className = isMine ? "message is-mine" : "message is-other";
+  if (msgId) {
+    div.dataset.msgId = msgId;
+  }
+
+  const meta = document.createElement("div");
+  meta.className = "message-meta";
+
+  const sender = document.createElement("strong");
+  sender.className = "message-sender";
+  sender.textContent = isMine ? "أنت" : (data.name || "عضو");
+
+  const rightMeta = document.createElement("div");
+  rightMeta.className = "message-meta-right";
+
+  if (data.time) {
+    const timeSpan = document.createElement("span");
+    timeSpan.className = "message-time";
+    timeSpan.textContent = formatMessageTime(data.time);
+    rightMeta.append(timeSpan);
+  }
+
+  const replyBtn = document.createElement("button");
+  replyBtn.type = "button";
+  replyBtn.className = "message-reply-btn";
+  replyBtn.textContent = "↩️ رد";
+  replyBtn.onclick = e => {
+    e.stopPropagation();
+    setReplyTarget(scope, msgId, data, myUid);
+  };
+  rightMeta.append(replyBtn);
+
+  meta.append(sender, rightMeta);
+  div.append(meta);
+
+  if (data.replyTo && (data.replyTo.senderName || data.replyTo.text)) {
+    const quoteBox = document.createElement("div");
+    quoteBox.className = "message-reply-quote";
+
+    const qAuthor = document.createElement("div");
+    qAuthor.className = "quote-author";
+    qAuthor.textContent = data.replyTo.senderName || "عضو";
+
+    const qText = document.createElement("div");
+    qText.className = "quote-text";
+    qText.textContent = truncateText(data.replyTo.text || "", 80);
+
+    quoteBox.append(qAuthor, qText);
+
+    if (data.replyTo.id) {
+      quoteBox.style.cursor = "pointer";
+      quoteBox.onclick = () => jumpToRepliedMessage(container, data.replyTo.id);
+    }
+
+    div.append(quoteBox);
+  }
+
+  const content = document.createElement("div");
+  content.className = "message-text";
+  content.textContent = data.text || "";
+
+  div.append(content);
+  return div;
+}
+
+function appendMessageToContainer(container, data, myUid, jumpBtnId, msgId, scope) {
   if (!container || !data) return;
 
   const shouldStickBottom = isNearBottom(container);
-  const div = createMessageElement(data, myUid);
+  const div = createMessageElement(data, myUid, msgId, container, scope);
   container.appendChild(div);
 
   const jumpBtn = jumpBtnId ? $(jumpBtnId) : null;
@@ -179,36 +354,6 @@ function appendMessageToContainer(container, data, myUid, jumpBtnId) {
   } else if (jumpBtn) {
     jumpBtn.hidden = false;
   }
-}
-
-function createMessageElement(data, myUid) {
-  const isMine = Boolean(myUid && data.uid === myUid);
-
-  const div = document.createElement("div");
-  div.className = isMine ? "message is-mine" : "message is-other";
-
-  const meta = document.createElement("div");
-  meta.className = "message-meta";
-
-  const sender = document.createElement("strong");
-  sender.className = "message-sender";
-  sender.textContent = isMine ? "أنت" : (data.name || "عضو");
-
-  const timeSpan = document.createElement("span");
-  timeSpan.className = "message-time";
-  timeSpan.textContent = formatMessageTime(data.time);
-
-  meta.append(sender);
-  if (timeSpan.textContent) {
-    meta.append(timeSpan);
-  }
-
-  const content = document.createElement("div");
-  content.className = "message-text";
-  content.textContent = data.text || "";
-
-  div.append(meta, content);
-  return div;
 }
 
 // حالة الكتابة في المحادثة الخاصة
@@ -275,6 +420,9 @@ function stopPrivateChatSession() {
     stopTypingListener = null;
   }
 
+  activePrivateReply = null;
+  renderReplyBar("private");
+
   const indicator = $("privateTypingStatus");
   if (indicator) indicator.textContent = "";
 
@@ -309,7 +457,7 @@ function ensureTopBanner() {
 function showIncomingPrivateBanner(senderUid, senderName, previewText) {
   const banner = ensureTopBanner();
   const cleanPreview = String(previewText || "").trim();
-  const shortText = cleanPreview.length > 45 ? cleanPreview.slice(0, 45) + "..." : cleanPreview;
+  const shortText = truncateText(cleanPreview, 45);
 
   banner.textContent = `📩 رسالة جديدة من ${senderName || "عضو"}${shortText ? ": " + shortText : ""}`;
   banner.hidden = false;
@@ -675,6 +823,11 @@ function showPage(page) {
     stopPrivateChatSession();
   }
 
+  if (page !== "public" && activePublicReply) {
+    activePublicReply = null;
+    renderReplyBar("public");
+  }
+
   if ($("onlinePage")) $("onlinePage").hidden = page !== "online";
   if ($("privatePage")) $("privatePage").hidden = page !== "private";
   if ($("privateChatPage")) $("privateChatPage").hidden = page !== "privateChat";
@@ -699,6 +852,9 @@ function stopAllListeners() {
   if (stopPrivateChats) stopPrivateChats();
   stopPrivateChatSession();
   clearUnreadWatchers();
+
+  activePublicReply = null;
+  renderReplyBar("public");
 
   stopMessages = null;
   stopOnlineUsers = null;
@@ -949,6 +1105,8 @@ async function startChat(user) {
 
     bindAutoScrollContainer($("messages"), "publicScrollBottomBtn");
     bindAutoScrollContainer($("privateMessages"), "privateScrollBottomBtn");
+    ensureReplyBar("publicReplyBar", $("messageInput"));
+    ensureReplyBar("privateReplyBar", $("privateMessageInput"));
 
     showPage("online");
 
@@ -987,7 +1145,9 @@ async function startChat(user) {
           $("messages"),
           data,
           currentUser ? currentUser.uid : user.uid,
-          "publicScrollBottomBtn"
+          "publicScrollBottomBtn",
+          snap.key,
+          "public"
         );
       },
       error => showChatNotice(error.message)
@@ -1053,9 +1213,10 @@ async function openPrivateChat(otherUid, otherName) {
     if ($("privateMessages")) $("privateMessages").innerHTML = "";
 
     showPage("privateChat");
+    ensureReplyBar("privateReplyBar", $("privateMessageInput"));
+    renderReplyBar("private");
     await markPrivateChatAsRead(otherUid, chatId);
 
-    // متابعة حالة كتابة الطرف الآخر
     const otherTypingRef = ref(db, "privateChats/" + chatId + "/typing/" + otherUid);
     stopTypingListener = onValue(otherTypingRef, snap => {
       const typingData = snap.val();
@@ -1085,7 +1246,9 @@ async function openPrivateChat(otherUid, otherName) {
           $("privateMessages"),
           data,
           currentUser.uid,
-          "privateScrollBottomBtn"
+          "privateScrollBottomBtn",
+          snap.key,
+          "private"
         );
 
         if (data.uid !== currentUser.uid) {
@@ -1110,12 +1273,21 @@ if ($("sendBtn")) {
     if (!text || !currentUser) return;
 
     try {
-      await push(ref(db, "messages"), {
+      const payload = {
         uid: currentUser.uid,
         name: currentName,
         text: text,
         time: Date.now()
-      });
+      };
+
+      if (activePublicReply) {
+        payload.replyTo = activePublicReply;
+      }
+
+      await push(ref(db, "messages"), payload);
+
+      activePublicReply = null;
+      renderReplyBar("public");
 
       if ($("messageInput")) $("messageInput").value = "";
       showChatNotice("");
@@ -1141,12 +1313,21 @@ if ($("sendPrivateBtn")) {
       }
       await setMyTypingState(false);
 
-      await push(ref(db, "privateChats/" + currentPrivateChat + "/messages"), {
+      const payload = {
         uid: currentUser.uid,
         name: currentName,
         text: text,
         time: now
-      });
+      };
+
+      if (activePrivateReply) {
+        payload.replyTo = activePrivateReply;
+      }
+
+      await push(ref(db, "privateChats/" + currentPrivateChat + "/messages"), payload);
+
+      activePrivateReply = null;
+      renderReplyBar("private");
 
       await update(ref(db, "userChats/" + currentUser.uid + "/" + currentPrivateChat), {
         updatedAt: now,
