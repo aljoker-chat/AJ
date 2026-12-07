@@ -368,10 +368,24 @@
       </div>
 
       <!-- المحادثة الخاصة -->
-      <div id="privateChatPage" hidden>
-        <div class="private-chat-header">
-          <button id="backToPrivateBtn" type="button">رجوع للمحادثات</button>
-          <button id="deleteCurrentPrivateBtn" type="button">مسح المحادثة</button>
+      
+<div class="private-chat-header">
+  <button id="backToPrivateBtn" type="button">رجوع للمحادثات</button>
+
+  <button id="privateMenuBtn" type="button">⋮</button>
+
+  <div id="privateMenu" hidden>
+    <button id="reportPrivateUserBtn" type="button">🚩 الإبلاغ للإدارة</button>
+    <button id="blockPrivateUserBtn" type="button">🚫 حظر المستخدم</button>
+    <button id="deleteCurrentPrivateBtn" type="button">🗑️ حذف المحادثة</button>
+  </div>
+</div>
+
+<div class="private-controls-bar">
+  <button id="lockPrivateBtn" type="button" class="private-control-btn">🔒 قفل الخاص</button>
+</div>
+
+        
         </div>
 
         <div class="private-controls-bar">
