@@ -985,3 +985,32 @@ button:disabled {
   padding: 8px 10px !important;
   border-radius: 12px !important;
 }
+/* إخفاء أي نسخة مكررة أو فارغة من برواز المحادثة الخاصة */
+#privateChatPage .messages-container:not(#privateMessagesContainer),
+#privateChatPage #privateMessagesContainer ~ #privateMessagesContainer,
+#privateChatPage h3#privateChatTitle + #privateMessagesContainer {
+  display: none !important;
+}
+
+/* جعل شاشة المحادثة الخاصة مرتبة وتمنع النزول الزائد */
+#privateChatPage {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* تكبير برواز الرسائل الأساسي ليكون واضحاً ومريحاً */
+#privateChatPage #privateMessagesContainer {
+  min-height: 52dvh !important;
+  max-height: 58dvh !important;
+  overflow-y: auto !important;
+  margin-bottom: 4px !important;
+}
+
+/* تثبيت شريط الكتابة وزر الإرسال بشكل مباشر ومريح بدون نزول للأسفل */
+#privateChatPage .composer-wrapper,
+#privateChatPage .private-send-area {
+  position: relative !important;
+  bottom: auto !important;
+  margin-top: 0 !important;
+}
