@@ -68,6 +68,22 @@ let sendingPrivateImage = false;
 let selectedBroadcastUids = new Set();
 let sendingPublicMessage = false;
 
+function setViewMode(mode) {
+  const authEl = $("authSection");
+  const chatEl = $("chatSection");
+  const isChat = mode === "chat";
+
+  if (authEl) {
+    authEl.hidden = isChat;
+    authEl.style.display = isChat ? "none" : "block";
+  }
+
+  if (chatEl) {
+    chatEl.hidden = !isChat;
+    chatEl.style.display = isChat ? "block" : "none";
+  }
+}
+
 function getChatId(uidA, uidB) {
   return [uidA, uidB].sort().join("_");
 }
@@ -310,7 +326,6 @@ function syncUnreadListeners(myUid, chatsMap) {
     const msgsRef = ref(db, "privateChats/" + chatId + "/messages");
 
     const unsub = onValue(msgsRef, snap => {
-      // لو المحادثة مفتوحة حالياً قدام المستخدم اعتبرها مقروءة فوراً
       if (currentPrivateChat === chatId) {
         unreadCountBySender[otherUid] = 0;
         updatePrivateTabNotification();
@@ -319,7 +334,9 @@ function syncUnreadListeners(myUid, chatsMap) {
         return;
       }
 
-      const lastReadAt = Number((latestPrivateChatsMap[chatId] && latestPrivateChatsMap[chatId].lastReadAt) || 0);
+      const lastReadAt = Number(
+        (latestPrivateChatsMap[chatId] && latestPrivateChatsMap[chatId].lastReadAt) || 0
+      );
       let unread = 0;
 
       snap.forEach(childSnap => {
@@ -451,9 +468,7 @@ if ($("saveProfileBtn")) {
         });
       }
 
-      if ($("authSection")) $("authSection").hidden = true;
-      if ($("chatSection")) $("chatSection").hidden = false;
-
+      setViewMode("chat");
       await startChat(currentUser);
 
       showMessage("");
@@ -510,9 +525,7 @@ if ($("loginBtn")) {
 
       currentName = snapshot.val().name;
 
-      if ($("authSection")) $("authSection").hidden = true;
-      if ($("chatSection")) $("chatSection").hidden = false;
-
+      setViewMode("chat");
       await startChat(currentUser);
 
       if ($("password")) $("password").value = "";
@@ -544,8 +557,7 @@ onAuthStateChanged(auth, async user => {
   currentPrivateOtherUid = null;
 
   if (!user) {
-    if ($("authSection")) $("authSection").hidden = false;
-    if ($("chatSection")) $("chatSection").hidden = true;
+    setViewMode("auth");
     return;
   }
 
@@ -553,18 +565,16 @@ onAuthStateChanged(auth, async user => {
     const snapshot = await get(ref(db, "publicProfiles/" + user.uid));
 
     if (!snapshot.exists() || !snapshot.val().name) {
-      if ($("authSection")) $("authSection").hidden = false;
-      if ($("chatSection")) $("chatSection").hidden = true;
+      setViewMode("auth");
       return;
     }
 
     currentName = snapshot.val().name;
 
-    if ($("authSection")) $("authSection").hidden = true;
-    if ($("chatSection")) $("chatSection").hidden = false;
-
+    setViewMode("chat");
     await startChat(user);
   } catch (error) {
+    setViewMode("auth");
     showMessage("حصل خطأ: " + error.message);
   }
 });
@@ -1217,7 +1227,7 @@ if ($("logoutBtn")) {
       });
 
       await signOut(auth);
-
+      setViewMode("auth");
       showChatNotice("");
     } catch (error) {
       showChatNotice("تعذر تسجيل الخروج: " + error.message);
