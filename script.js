@@ -2188,3 +2188,22 @@ async function startChat(user) {
 
   showPage("online");
 }
+
+
+const privateMenuBtn = document.getElementById("privateMenuBtn");
+const privateMenu = document.getElementById("privateMenu");
+
+if (privateMenuBtn && privateMenu) {
+  privateMenuBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    privateMenu.hidden = !privateMenu.hidden;
+  });
+
+  privateMenu.addEventListener("click", (e) => {
+    e.stopPropagation();
+  });
+
+  document.addEventListener("click", () => {
+    privateMenu.hidden = true;
+  });
+}
