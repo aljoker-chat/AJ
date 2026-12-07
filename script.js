@@ -41,6 +41,170 @@ const db = getDatabase(app);
 
 const $ = id => document.getElementById(id);
 
+function injectJokerStyles() {
+  if ($("jokerEnhancementsStyle")) return;
+  const style = document.createElement("style");
+  style.id = "jokerEnhancementsStyle";
+  style.textContent = `
+    #messages, #privateMessages {
+      display: flex;
+      flex-direction: column;
+      direction: ltr;
+      gap: 6px;
+      padding: 8px;
+    }
+    .message {
+      display: flex;
+      flex-direction: column;
+      max-width: 82%;
+      min-width: 120px;
+      padding: 8px 12px;
+      border-radius: 14px;
+      word-break: break-word;
+    }
+    .message.is-mine {
+      align-self: flex-end;
+      margin-left: auto;
+      background-color: #164e3b;
+      border: 1px solid #2b8a68;
+      border-bottom-right-radius: 4px;
+      color: #ffffff;
+    }
+    .message.is-other {
+      align-self: flex-start;
+      margin-right: auto;
+      background-color: #202534;
+      border: 1px solid #39425c;
+      border-bottom-left-radius: 4px;
+      color: #ffffff;
+    }
+    .message-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      font-size: 12px;
+      margin-bottom: 4px;
+      direction: rtl;
+    }
+    .message-meta-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .message-time {
+      font-size: 11px;
+      opacity: 0.82;
+    }
+    .message-reply-btn {
+      background: rgba(255, 255, 255, 0.09);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      color: #ffffff;
+      border-radius: 6px;
+      padding: 2px 7px;
+      font-size: 11px;
+      cursor: pointer;
+    }
+    .message-reply-quote {
+      background: rgba(0, 0, 0, 0.28);
+      border-right: 3px solid #a78bfa;
+      border-radius: 6px;
+      padding: 5px 8px;
+      margin-bottom: 6px;
+      font-size: 12px;
+      direction: rtl;
+    }
+    .quote-author {
+      font-weight: bold;
+      font-size: 11px;
+      color: #c4b5fd;
+      margin-bottom: 2px;
+    }
+    .quote-text {
+      opacity: 0.9;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .message-text {
+      font-size: 14px;
+      line-height: 1.45;
+    }
+    .reply-preview-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      background: #231e33;
+      border-right: 3px solid #8b5cf6;
+      color: #ffffff;
+      border-radius: 8px;
+      padding: 8px 10px;
+      margin-bottom: 6px;
+      font-size: 12px;
+      direction: rtl;
+    }
+    .reply-preview-info {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+    .reply-preview-author {
+      font-weight: bold;
+      color: #c4b5fd;
+    }
+    .reply-preview-text {
+      opacity: 0.88;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .reply-cancel-btn {
+      background: transparent;
+      border: none;
+      color: #ffffff;
+      font-size: 14px;
+      cursor: pointer;
+      padding: 2px 6px;
+    }
+    .typing-status {
+      min-height: 18px;
+      font-size: 12px;
+      color: #c4b5fd;
+      margin: 4px 2px 8px;
+      direction: rtl;
+    }
+    .scroll-bottom-btn {
+      display: inline-block;
+      margin: 6px auto;
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid #6d5dfc;
+      background: #231d36;
+      color: #ffffff;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .chat-top-banner {
+      background: #2b2240;
+      border: 1px solid #8b5cf6;
+      color: #ffffff;
+      padding: 10px 12px;
+      border-radius: 10px;
+      margin: 8px 0;
+      font-size: 13px;
+      cursor: pointer;
+      direction: rtl;
+    }
+    .reply-highlight {
+      outline: 2px solid #c4b5fd;
+    }
+  `;
+  document.head.appendChild(style);
+}
+
+injectJokerStyles();
+
 function safeGetStorage(key) {
   try {
     return window.localStorage ? window.localStorage.getItem(key) : null;
@@ -173,7 +337,6 @@ function bindAutoScrollContainer(container, btnId) {
   });
 }
 
-// شريط الرد أعلى خانة الإدخال
 function ensureReplyBar(barId, inputEl) {
   let bar = $(barId);
   if (bar) return bar;
@@ -275,6 +438,7 @@ function createMessageElement(data, myUid, msgId, container, scope) {
 
   const div = document.createElement("div");
   div.className = isMine ? "message is-mine" : "message is-other";
+  div.dir = "auto";
   if (msgId) {
     div.dataset.msgId = msgId;
   }
@@ -333,6 +497,7 @@ function createMessageElement(data, myUid, msgId, container, scope) {
 
   const content = document.createElement("div");
   content.className = "message-text";
+  content.dir = "auto";
   content.textContent = data.text || "";
 
   div.append(content);
@@ -356,7 +521,6 @@ function appendMessageToContainer(container, data, myUid, jumpBtnId, msgId, scop
   }
 }
 
-// حالة الكتابة في المحادثة الخاصة
 function ensureTypingIndicator() {
   let indicator = $("privateTypingStatus");
   if (indicator) return indicator;
@@ -434,7 +598,6 @@ function stopPrivateChatSession() {
   currentPrivateOtherName = "";
 }
 
-// إشعار علوي سريع عند وصول رسالة خاصة جديدة
 function ensureTopBanner() {
   let banner = $("chatTopBanner");
   if (banner) return banner;
@@ -473,7 +636,6 @@ function showIncomingPrivateBanner(senderUid, senderName, previewText) {
   }, 5000);
 }
 
-// الصوت
 function updateSoundToggleUi() {
   const btn = $("toggleSoundBtn");
   if (!btn) return;
@@ -533,7 +695,6 @@ if ($("toggleSoundBtn")) {
   };
 }
 
-// عداد غير المقروء
 function updatePrivateTabNotification() {
   const tab = $("privateTab");
   if (!tab) return;
@@ -795,7 +956,6 @@ if ($("privateSearchInput")) {
   });
 }
 
-// إنشاء معرف دخول من الاسم
 function makeLoginEmail(name) {
   let hash = 2166136261;
   const value = name.trim().toLowerCase();
@@ -808,7 +968,6 @@ function makeLoginEmail(name) {
   return "joker" + (hash >>> 0).toString(16) + "@aljoker-login.com";
 }
 
-// التنبيهات
 function showMessage(text) {
   if ($("message")) $("message").textContent = text;
 }
@@ -817,7 +976,6 @@ function showChatNotice(text) {
   if ($("chatNotice")) $("chatNotice").textContent = text;
 }
 
-// التنقل
 function showPage(page) {
   if (page !== "privateChat" && currentPrivateChat) {
     stopPrivateChatSession();
@@ -845,7 +1003,6 @@ if ($("backToPrivateBtn")) {
   };
 }
 
-// إيقاف المستمعين
 function stopAllListeners() {
   if (stopMessages) stopMessages();
   if (stopOnlineUsers) stopOnlineUsers();
@@ -861,7 +1018,6 @@ function stopAllListeners() {
   stopPrivateChats = null;
 }
 
-// إنشاء حساب جديد
 if ($("saveProfileBtn")) {
   $("saveProfileBtn").onclick = async () => {
     if (profileSaving) return;
@@ -950,7 +1106,6 @@ if ($("saveProfileBtn")) {
   };
 }
 
-// تسجيل الدخول لحساب موجود
 if ($("loginBtn")) {
   $("loginBtn").onclick = async () => {
     if (loginRunning) return;
@@ -1010,7 +1165,6 @@ if ($("loginBtn")) {
   };
 }
 
-// متابعة حالة الحساب
 onAuthStateChanged(auth, async user => {
   currentUser = user;
 
@@ -1043,7 +1197,6 @@ onAuthStateChanged(auth, async user => {
   }
 });
 
-// تشغيل الشات
 async function startChat(user) {
   if (activeChatUid === user.uid) return;
 
@@ -1110,7 +1263,6 @@ async function startChat(user) {
 
     showPage("online");
 
-    // الأعضاء المتصلون
     stopOnlineUsers = onValue(
       ref(db, "publicProfiles"),
       snapshot => {
@@ -1120,7 +1272,6 @@ async function startChat(user) {
       error => showChatNotice(error.message)
     );
 
-    // المحادثات الخاصة
     stopPrivateChats = onValue(
       ref(db, "userChats/" + user.uid),
       snapshot => {
@@ -1131,7 +1282,6 @@ async function startChat(user) {
       error => showChatNotice(error.message)
     );
 
-    // الرسائل العامة (آخر 100 رسالة)
     if ($("messages")) $("messages").innerHTML = "";
 
     const publicMessagesQuery = query(ref(db, "messages"), limitToLast(100));
@@ -1161,7 +1311,6 @@ async function startChat(user) {
   }
 }
 
-// فتح محادثة خاصة
 async function openPrivateChat(otherUid, otherName) {
   if (!currentUser || !otherUid || otherUid === currentUser.uid) return;
 
@@ -1265,7 +1414,6 @@ async function openPrivateChat(otherUid, otherName) {
   }
 }
 
-// إرسال رسالة عامة
 if ($("sendBtn")) {
   $("sendBtn").onclick = async () => {
     const text = $("messageInput") ? $("messageInput").value.trim() : "";
@@ -1297,7 +1445,6 @@ if ($("sendBtn")) {
   };
 }
 
-// إرسال رسالة خاصة
 if ($("sendPrivateBtn")) {
   $("sendPrivateBtn").onclick = async () => {
     const text = $("privateMessageInput") ? $("privateMessageInput").value.trim() : "";
@@ -1346,7 +1493,6 @@ if ($("sendPrivateBtn")) {
   };
 }
 
-// الإرسال بزر Enter + رصد الكتابة في الخاص
 if ($("messageInput")) {
   $("messageInput").addEventListener("keydown", event => {
     if (event.key === "Enter" && $("sendBtn")) {
@@ -1371,7 +1517,6 @@ if ($("privateMessageInput")) {
   });
 }
 
-// تسجيل الخروج
 if ($("logoutBtn")) {
   $("logoutBtn").onclick = async () => {
     if (!currentUser) return;
@@ -1397,4 +1542,4 @@ if ($("logoutBtn")) {
   };
 }
 
-console.log("ALJOKER SCRIPT WORKING");
+console.log("ALJOKER SCRIPT WORKING v4");
