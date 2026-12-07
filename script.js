@@ -514,7 +514,6 @@ function bindAutoScrollContainer(container, btnId) {
   });
 }
 
-// تتبع المحادثة الخاصة المفتوحة حاليًا لتحديث علامات الصح بدقة
 async function setMyActivePrivateChatState(chatId) {
   if (!currentUser) return;
   try {
@@ -525,10 +524,6 @@ async function setMyActivePrivateChatState(chatId) {
   } catch (_) {}
 }
 
-// حساب حالة الصح لرسائلك في الخاص:
-// ✓ رمادي: مرسلة والطرف الآخر غير فاتح المحادثة
-// ✓✓ رمادي: الطرف الآخر فاتح المحادثة حاليًا ولم يقرأ بعد
-// ✓✓ أزرق: الطرف الآخر قرأ الرسالة
 function getPrivateTickState(msgTime) {
   const t = Number(msgTime || 0);
   if (t > 0 && otherUserLastReadAt >= t) {
@@ -553,7 +548,6 @@ function refreshPrivateReadTicks() {
   });
 }
 
-// لوحة الإشراف للأدمن في صفحة المتصلين
 function ensureAdminSupervisionPanel() {
   const page = $("onlinePage") \vert{}\vert{} $("chatSection") || document.body;
   let panel = $("adminSupervisionPanel");
@@ -690,7 +684,6 @@ async function toggleModeratorRole(targetUid, targetName) {
   }
 }
 
-// إجراءات الكتم والإخراج للأدمن والمشرفين
 async function toggleMuteUser(targetUid, targetName) {
   if (!currentUser || !isModerator(currentUser.uid) || !targetUid || targetUid === OWNER_UID) {
     return;
@@ -711,254 +704,4 @@ async function toggleMuteUser(targetUid, targetName) {
   if (minutesInput === null) return;
   const minutes = Math.max(1, Math.min(1440, Number(minutesInput) || 10));
 
-  try {
-    await set(ref(db, "moderation/mutes/" + targetUid), {
-      mutedBy: currentUser.uid,
-      mutedByName: currentName || "مشرف",
-      until: Date.now() + minutes * 60000
-    });
-    showChatNotice(`تم كتم ${targetName || "العضو"} لمدة ${minutes} دقيقة 🔇`);
-  } catch (error) {
-    showChatNotice("تعذر كتم العضو: " + error.message);
-  }
-}
-
-async function kickUserFromChat(targetUid, targetName) {
-  if (!currentUser || !isModerator(currentUser.uid) || !targetUid || targetUid === OWNER_UID) {
-    return;
-  }
-
-  if (!confirm(`هل تريد إخراج ${targetName || "هذا العضو"} من الدردشة؟`)) return;
-
-  try {
-    await set(ref(db, "moderation/kicked/" + targetUid), {
-      kickedBy: currentUser.uid,
-      kickedByName: currentName || "مشرف",
-      kickedAt: Date.now()
-    });
-    await set(ref(db, "publicProfiles/" + targetUid + "/online"), false);
-    showChatNotice(`تم إخراج ${targetName || "العضو"} من الدردشة 🚪`);
-  } catch (error) {
-    showChatNotice("تعذر إخراج العضو: " + error.message);
-  }
-}
-
-function attachMyModerationGuards(user) {
-  if (stopMyKickStatus) {
-    stopMyKickStatus();
-    stopMyKickStatus = null;
-  }
-  if (stopMyMuteStatus) {
-    stopMyMuteStatus();
-    stopMyMuteStatus = null;
-  }
-
-  if (isOwner(user.uid)) return;
-
-  stopMyKickStatus = onValue(
-    ref(db, "moderation/kicked/" + user.uid),
-    async snap => {
-      if (!snap.exists()) return;
-      const kickInfo = snap.val() || {};
-      stopAllListeners();
-      activeChatUid = null;
-      try {
-        await set(ref(db, "publicProfiles/" + user.uid + "/online"), false);
-        await signOut(auth);
-      } catch (_) {}
-      showMessage(
-        "تم إخراجك من الدردشة" + (kickInfo.kickedByName ? ` بواسطة ${kickInfo.kickedByName}` : "")
-      );
-    },
-    () => {}
-  );
-
-  stopMyMuteStatus = onValue(
-    ref(db, "moderation/mutes/" + user.uid),
-    snap => {
-      if (!snap.exists()) {
-        myActiveMuteUntil = 0;
-        return;
-      }
-      const muteInfo = snap.val() || {};
-      myActiveMuteUntil = Number(muteInfo.until || 0);
-    },
-    () => {}
-  );
-}
-
-// لوحة البلاغات
-function ensureReportsSection() {
-  let panel = $("reportsPanel");
-  if (panel) return panel;
-
-  const parent = $("chatSection") || document.body;
-  panel = document.createElement("div");
-  panel.id = "reportsPanel";
-  panel.className = "reports-panel";
-  panel.hidden = true;
-
-  const heading = document.createElement("h3");
-  heading.textContent = "🚨 لوحة البلاغات";
-  panel.appendChild(heading);
-
-  const list = document.createElement("div");
-  list.id = "reportsList";
-  panel.appendChild(list);
-
-  parent.appendChild(panel);
-  return panel;
-}
-
-function ensureReportsTabButton() {
-  let btn = $("reportsTabBtn");
-  if (btn) return btn;
-
-  const navAnchor = $("publicTab") || $("privateTab") \vert{}\vert{} $("onlineTab");
-  if (!navAnchor || !navAnchor.parentNode) return null;
-
-  btn = document.createElement("button");
-  btn.id = "reportsTabBtn";
-  btn.type = "button";
-  btn.textContent = "🚨 البلاغات";
-  btn.hidden = true;
-
-  btn.onclick = () => {
-    const panel = ensureReportsSection();
-    panel.hidden = !panel.hidden;
-    if (!panel.hidden) renderReportsList();
-  };
-
-  navAnchor.after(btn);
-  return btn;
-}
-
-function refreshSenderLabelsInContainers() {
-  const myUid = currentUser ? currentUser.uid : "";
-  [$("messages"), $("privateMessages")].forEach(container => {
-    if (!container) return;
-    const msgEls = container.querySelectorAll(".message");
-    msgEls.forEach(msgEl => {
-      const senderEl = msgEl.querySelector(".message-sender");
-      if (!senderEl) return;
-      const senderUid = msgEl.dataset.senderUid || "";
-      const rawName = msgEl.dataset.senderName || "عضو";
-      if (myUid && senderUid === myUid) {
-        senderEl.textContent = formatSelfDisplayName(myUid);
-      } else {
-        senderEl.textContent = rawName + getRoleBadge(senderUid);
-      }
-    });
-  });
-}
-
-function updateStaffUi() {
-  const canModerate = currentUser && isModerator(currentUser.uid);
-  const tabBtn = ensureReportsTabButton();
-  const panel = ensureReportsSection();
-
-  if ($("welcome") && currentUser && currentName) {
-    $("welcome").textContent = "أهلاً يا " + currentName + getRoleBadge(currentUser.uid);
-  }
-
-  refreshSenderLabelsInContainers();
-  renderAdminSupervisionPanel();
-
-  if (tabBtn) {
-    tabBtn.hidden = !canModerate;
-    const count = Object.keys(reportsMap || {}).length;
-    tabBtn.textContent = count > 0 ? `🚨 البلاغات (${count})` : "🚨 البلاغات";
-  }
-
-  if (!canModerate && panel) {
-    panel.hidden = true;
-  } else if (canModerate && panel && !panel.hidden) {
-    renderReportsList();
-  }
-
-  if (currentUser) {
-    renderOnlineUsers(currentUser.uid);
-  }
-}
-
-async function submitMessageReport(scope, msgId, data) {
-  if (!currentUser || !data) return;
-  if (data.uid === currentUser.uid) {
-    showChatNotice("لا يمكنك الإبلاغ عن رسالتك الخاصة");
-    return;
-  }
-
-  const reason = prompt("اكتب سبب البلاغ (اختياري):") || "مخالفة في الدردشة";
-
-  try {
-    await push(ref(db, "reports"), {
-      scope: scope,
-      msgId: msgId || "",
-      reportedUid: data.uid || "",
-      reportedName: data.name || "عضو",
-      messageText: truncateText(data.text || "", 300),
-      reason: truncateText(reason.trim(), 200),
-      reporterUid: currentUser.uid,
-      reporterName: currentName || "عضو",
-      chatId: scope === "private" ? (currentPrivateChat || "") : "public",
-      time: Date.now()
-    });
-
-    showChatNotice("تم إرسال البلاغ بنجاح 🚨");
-  } catch (error) {
-    showChatNotice("تعذر إرسال البلاغ: " + error.message);
-  }
-}
-
-function renderReportsList() {
-  const panel = ensureReportsSection();
-  const list = $("reportsList");
-  if (!panel || !list) return;
-
-  list.innerHTML = "";
-  const entries = Object.entries(reportsMap || {}).sort(
-    ([, a], [, b]) => (Number(b && b.time) || 0) - (Number(a && a.time) || 0)
-  );
-
-  if (entries.length === 0) {
-    const empty = document.createElement("p");
-    empty.textContent = "لا توجد بلاغات حالياً";
-    list.appendChild(empty);
-    return;
-  }
-
-  entries.forEach(([reportId, rep]) => {
-    const card = document.createElement("div");
-    card.className = "report-card";
-
-    const header = document.createElement("div");
-    header.textContent = `المبلَّغ عنه: ${rep.reportedName || "عضو"} | بواسطة: ${rep.reporterName || "عضو"} (${rep.scope === "private" ? "خاص" : "عام"})`;
-
-    const msgBox = document.createElement("div");
-    msgBox.textContent = `النص: ${rep.messageText || ""}`;
-
-    const reasonBox = document.createElement("div");
-    reasonBox.textContent = `السبب: ${rep.reason || ""}`;
-
-    const actions = document.createElement("div");
-    actions.className = "report-actions";
-
-    const dismissBtn = document.createElement("button");
-    dismissBtn.type = "button";
-    dismissBtn.textContent = "✓ إغلاق البلاغ";
-    dismissBtn.onclick = async () => {
-      try {
-        await remove(ref(db, "reports/" + reportId));
-      } catch (error) {
-        showChatNotice("تعذر إغلاق البلاغ: " + error.message);
-      }
-    };
-    actions.appendChild(dismissBtn);
-
-    if (rep.scope === "public" && rep.msgId) {
-      const delMsgBtn = document.createElement("button");
-      delMsgBtn.type = "button";
-      delMsgBtn.textContent = "🗑️ حذف الرسالة";
-      delMsgBtn.onclick = async () => {
-        try {
-          await remove(ref(db, "messages/" + rep.msgId));
+  try
