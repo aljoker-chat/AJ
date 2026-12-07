@@ -794,3 +794,65 @@ button:disabled {
   max-height: 45vh !important;
   overflow-y: auto !important;
 }
+
+/* تنسيق لوحة الإدارة والإشراف للموبايل */
+.moderation-panel {
+  margin: 10px 0;
+  padding: 10px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.moderation-panel h4 {
+  margin: 0 0 8px;
+  font-size: 13.5px;
+}
+
+.moderation-panel input {
+  width: 100%;
+  box-sizing: border-box;
+  margin-bottom: 6px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  font-size: 12.5px;
+}
+
+.mod-actions-row {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+
+.mod-actions-row button {
+  flex: 1 1 120px;
+  padding: 7px 10px;
+  font-size: 12px;
+  border-radius: 9px;
+  cursor: pointer;
+}
+
+.moderation-status {
+  margin: 4px 0 0;
+  font-size: 11.5px;
+  line-height: 1.35;
+}
+
+/* ثبات منطقة الكتابة والمرونة في التمرير على الموبايل */
+.composer-wrapper,
+.send,
+.private-send-area {
+  position: sticky;
+  bottom: 0;
+  z-index: 30;
+  background: inherit;
+}
+
+#messages,
+#privateMessagesContainer,
+#privateMessages {
+  max-height: 48dvh;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
