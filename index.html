@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 
   <title>شات الجوكر | دردشة عربية فورية وغرف شات - ALJOKER CHAT</title>
   <meta name="description" content="ادخل شات الجوكر للدردشة العربية الفورية، غرف شات سريعة، رسائل مباشرة، ومشاركة الصور بسهولة على الموبايل والكمبيوتر.">
@@ -39,16 +39,25 @@
   }
   </script>
 
-  <link rel="stylesheet" href="style.css?v=11">
+  <link rel="stylesheet" href="style.css?v=12">
   <meta name="google-site-verification" content="2vhWb3YUkI3L4FQrl-l_XXsPX8RcApIrdKZ4MIaNNPo" />
 
   <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
     html, body {
       min-height: 100dvh;
       margin: 0;
       padding: 0;
       overflow-x: hidden;
       font-size: 13px;
+      touch-action: manipulation;
+    }
+
+    [hidden] {
+      display: none !important;
     }
 
     .chat-header {
@@ -96,6 +105,8 @@
       display: flex;
       flex-direction: column;
       gap: 4px;
+      position: relative;
+      z-index: 1;
     }
 
     .message-bubble,
@@ -126,6 +137,7 @@
       height: 16px;
       font-size: 15px;
       flex-shrink: 0;
+      pointer-events: none;
     }
 
     .message-bubble img,
@@ -174,6 +186,7 @@
       padding: 5px 10px;
       font-size: 12px;
       min-height: 30px;
+      cursor: pointer;
     }
 
     .reply-box,
@@ -188,14 +201,16 @@
       padding: 5px 8px;
       font-size: 11.5px;
       margin-top: 6px;
+      cursor: pointer;
     }
 
-    /* أزرار التحكم في الخاص (حظر / قفل الخاص) */
     .private-controls-bar {
       display: flex;
       gap: 6px;
       flex-wrap: wrap;
       margin: 6px 0;
+      position: relative;
+      z-index: 5;
     }
 
     .private-control-btn {
@@ -214,13 +229,14 @@
       border: 1px solid rgba(255, 77, 79, 0.45);
     }
 
-    /* تنسيق لوحة الإدارة والإشراف للموبايل */
     .moderation-panel {
       margin: 10px 0;
       padding: 10px;
       border-radius: 12px;
       background: rgba(255, 255, 255, 0.04);
       border: 1px solid rgba(255, 255, 255, 0.14);
+      position: relative;
+      z-index: 5;
     }
 
     .moderation-panel h4 {
@@ -230,7 +246,6 @@
 
     .moderation-panel input {
       width: 100%;
-      box-sizing: border-box;
       margin-bottom: 6px;
       padding: 8px 10px;
       border-radius: 9px;
@@ -276,15 +291,15 @@
 
     <section id="authSection">
       <h2>أهلاً بيك في شات الجوكر وعالم الجوكر 🃏</h2>
-      <input id="name" type="text" placeholder="اكتب اسمك">
-      <input id="age" type="number" placeholder="اكتب عمرك">
+      <input id="name" type="text" placeholder="اكتب اسمك" autocomplete="username">
+      <input id="age" type="number" placeholder="اكتب عمرك" min="10" max="120">
       <select id="gender">
         <option value="">اختر النوع (ذكر / أنثى)</option>
         <option value="male">ذكر</option>
         <option value="female">أنثى</option>
       </select>
-      <input id="password" type="password" placeholder="اكتب كلمة السر">
-      <button id="saveProfileBtn">دخول عالم الجوكر</button>
+      <input id="password" type="password" placeholder="اكتب كلمة السر" autocomplete="current-password">
+      <button id="saveProfileBtn" type="button">دخول عالم الجوكر</button>
       <button id="loginBtn" type="button">تسجيل الدخول لحساب موجود</button>
       <p id="message"></p>
     </section>
@@ -296,9 +311,9 @@
       <button id="toggleSoundBtn" type="button" class="sound-toggle-btn">🔊 الصوت مفعل</button>
 
       <nav class="main-tabs">
-        <button id="onlineTab">المتصلين</button>
-        <button id="privateTab">الخاص</button>
-        <button id="publicTab">العامة</button>
+        <button id="onlineTab" type="button">المتصلين</button>
+        <button id="privateTab" type="button">الخاص</button>
+        <button id="publicTab" type="button">العامة</button>
       </nav>
 
       <!-- المتصلين -->
@@ -385,7 +400,7 @@
             <input type="file" id="privateImageInput" accept="image/*" style="display: none;">
             <button id="privateImageBtn" type="button" class="icon-btn">🖼️</button>
             <input id="privateMessageInput" placeholder="اكتب رسالتك الخاصة...">
-            <button id="sendPrivateBtn">إرسال</button>
+            <button id="sendPrivateBtn" type="button">إرسال</button>
           </div>
         </div>
       </div>
@@ -407,19 +422,19 @@
 
           <div class="send">
             <input id="messageInput" placeholder="اكتب رسالتك...">
-            <button id="sendBtn">إرسال</button>
+            <button id="sendBtn" type="button">إرسال</button>
           </div>
         </div>
       </div>
 
       <p id="chatNotice"></p>
 
-      <button id="logoutBtn" class="logout">تسجيل الخروج</button>
+      <button id="logoutBtn" type="button" class="logout">تسجيل الخروج</button>
 
     </section>
 
   </div>
 
-  <script type="module" src="script.js?v=11"></script>
+  <script type="module" src="script.js?v=12"></script>
 </body>
 </html>
