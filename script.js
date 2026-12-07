@@ -101,11 +101,212 @@ let isPrivateBlockedByOther = false;
 let isPrivateLockedByMe = false;
 let isPrivateLockedByOther = false;
 
+// حالة المشرفين والحظر العام
+let moderatorsMap = {};
+let siteBansMap = {};
+let stopModeratorsWatcher = null;
+let stopSiteBansWatcher = null;
+let stopCurrentUserBanWatcher = null;
+
 // إعدادات الصوت والإشعارات
 const SOUND_PREF_KEY = "aljoker_private_sound_muted";
 let isPrivateSoundMuted = safeGetStorage(SOUND_PREF_KEY) === "true";
 let jokerAudioCtx = null;
 let lastNotificationSoundAt = 0;
+
+function isOwner(uid) {
+  return Boolean(uid && uid === OWNER_UID);
+}
+
+function isModerator(uid) {
+  return Boolean(uid && moderatorsMap && moderatorsMap[uid] === true);
+}
+
+function canModerate(uid) {
+  return isOwner(uid) || isModerator(uid);
+}
+
+function getUserRoleBadge(uid) {
+  if (isOwner(uid)) return " 👑 (أدمن)";
+  if (isModerator(uid)) return " 🛡️ (مشرف)";
+  return "";
+}
+
+function setModStatus(text) {
+  if ($("moderationStatus")) {
+    $("moderationStatus").textContent = text;
+  }
+}
+
+function updateModerationPanelUi() {
+  const panel = $("moderationPanel");
+  const adminOnlyBox = $("adminModControls");
+  const myUid = currentUser ? currentUser.uid : null;
+  const hasStaffAccess = canModerate(myUid);
+
+  if (panel) {
+    panel.hidden = !hasStaffAccess;
+  }
+
+  if (adminOnlyBox) {
+    adminOnlyBox.hidden = !isOwner(myUid);
+  }
+
+  if ($("clearPublicChatBtn")) {
+    $("clearPublicChatBtn").hidden = !hasStaffAccess;
+  }
+}
+
+function stopRolesAndBansWatchers() {
+  if (typeof stopModeratorsWatcher === "function") stopModeratorsWatcher();
+  if (typeof stopSiteBansWatcher === "function") stopSiteBansWatcher();
+  if (typeof stopCurrentUserBanWatcher === "function") stopCurrentUserBanWatcher();
+
+  stopModeratorsWatcher = null;
+  stopSiteBansWatcher = null;
+  stopCurrentUserBanWatcher = null;
+}
+
+function startRolesAndBansWatchers(myUid) {
+  stopRolesAndBansWatchers();
+
+  stopModeratorsWatcher = onValue(ref(db, "moderators"), snap => {
+    moderatorsMap = snap.val() || {};
+    updateModerationPanelUi();
+    if (myUid) renderOnlineUsers(myUid);
+  });
+
+  stopSiteBansWatcher = onValue(ref(db, "siteBans"), snap => {
+    siteBansMap = snap.val() || {};
+  });
+
+  if (myUid) {
+    stopCurrentUserBanWatcher = onValue(ref(db, "siteBans/" + myUid), async snap => {
+      if (snap.exists() && !isOwner(myUid)) {
+        const banData = snap.val() || {};
+        alert(
+          "تم حظرك من دخول الشات." +
+            (banData.reason ? "\nالسبب: " + banData.reason : "")
+        );
+        try {
+          await update(ref(db, "publicProfiles/" + myUid), {
+            online: false,
+            lastSeen: serverTimestamp()
+          });
+          await signOut(auth);
+        } catch (_) {}
+        setViewMode("auth");
+      }
+    });
+  }
+}
+
+async function grantModeratorRole(targetUid) {
+  if (!currentUser || !isOwner(currentUser.uid)) {
+    setModStatus("الأدمن فقط يمكنه تعيين المشرفين.");
+    return;
+  }
+  const cleanUid = (targetUid || "").trim();
+  if (!cleanUid || cleanUid === OWNER_UID) {
+    setModStatus("أدخل UID صحيح لعضو غير الأدمن.");
+    return;
+  }
+
+  await set(ref(db, "moderators/" + cleanUid), true);
+  setModStatus("تم تعيين العضو مشرفاً بنجاح 🛡️");
+}
+
+async function revokeModeratorRole(targetUid) {
+  if (!currentUser || !isOwner(currentUser.uid)) {
+    setModStatus("الأدمن فقط يمكنه سحب الإشراف.");
+    return;
+  }
+  const cleanUid = (targetUid || "").trim();
+  if (!cleanUid) {
+    setModStatus("أدخل UID صحيح.");
+    return;
+  }
+
+  await remove(ref(db, "moderators/" + cleanUid));
+  setModStatus("تم سحب صلاحية الإشراف.");
+}
+
+async function banUserFromSite(targetUid, reason) {
+  if (!currentUser || !canModerate(currentUser.uid)) {
+    setModStatus("ليس لديك صلاحية الحظر.");
+    return;
+  }
+  const cleanUid = (targetUid || "").trim();
+  if (!cleanUid) {
+    setModStatus("أدخل UID صحيح للعضو.");
+    return;
+  }
+  if (isOwner(cleanUid)) {
+    setModStatus("لا يمكن حظر الأدمن.");
+    return;
+  }
+  if (!isOwner(currentUser.uid) && isModerator(cleanUid)) {
+    setModStatus("المشرف لا يمكنه حظر مشرف آخر؛ تواصل مع الأدمن.");
+    return;
+  }
+
+  await set(ref(db, "siteBans/" + cleanUid), {
+    reason: (reason || "").trim(),
+    bannedBy: currentUser.uid,
+    bannedAt: Date.now()
+  });
+
+  await update(ref(db, "publicProfiles/" + cleanUid), {
+    online: false,
+    lastSeen: serverTimestamp()
+  });
+
+  setModStatus("تم حظر العضو من الموقع بنجاح.");
+}
+
+async function unbanUserFromSite(targetUid) {
+  if (!currentUser || !canModerate(currentUser.uid)) {
+    setModStatus("ليس لديك صلاحية فك الحظر.");
+    return;
+  }
+  const cleanUid = (targetUid || "").trim();
+  if (!cleanUid) {
+    setModStatus("أدخل UID صحيح.");
+    return;
+  }
+
+  await remove(ref(db, "siteBans/" + cleanUid));
+  setModStatus("تم فك الحظر العام عن العضو.");
+}
+
+if ($("grantModBtn")) {
+  $("grantModBtn").onclick = () => {
+    const uidVal = $("modTargetUidInput") ? $("modTargetUidInput").value : "";
+    grantModeratorRole(uidVal).catch(err => setModStatus(err.message));
+  };
+}
+
+if ($("revokeModBtn")) {
+  $("revokeModBtn").onclick = () => {
+    const uidVal = $("modTargetUidInput") ? $("modTargetUidInput").value : "";
+    revokeModeratorRole(uidVal).catch(err => setModStatus(err.message));
+  };
+}
+
+if ($("banSiteUserBtn")) {
+  $("banSiteUserBtn").onclick = () => {
+    const uidVal = $("banUidInput") ? $("banUidInput").value : "";
+    const reasonVal = $("banReasonInput") ? $("banReasonInput").value : "";
+    banUserFromSite(uidVal, reasonVal).catch(err => setModStatus(err.message));
+  };
+}
+
+if ($("unbanSiteUserBtn")) {
+  $("unbanSiteUserBtn").onclick = () => {
+    const uidVal = $("banUidInput") ? $("banUidInput").value : "";
+    unbanUserFromSite(uidVal).catch(err => setModStatus(err.message));
+  };
+}
 
 function stopPrivateAccessWatchers() {
   if (typeof stopPrivateBlockByMe === "function") stopPrivateBlockByMe();
@@ -847,7 +1048,7 @@ function buildMessageElement(messageId, data, scope) {
   }
 
   const sender = document.createElement("strong");
-  sender.textContent = (data.name || "عضو") + (data.uid === OWNER_UID ? " 👑" : "");
+  sender.textContent = (data.name || "عضو") + getUserRoleBadge(data.uid);
   bubble.appendChild(sender);
 
   if (data.type === "image" && data.imageData) {
@@ -891,11 +1092,43 @@ function buildMessageElement(messageId, data, scope) {
 
   bubble.appendChild(metaEl);
 
+  const canDeletePublicMsg =
+    scope === "public" &&
+    messageId &&
+    currentUser &&
+    (data.uid === currentUser.uid || canModerate(currentUser.uid));
+
+  if (canDeletePublicMsg) {
+    const deletePublicBtn = document.createElement("button");
+    deletePublicBtn.type = "button";
+    deletePublicBtn.className = "delete-msg-btn";
+    deletePublicBtn.textContent = "🗑";
+    deletePublicBtn.title = "حذف الرسالة";
+    deletePublicBtn.setAttribute("aria-label", "حذف الرسالة");
+
+    deletePublicBtn.addEventListener("touchstart", e => {
+      e.stopPropagation();
+    }, { passive: true });
+
+    deletePublicBtn.addEventListener("click", async e => {
+      e.stopPropagation();
+      if (!confirm("هل تريد حذف هذه الرسالة من الشات العام؟")) return;
+      try {
+        await remove(ref(db, "messages/" + messageId));
+        row.remove();
+      } catch (error) {
+        showChatNotice("تعذر حذف الرسالة: " + error.message);
+      }
+    });
+
+    bubble.appendChild(deletePublicBtn);
+  }
+
   const canDeletePrivateMsg =
     scope === "private" &&
     messageId &&
     currentUser &&
-    (data.uid === currentUser.uid || currentUser.uid === OWNER_UID);
+    (data.uid === currentUser.uid || isOwner(currentUser.uid));
 
   if (canDeletePrivateMsg) {
     const deleteBtn = document.createElement("button");
@@ -1002,6 +1235,7 @@ function stopAllListeners() {
   if (stopPrivateMessages) stopPrivateMessages();
   if (stopOtherReadWatcher) stopOtherReadWatcher();
   stopPrivateAccessWatchers();
+  stopRolesAndBansWatchers();
   clearUnreadWatchers();
   clearLastMessageWatchers();
 
@@ -1314,6 +1548,7 @@ onAuthStateChanged(auth, async user => {
   activeChatUid = null;
   currentPrivateChat = null;
   currentPrivateOtherUid = null;
+  updateModerationPanelUi();
 
   if (!user) {
     setViewMode("auth");
@@ -1321,6 +1556,18 @@ onAuthStateChanged(auth, async user => {
   }
 
   try {
+    const banSnap = await get(ref(db, "siteBans/" + user.uid));
+    if (banSnap.exists() && !isOwner(user.uid)) {
+      const banData = banSnap.val() || {};
+      await signOut(auth);
+      setViewMode("auth");
+      showMessage(
+        "حسابك محظور من دخول الشات." +
+          (banData.reason ? " السبب: " + banData.reason : "")
+      );
+      return;
+    }
+
     const snapshot = await get(ref(db, "publicProfiles/" + user.uid));
 
     if (!snapshot.exists() || !snapshot.val().name) {
@@ -1490,8 +1737,9 @@ function renderOnlineUsers(currentUid) {
 
     username.textContent =
       (uid === OWNER_UID
-        ? "♠ ALJOKER 👑 صاحب الموقع"
+        ? "♠ ALJOKER"
         : data.name || "عضو") +
+      getUserRoleBadge(uid) +
       (data.age ? " (" + data.age + " سنة)" : " (السن غير محدد)") +
       " • " +
       statusText +
@@ -1554,6 +1802,9 @@ async function startChat(user) {
   activeChatUid = user.uid;
 
   try {
+    startRolesAndBansWatchers(user.uid);
+    updateModerationPanelUi();
+
     const userRef = ref(db, "publicProfiles/" + user.uid);
     const onlineRef = ref(db, "publicProfiles/" + user.uid + "/online");
     const lastSeenRef = ref(db, "publicProfiles/" + user.uid + "/lastSeen");
@@ -1581,7 +1832,7 @@ async function startChat(user) {
     }, 15000);
 
     if ($("clearPublicChatBtn")) {
-      $("clearPublicChatBtn").hidden = user.uid !== OWNER_UID;
+      $("clearPublicChatBtn").hidden = !canModerate(user.uid);
     }
 
     if ($("welcome")) {
@@ -1832,7 +2083,7 @@ if ($("deleteCurrentPrivateBtn")) {
 
 if ($("clearPublicChatBtn")) {
   $("clearPublicChatBtn").onclick = async () => {
-    if (!currentUser || currentUser.uid !== OWNER_UID) return;
+    if (!currentUser || !canModerate(currentUser.uid)) return;
 
     const confirmed = confirm("هل تريد مسح جميع رسائل الشات العام؟");
     if (!confirmed) return;
@@ -2115,205 +2366,3 @@ if ($("logoutBtn")) {
 }
 
 console.log("ALJOKER SCRIPT WORKING");
-
-let moderatorsMap = {};
-let siteBansMap = {};
-let stopModeratorsWatcher = null;
-let stopSiteBansWatcher = null;
-let stopCurrentUserBanWatcher = null;
-
-function isOwner(uid) {
-  return Boolean(uid && uid === OWNER_UID);
-}
-
-function isModerator(uid) {
-  return Boolean(uid && moderatorsMap && moderatorsMap[uid] === true);
-}
-
-function canModerate(uid) {
-  return isOwner(uid) || isModerator(uid);
-}
-
-function getUserRoleBadge(uid) {
-  if (isOwner(uid)) return " 👑 (أدمن)";
-  if (isModerator(uid)) return " 🛡️ (مشرف)";
-  return "";
-}
-
-function setModStatus(text) {
-  if ($("moderationStatus")) {
-    $("moderationStatus").textContent = text;
-  }
-}
-
-function updateModerationPanelUi() {
-  const panel = $("moderationPanel");
-  const adminOnlyBox = $("adminModControls");
-  const myUid = currentUser ? currentUser.uid : null;
-  const hasStaffAccess = canModerate(myUid);
-
-  if (panel) {
-    panel.hidden = !hasStaffAccess;
-  }
-
-  if (adminOnlyBox) {
-    adminOnlyBox.hidden = !isOwner(myUid);
-  }
-
-  if ($("clearPublicChatBtn")) {
-    $("clearPublicChatBtn").hidden = !hasStaffAccess;
-  }
-}
-
-function startRolesAndBansWatchers(myUid) {
-  if (typeof stopModeratorsWatcher === "function") stopModeratorsWatcher();
-  if (typeof stopSiteBansWatcher === "function") stopSiteBansWatcher();
-  if (typeof stopCurrentUserBanWatcher === "function") stopCurrentUserBanWatcher();
-
-  stopModeratorsWatcher = onValue(ref(db, "moderators"), snap => {
-    moderatorsMap = snap.val() || {};
-    updateModerationPanelUi();
-    if (myUid) renderOnlineUsers(myUid);
-  });
-
-  stopSiteBansWatcher = onValue(ref(db, "siteBans"), snap => {
-    siteBansMap = snap.val() || {};
-  });
-
-  if (myUid) {
-    stopCurrentUserBanWatcher = onValue(ref(db, "siteBans/" + myUid), async snap => {
-      if (snap.exists() && !isOwner(myUid)) {
-        const banData = snap.val() || {};
-        alert(
-          "تم حظرك من دخول الشات." +
-            (banData.reason ? "\nالسبب: " + banData.reason : "")
-        );
-        try {
-          await update(ref(db, "publicProfiles/" + myUid), {
-            online: false,
-            lastSeen: serverTimestamp()
-          });
-          await signOut(auth);
-        } catch (_) {}
-        setViewMode("auth");
-      }
-    });
-  }
-}
-
-async function grantModeratorRole(targetUid) {
-  if (!currentUser || !isOwner(currentUser.uid)) {
-    setModStatus("الأدمن فقط يمكنه تعيين المشرفين.");
-    return;
-  }
-  const cleanUid = (targetUid || "").trim();
-  if (!cleanUid || cleanUid === OWNER_UID) {
-    setModStatus("أدخل UID صحيح لعضو غير الأدمن.");
-    return;
-  }
-
-  await set(ref(db, "moderators/" + cleanUid), true);
-  setModStatus("تم تعيين العضو مشرفاً بنجاح 🛡️");
-}
-
-async function revokeModeratorRole(targetUid) {
-  if (!currentUser || !isOwner(currentUser.uid)) {
-    setModStatus("الأدمن فقط يمكنه سحب الإشراف.");
-    return;
-  }
-  const cleanUid = (targetUid || "").trim();
-  if (!cleanUid) {
-    setModStatus("أدخل UID صحيح.");
-    return;
-  }
-
-  await remove(ref(db, "moderators/" + cleanUid));
-  setModStatus("تم سحب صلاحية الإشراف.");
-}
-
-async function banUserFromSite(targetUid, reason) {
-  if (!currentUser || !canModerate(currentUser.uid)) {
-    setModStatus("ليس لديك صلاحية الحظر.");
-    return;
-  }
-  const cleanUid = (targetUid || "").trim();
-  if (!cleanUid) {
-    setModStatus("أدخل UID صحيح للعضو.");
-    return;
-  }
-  if (isOwner(cleanUid)) {
-    setModStatus("لا يمكن حظر الأدمن.");
-    return;
-  }
-  if (!isOwner(currentUser.uid) && isModerator(cleanUid)) {
-    setModStatus("المشرف لا يمكنه حظر مشرف آخر؛ تواصل مع الأدمن.");
-    return;
-  }
-
-  await set(ref(db, "siteBans/" + cleanUid), {
-    reason: (reason || "").trim(),
-    bannedBy: currentUser.uid,
-    bannedAt: Date.now()
-  });
-
-  await update(ref(db, "publicProfiles/" + cleanUid), {
-    online: false,
-    lastSeen: serverTimestamp()
-  });
-
-  setModStatus("تم حظر العضو من الموقع بنجاح.");
-}
-
-async function unbanUserFromSite(targetUid) {
-  if (!currentUser || !canModerate(currentUser.uid)) {
-    setModStatus("ليس لديك صلاحية فك الحظر.");
-    return;
-  }
-  const cleanUid = (targetUid || "").trim();
-  if (!cleanUid) {
-    setModStatus("أدخل UID صحيح.");
-    return;
-  }
-
-  await remove(ref(db, "siteBans/" + cleanUid));
-  setModStatus("تم فك الحظر العام عن العضو.");
-}
-
-if ($("grantModBtn")) {
-  $("grantModBtn").onclick = () => {
-    const uidVal = $("modTargetUidInput") ? $("modTargetUidInput").value : "";
-    grantModeratorRole(uidVal).catch(err => setModStatus(err.message));
-  };
-}
-
-if ($("revokeModBtn")) {
-  $("revokeModBtn").onclick = () => {
-    const uidVal = $("modTargetUidInput") ? $("modTargetUidInput").value : "";
-    revokeModeratorRole(uidVal).catch(err => setModStatus(err.message));
-  };
-}
-
-if ($("banSiteUserBtn")) {
-  $("banSiteUserBtn").onclick = () => {
-    const uidVal = $("banUidInput") ? $("banUidInput").value : "";
-    const reasonVal = $("banReasonInput") ? $("banReasonInput").value : "";
-    banUserFromSite(uidVal, reasonVal).catch(err => setModStatus(err.message));
-  };
-}
-
-if ($("unbanSiteUserBtn")) {
-  $("unbanSiteUserBtn").onclick = () => {
-    const uidVal = $("banUidInput") ? $("banUidInput").value : "";
-    unbanUserFromSite(uidVal).catch(err => setModStatus(err.message));
-  };
-}
-
-// تفعيل مراقبة الأدوار والحظر بمجرد جاهزية المستخدم
-onAuthStateChanged(auth, user => {
-  if (user) {
-    startRolesAndBansWatchers(user.uid);
-    updateModerationPanelUi();
-  } else {
-    updateModerationPanelUi();
-  }
-});
