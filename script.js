@@ -90,7 +90,6 @@ let sendingPublicMessage = false;
 let publicReplyTo = null;
 let privateReplyTo = null;
 
-// حالة حظر الخاص وقفل الخاص
 let stopPrivateBlockByMe = null;
 let stopPrivateBlockByOther = null;
 let stopPrivateLockByMe = null;
@@ -101,14 +100,12 @@ let isPrivateBlockedByOther = false;
 let isPrivateLockedByMe = false;
 let isPrivateLockedByOther = false;
 
-// حالة المشرفين والحظر العام
 let moderatorsMap = {};
 let siteBansMap = {};
 let stopModeratorsWatcher = null;
 let stopSiteBansWatcher = null;
 let stopCurrentUserBanWatcher = null;
 
-// إعدادات الصوت والإشعارات
 const SOUND_PREF_KEY = "aljoker_private_sound_muted";
 let isPrivateSoundMuted = safeGetStorage(SOUND_PREF_KEY) === "true";
 let jokerAudioCtx = null;
@@ -135,6 +132,12 @@ function getUserRoleBadge(uid) {
 function setModStatus(text) {
   if ($("moderationStatus")) {
     $("moderationStatus").textContent = text;
+  }
+}
+
+function setBroadcastStatus(text) {
+  if ($("broadcastStatus")) {
+    $("broadcastStatus").textContent = text;
   }
 }
 
@@ -1197,6 +1200,18 @@ if ($("onlineTab")) $("onlineTab").onclick = () => showPage("online");
 if ($("privateTab")) $("privateTab").onclick = () => showPage("private");
 if ($("publicTab")) $("publicTab").onclick = () => showPage("public");
 
+if ($("onlineSearchInput")) {
+  $("onlineSearchInput").addEventListener("input", () => {
+    if (currentUser) renderOnlineUsers(currentUser.uid);
+  });
+}
+
+if ($("privateSearchInput")) {
+  $("privateSearchInput").addEventListener("input", () => {
+    renderPrivateChatsList();
+  });
+}
+
 if ($("backToPrivateBtn")) {
   $("backToPrivateBtn").onclick = () => {
     if (stopPrivateMessages) {
@@ -1642,6 +1657,7 @@ function renderPrivateChatsList() {
     const unreadCount = otherUid ? (unreadCountBySender[otherUid] || 0) : 0;
 
     const button = document.createElement("button");
+    button.type = "button";
     button.className = "private-chat-item";
     if (otherUid) button.setAttribute("data-user-id", otherUid);
     if (unreadCount > 0) button.classList.add("has-unread");
@@ -1804,7 +1820,368 @@ function renderOnlineUsers(currentUid) {
   }
 }
 
-async function startChat(user) {
-  if (activeChatUid === user.uid) return;
+async function openPrivateChat(otherUid, otherName) {
+  if (!currentUser || !otherUid || otherUid === currentUser.uid) return;
 
-  activeChatUid = user
+  if (stopPrivateMessages) {
+    stopPrivateMessages();
+    stopPrivateMessages = null;
+  }
+  if (stopOtherReadWatcher) {
+    stopOtherReadWatcher();
+    stopOtherReadWatcher = null;
+  }
+
+  const chatId = getChatId(currentUser.uid, otherUid);
+  currentPrivateChat = chatId;
+  currentPrivateOtherUid = otherUid;
+  clearReply("private");
+  showPrivateStatus("");
+
+  if ($("privateChatTitle")) {
+    $("privateChatTitle").textContent = "♠ " + (otherName || "عضو");
+  }
+
+  showPage("privateChat");
+  startPrivateAccessWatchers(currentUser.uid, otherUid);
+  await markPrivateChatAsRead(otherUid, chatId);
+
+  const msgsContainer = $("privateMessages");
+  if (msgsContainer) msgsContainer.innerHTML = "";
+
+  const msgsRef = ref(db, "privateChats/" + chatId + "/messages");
+  stopPrivateMessages = onChildAdded(msgsRef, snap => {
+    const data = snap.val();
+    if (!hasRealMessageContent(data) || !msgsContainer) return;
+
+    if (msgsContainer.querySelector(`.message-row[data-msg-id="${CSS.escape(snap.key)}"]`)) {
+      return;
+    }
+
+    const row = buildMessageElement(snap.key, data, "private");
+    msgsContainer.appendChild(row);
+    msgsContainer.scrollTop = msgsContainer.scrollHeight;
+
+    if (data.uid !== currentUser.uid) {
+      markPrivateChatAsRead(otherUid, chatId);
+    }
+  });
+
+  stopOtherReadWatcher = onValue(
+    ref(db, "userChats/" + otherUid + "/" + chatId + "/lastReadAt"),
+    snap => {
+      if (!latestPrivateChatsMap[chatId]) latestPrivateChatsMap[chatId] = {};
+      latestPrivateChatsMap[chatId].otherLastReadAt = Number(snap.val() || 0);
+      refreshPrivateMessageTicks();
+    }
+  );
+}
+
+async function sendPublicMessage() {
+  if (!currentUser || sendingPublicMessage) return;
+  const input = $("messageInput");
+  const text = input ? input.value.trim() : "";
+  if (!text) return;
+
+  sendingPublicMessage = true;
+  try {
+    const payload = {
+      uid: currentUser.uid,
+      name: currentName || "عضو",
+      text,
+      time: Date.now()
+    };
+    if (publicReplyTo) {
+      payload.replyTo = publicReplyTo;
+    }
+    await push(ref(db, "messages"), payload);
+    if (input) input.value = "";
+    clearReply("public");
+  } catch (err) {
+    showChatNotice("تعذر إرسال الرسالة: " + err.message);
+  } finally {
+    sendingPublicMessage = false;
+  }
+}
+
+async function sendPrivateMessage() {
+  if (!currentUser || !currentPrivateChat || !currentPrivateOtherUid) return;
+  const input = $("privateMessageInput");
+  const text = input ? input.value.trim() : "";
+  if (!text) return;
+
+  const allowed = await canSendPrivateMessage(currentUser.uid, currentPrivateOtherUid);
+  if (!allowed) return;
+
+  const chatId = currentPrivateChat;
+  const otherUid = currentPrivateOtherUid;
+  const otherProfile = latestUsersMap[otherUid] || {};
+  const otherName = otherProfile.name || "عضو";
+
+  try {
+    const payload = {
+      uid: currentUser.uid,
+      name: currentName || "عضو",
+      text,
+      time: Date.now()
+    };
+    if (privateReplyTo) {
+      payload.replyTo = privateReplyTo;
+    }
+
+    await push(ref(db, "privateChats/" + chatId + "/messages"), payload);
+
+    await Promise.all([
+      update(ref(db, "userChats/" + currentUser.uid + "/" + chatId), {
+        otherUid,
+        otherName,
+        updatedAt: Date.now()
+      }),
+      update(ref(db, "userChats/" + otherUid + "/" + chatId), {
+        otherUid: currentUser.uid,
+        otherName: currentName || "عضو",
+        updatedAt: Date.now()
+      })
+    ]);
+
+    if (input) input.value = "";
+    clearReply("private");
+  } catch (err) {
+    showPrivateStatus("تعذر إرسال الرسالة الخاصة: " + err.message);
+  }
+}
+
+if ($("sendBtn")) {
+  $("sendBtn").onclick = sendPublicMessage;
+}
+if ($("messageInput")) {
+  $("messageInput").addEventListener("keydown", e => {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      sendPublicMessage();
+    }
+  });
+}
+
+if ($("sendPrivateBtn")) {
+  $("sendPrivateBtn").onclick = sendPrivateMessage;
+}
+if ($("privateMessageInput")) {
+  $("privateMessageInput").addEventListener("keydown", e => {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      sendPrivateMessage();
+    }
+  });
+}
+
+if ($("privateImageBtn") && $("privateImageInput")) {
+  $("privateImageBtn").onclick = () => {
+    if (sendingPrivateImage) return;
+    $("privateImageInput").click();
+  };
+
+  $("privateImageInput").onchange = async e => {
+    const file = e.target.files && e.target.files[0];
+    e.target.value = "";
+    if (!file || !currentUser || !currentPrivateChat || !currentPrivateOtherUid) return;
+
+    const allowed = await canSendPrivateMessage(currentUser.uid, currentPrivateOtherUid);
+    if (!allowed) return;
+
+    sendingPrivateImage = true;
+    updatePrivateAccessUi();
+    try {
+      const imageData = await compressImageToBase64(file);
+      const caption = $("privateMessageInput") ? $("privateMessageInput").value.trim() : "";
+      const payload = {
+        uid: currentUser.uid,
+        name: currentName || "عضو",
+        type: "image",
+        imageData,
+        text: caption,
+        time: Date.now()
+      };
+      if (privateReplyTo) {
+        payload.replyTo = privateReplyTo;
+      }
+
+      await push(ref(db, "privateChats/" + currentPrivateChat + "/messages"), payload);
+      await Promise.all([
+        update(ref(db, "userChats/" + currentUser.uid + "/" + currentPrivateChat), {
+          otherUid: currentPrivateOtherUid,
+          otherName: (latestUsersMap[currentPrivateOtherUid] && latestUsersMap[currentPrivateOtherUid].name) || "عضو",
+          updatedAt: Date.now()
+        }),
+        update(ref(db, "userChats/" + currentPrivateOtherUid + "/" + currentPrivateChat), {
+          otherUid: currentUser.uid,
+          otherName: currentName || "عضو",
+          updatedAt: Date.now()
+        })
+      ]);
+      if ($("privateMessageInput")) $("privateMessageInput").value = "";
+      clearReply("private");
+    } catch (err) {
+      showPrivateStatus("تعذر إرسال الصورة: " + err.message);
+    } finally {
+      sendingPrivateImage = false;
+      updatePrivateAccessUi();
+    }
+  };
+}
+
+if ($("sendBroadcastBtn")) {
+  $("sendBroadcastBtn").onclick = async () => {
+    if (!currentUser) return;
+    const text = $("broadcastInput") ? $("broadcastInput").value.trim() : "";
+    if (!text) {
+      setBroadcastStatus("اكتب نص الرسالة الجماعية الأول.");
+      return;
+    }
+    const targets = Array.from(selectedBroadcastUids).filter(uid => uid && uid !== currentUser.uid);
+    if (targets.length === 0) {
+      setBroadcastStatus("حدد عضواً واحداً على الأقل من قائمة المتصلين.");
+      return;
+    }
+
+    try {
+      for (const targetUid of targets) {
+        const chatId = getChatId(currentUser.uid, targetUid);
+        const targetName = (latestUsersMap[targetUid] && latestUsersMap[targetUid].name) || "عضو";
+        await push(ref(db, "privateChats/" + chatId + "/messages"), {
+          uid: currentUser.uid,
+          name: currentName || "عضو",
+          text,
+          time: Date.now()
+        });
+        await Promise.all([
+          update(ref(db, "userChats/" + currentUser.uid + "/" + chatId), {
+            otherUid: targetUid,
+            otherName: targetName,
+            updatedAt: Date.now()
+          }),
+          update(ref(db, "userChats/" + targetUid + "/" + chatId), {
+            otherUid: currentUser.uid,
+            otherName: currentName || "عضو",
+            updatedAt: Date.now()
+          })
+        ]);
+      }
+      if ($("broadcastInput")) $("broadcastInput").value = "";
+      setBroadcastStatus(`تم إرسال الرسالة إلى ${targets.length} عضو.`);
+    } catch (err) {
+      setBroadcastStatus("تعذر الإرسال الجماعي: " + err.message);
+    }
+  };
+}
+
+if ($("deleteCurrentPrivateBtn")) {
+  $("deleteCurrentPrivateBtn").onclick = async () => {
+    if (!currentUser || !currentPrivateChat) return;
+    if (!confirm("هل تريد مسح هذه المحادثة الخاصة؟")) return;
+    try {
+      await remove(ref(db, "privateChats/" + currentPrivateChat + "/messages"));
+      await removeUserFromPrivateListIfEmpty(currentPrivateChat, currentPrivateOtherUid, currentUser.uid);
+      if ($("backToPrivateBtn")) $("backToPrivateBtn").click();
+    } catch (err) {
+      showPrivateStatus("تعذر مسح المحادثة: " + err.message);
+    }
+  };
+}
+
+if ($("clearPublicChatBtn")) {
+  $("clearPublicChatBtn").onclick = async () => {
+    if (!currentUser || !canModerate(currentUser.uid)) return;
+    if (!confirm("هل تريد مسح جميع رسائل الشات العام؟")) return;
+    try {
+      await remove(ref(db, "messages"));
+      if ($("messages")) $("messages").innerHTML = "";
+    } catch (err) {
+      showChatNotice("تعذر مسح الشات العام: " + err.message);
+    }
+  };
+}
+
+if ($("logoutBtn")) {
+  $("logoutBtn").onclick = async () => {
+    try {
+      if (currentUser) {
+        await update(ref(db, "publicProfiles/" + currentUser.uid), {
+          online: false,
+          lastSeen: serverTimestamp()
+        });
+      }
+      await signOut(auth);
+      setViewMode("auth");
+    } catch (err) {
+      showChatNotice("تعذر تسجيل الخروج: " + err.message);
+    }
+  };
+}
+
+async function startChat(user) {
+  if (!user || activeChatUid === user.uid) return;
+  activeChatUid = user.uid;
+
+  if ($("welcome")) {
+    $("welcome").textContent = "أهلاً بك يا " + (currentName || "عضو") + getUserRoleBadge(user.uid);
+  }
+
+  updateModerationPanelUi();
+  startRolesAndBansWatchers(user.uid);
+  startPrivateAccessWatchers(user.uid, null);
+
+  const presenceRef = ref(db, "publicProfiles/" + user.uid);
+  try {
+    await update(presenceRef, {
+      online: true,
+      lastSeen: serverTimestamp()
+    });
+    onDisconnect(presenceRef).update({
+      online: false,
+      lastSeen: serverTimestamp()
+    });
+  } catch (_) {}
+
+  if (activityInterval) clearInterval(activityInterval);
+  activityInterval = setInterval(() => touchActivity(user.uid), 45000);
+
+  if (refreshUiInterval) clearInterval(refreshUiInterval);
+  refreshUiInterval = setInterval(() => {
+    renderOnlineUsers(user.uid);
+  }, 30000);
+
+  stopOnlineUsers = onValue(ref(db, "publicProfiles"), snap => {
+    latestUsersMap = snap.val() || {};
+    renderOnlineUsers(user.uid);
+  });
+
+  stopPrivateChats = onValue(ref(db, "userChats/" + user.uid), snap => {
+    latestPrivateChatsMap = snap.val() || {};
+    syncUnreadListeners(user.uid, latestPrivateChatsMap);
+    renderPrivateChatsList();
+  });
+
+  const publicContainer = $("messages");
+  if (publicContainer) publicContainer.innerHTML = "";
+
+  const publicRef = ref(db, "messages");
+  stopMessages = onChildAdded(publicRef, snap => {
+    const data = snap.val();
+    if (!hasRealMessageContent(data) || !publicContainer) return;
+    if (publicContainer.querySelector(`.message-row[data-msg-id="${CSS.escape(snap.key)}"]`)) {
+      return;
+    }
+    const row = buildMessageElement(snap.key, data, "public");
+    publicContainer.appendChild(row);
+    publicContainer.scrollTop = publicContainer.scrollHeight;
+  });
+
+  onChildRemoved(publicRef, snap => {
+    if (!publicContainer) return;
+    const row = publicContainer.querySelector(`.message-row[data-msg-id="${CSS.escape(snap.key)}"]`);
+    if (row) row.remove();
+  });
+
+  showPage("online");
+}
