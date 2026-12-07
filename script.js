@@ -1,3 +1,4 @@
+
 import { initializeApp } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-app.js";
 
 import {
@@ -17,12 +18,9 @@ import {
   set,
   get,
   update,
-  remove,
   onValue,
   onChildAdded,
-  onChildRemoved,
-  onDisconnect,
-  serverTimestamp
+  onDisconnect
 } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-database.js";
 
 const firebaseConfig = {
@@ -42,384 +40,638 @@ const db = getDatabase(app);
 
 const $ = id => document.getElementById(id);
 
-function reportRuntimeError(msg) {
-
-  function showRuntimeError(msg) {
-  const target = $("message") || $("chatNotice");
-  if (target) target.textContent = msg;
-}
-
-window.addEventListener("error", event => {
-  showRuntimeError("خطأ في الكود: " + event.message + " (سطر " + (event.lineno || 0) + ")");
-});
-
-window.addEventListener("unhandledrejection", event => {
-  const reason = event.reason && event.reason.message ? event.reason.message : String(event.reason || "خطأ غير متوقع");
-  showRuntimeError("خطأ غير متوقع: " + reason);
-});
-  const target = $("message") || $("chatNotice");
-  if (target) {
-    target.textContent = msg;
-  }
-}
-
-window.addEventListener("error", event => {
-  const fileName = event.filename ? event.filename.split("/").pop() : "script.js";
-  reportRuntimeError(`خطأ في الكود: ${event.message} (${fileName}:${event.lineno || 0})`);
-});
-
-window.addEventListener("unhandledrejection", event => {
-  const reason = event.reason && event.reason.message
-    ? event.reason.message
-    : String(event.reason || "خطأ غير متوقع");
-  reportRuntimeError("خطأ غير متوقع: " + reason);
-});
-
-function safeGetStorage(key) {
-  try {
-    return window.localStorage ? window.localStorage.getItem(key) : null;
-  } catch (_) {
-    return null;
-  }
-}
-
-function safeSetStorage(key, value) {
-  try {
-    if (window.localStorage) {
-      window.localStorage.setItem(key, value);
-    }
-  } catch (_) {}
-}
-
 let currentUser = null;
 let currentName = "";
 let currentPrivateChat = null;
-let currentPrivateOtherUid = null;
-let currentPrivateOtherName = "";
 let activeChatUid = null;
-
-const OWNER_UID = "6wTRSXCRNRZ5JgX9n9MpxF7v2fP2";
-const ONLINE_TIMEOUT_MS = 120000;
-
+const OWNER_UID = "AG5UvSwpqhZC9x9ncbRKOfp0qFu2";
 let stopMessages = null;
 let stopOnlineUsers = null;
 let stopPrivateChats = null;
 let stopPrivateMessages = null;
-let stopOtherReadWatcher = null;
-let stopUnreadWatchers = [];
-let stopLastMessageWatchers = [];
-let activityInterval = null;
-let refreshUiInterval = null;
-
-let latestUsersMap = {};
-let latestPrivateChatsMap = {};
-let lastMessageByChatId = {};
-let unreadCountBySender = {};
-let privateTabBaseText = $("privateTab") ? $("privateTab").textContent.trim() : "الخاص";
 
 let profileSaving = false;
 let loginRunning = false;
-let sendingPrivateImage = false;
-let selectedBroadcastUids = new Set();
-let sendingPublicMessage = false;
-let publicReplyTo = null;
-let privateReplyTo = null;
 
-let stopPrivateBlockByMe = null;
-let stopPrivateBlockByOther = null;
-let stopPrivateLockByMe = null;
-let stopPrivateLockByOther = null;
+// إنشاء معرف دخول من الاسم
+function makeLoginEmail(name) {
+  let hash = 2166136261;
+  const value = name.trim().toLowerCase();
 
-let isPrivateBlockedByMe = false;
-let isPrivateBlockedByOther = false;
-let isPrivateLockedByMe = false;
-let isPrivateLockedByOther = false;
-
-let moderatorsMap = {};
-let siteBansMap = {};
-let stopModeratorsWatcher = null;
-let stopSiteBansWatcher = null;
-let stopCurrentUserBanWatcher = null;
-let stopReportsWatcher = null;
-
-const SOUND_PREF_KEY = "aljoker_private_sound_muted";
-let isPrivateSoundMuted = safeGetStorage(SOUND_PREF_KEY) === "true";
-let jokerAudioCtx = null;
-let lastNotificationSoundAt = 0;
-
-function isOwner(uid) {
-  return Boolean(uid && OWNER_UID && uid === OWNER_UID);
-}
-
-function isModerator(uid) {
-  return Boolean(uid && moderatorsMap && moderatorsMap[uid] === true);
-}
-
-function canModerate(uid) {
-  return isOwner(uid) || isModerator(uid);
-}
-
-function getUserRoleBadge(uid) {
-  if (isOwner(uid)) return " 👑 (أدمن)";
-  if (isModerator(uid)) return " 🛡️ (مشرف)";
-  return "";
-}
-
-function setModStatus(text) {
-  if ($("moderationStatus")) {
-    $("moderationStatus").textContent = text;
+  for (let i = 0; i < value.length; i++) {
+    hash ^= value.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
   }
+
+  return "joker" + (hash >>> 0).toString(16) + "@aljoker-login.com";
 }
 
-function setBroadcastStatus(text) {
-  if ($("broadcastStatus")) {
-    $("broadcastStatus").textContent = text;
+// التنبيهات
+function showMessage(text) {
+  $("message").textContent = text;
+}
+
+function showChatNotice(text) {
+  $("chatNotice").textContent = text;
+}
+
+// التنقل
+function showPage(page) {
+  $("onlinePage").hidden = page !== "online";
+  $("privatePage").hidden = page !== "private";
+  $("privateChatPage").hidden = page !== "privateChat";
+  $("publicPage").hidden = page !== "public";
+}
+
+$("onlineTab").onclick = () => showPage("online");
+$("privateTab").onclick = () => showPage("private");
+$("publicTab").onclick = () => showPage("public");
+
+$("backToPrivateBtn").onclick = () => {
+  if (stopPrivateMessages) {
+    stopPrivateMessages();
+    stopPrivateMessages = null;
   }
+
+  currentPrivateChat = null;
+  showPage("private");
+};
+
+// إيقاف المستمعين
+function stopAllListeners() {
+  if (stopMessages) stopMessages();
+  if (stopOnlineUsers) stopOnlineUsers();
+  if (stopPrivateChats) stopPrivateChats();
+  if (stopPrivateMessages) stopPrivateMessages();
+
+  stopMessages = null;
+  stopOnlineUsers = null;
+  stopPrivateChats = null;
+  stopPrivateMessages = null;
 }
 
-function renderReportsAdminBox(reportsData) {
-  const listEl = $("reportsAdminList");
-  if (!listEl) return;
+// إنشاء حساب جديد
+$("saveProfileBtn").onclick = async () => {
+  if (profileSaving) return;
 
-  if (!reportsData || typeof reportsData !== "object") {
-    listEl.innerHTML = `<p style="margin:0; font-size:0.82rem; color:var(--wa-muted);">لا توجد بلاغات حالياً.</p>`;
+  const name = $("name").value.trim();
+  const age = Number($("age").value);
+  const password = $("password").value;
+
+  if (!name) {
+    showMessage("اكتب اسمك الأول");
     return;
   }
 
-  const entries = Object.entries(reportsData).reverse();
-  if (entries.length === 0) {
-    listEl.innerHTML = `<p style="margin:0; font-size:0.82rem; color:var(--wa-muted);">لا توجد بلاغات حالياً.</p>`;
+  if (!Number.isInteger(age) || age < 1 || age > 120) {
+    showMessage("اكتب عمرك بشكل صحيح");
     return;
   }
 
-  listEl.innerHTML = "";
-  entries.forEach(([reportId, item]) => {
-    const card = document.createElement("div");
-    card.style.cssText = `
-      background: var(--wa-panel);
-      border: 1px solid var(--wa-border);
-      border-radius: 10px;
-      padding: 9px 10px;
-      font-size: 0.84rem;
-    `;
+  if (password.length < 6) {
+    showMessage("كلمة السر لازم تكون 6 أحرف على الأقل");
+    return;
+  }
 
-    const timeStr = item && item.createdAt
-      ? new Date(item.createdAt).toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" })
-      : "";
+  if (currentUser && !currentUser.isAnonymous) {
+    showMessage("أنت مسجل بالفعل في حساب");
+    return;
+  }
 
-    card.innerHTML = `
-      <div style="display:flex; justify-content:space-between; gap:8px; margin-bottom:4px;">
-        <strong>ضد: ${(item && item.reportedName) || "مستخدم"}</strong>
-        <span style="font-size:0.75rem; color:var(--wa-muted);">${timeStr}</span>
-      </div>
-      <div style="color:var(--wa-muted); font-size:0.78rem; margin-bottom:4px;">
-        المُبلّغ: ${(item && item.reporterName) || "مستخدم"}
-      </div>
-      <div style="margin-bottom:8px; color:var(--wa-text);">السبب: ${(item && item.reason) || "-"}</div>
-      <button type="button" data-del-report="${reportId}" style="
-        background: rgba(239, 68, 68, 0.18);
-        color: #FCA5A5;
-        border: 1px solid rgba(239, 68, 68, 0.35);
-        padding: 5px 10px;
-        font-size: 0.78rem;
-        border-radius: 7px;
-        cursor: pointer;
-      ">حذف البلاغ</button>
-    `;
+  profileSaving = true;
+  $("saveProfileBtn").disabled = true;
 
-    card.querySelector("[data-del-report]").addEventListener("click", async () => {
-      try {
-        await remove(ref(db, "reports/" + reportId));
-      } catch (err) {
-        setModStatus("تعذر حذف البلاغ: " + err.message);
-      }
+  try {
+    const email = makeLoginEmail(name);
+    const credential = EmailAuthProvider.credential(email, password);
+
+    let result;
+
+    if (currentUser && currentUser.isAnonymous) {
+      result = await linkWithCredential(currentUser, credential);
+    } else {
+      result = await createUserWithEmailAndPassword(
+        auth,
+        email,
+        password
+      );
+    }
+
+    currentUser = result.user;
+    currentName = name;
+
+    await set(ref(db, "publicProfiles/" + currentUser.uid), {
+      name: name,
+      age: age,
+      online: false
     });
 
-    listEl.appendChild(card);
-  });
-}
+    const privateUserRef = ref(
+      db,
+      "privateUsers/" + currentUser.uid
+    );
 
-function initReportsBox(myUid) {
-  const modPanel = document.querySelector(".moderation-panel");
-  if (!modPanel) return;
+    const oldPrivateUser = await get(privateUserRef);
 
-  if (!document.getElementById("reportsAdminBox")) {
-    const box = document.createElement("div");
-    box.id = "reportsAdminBox";
-    box.style.marginTop = "12px";
-    box.style.paddingTop = "10px";
-    box.style.borderTop = "1px solid rgba(233, 237, 239, 0.12)";
-    box.innerHTML = `
-      <h4 style="margin:0 0 8px; font-size:0.95rem; color:var(--wa-accent-hover);">🚩 البلاغات الواردة</h4>
-      <div id="reportsAdminList" style="display:flex; flex-direction:column; gap:8px;">
-        <p style="margin:0; font-size:0.82rem; color:var(--wa-muted);">جاري تحميل البلاغات...</p>
-      </div>
-    `;
-    modPanel.appendChild(box);
-  }
-
-  if (typeof stopReportsWatcher === "function") {
-    stopReportsWatcher();
-    stopReportsWatcher = null;
-  }
-
-  if (!myUid || !isOwner(myUid)) {
-    const listEl = $("reportsAdminList");
-    if (listEl) {
-      listEl.innerHTML = `<p style="margin:0; font-size:0.82rem; color:var(--wa-muted);">متاح للأدمن فقط.</p>`;
+    if (oldPrivateUser.exists()) {
+      await update(privateUserRef, { age: age });
+    } else {
+      await set(privateUserRef, {
+        age: age,
+        createdAt: Date.now()
+      });
     }
+
+    $("authSection").hidden = true;
+    $("chatSection").hidden = false;
+
+    await startChat(currentUser);
+
+    showMessage("");
+    $("password").value = "";
+
+  } catch (error) {
+    if (error.code === "auth/credential-already-in-use") {
+      showMessage("اسم المستخدم مستخدم بالفعل");
+    } else if (error.code === "auth/weak-password") {
+      showMessage("كلمة السر ضعيفة");
+    } else if (error.code === "auth/email-already-in-use") {
+      showMessage("هذا الاسم مستخدم بالفعل");
+    } else {
+      showMessage("تعذر إنشاء الحساب: " + error.message);
+    }
+  } finally {
+    profileSaving = false;
+    $("saveProfileBtn").disabled = false;
+  }
+};
+
+// تسجيل الدخول لحساب موجود
+$("loginBtn").onclick = async () => {
+  if (loginRunning) return;
+
+  const name = $("name").value.trim();
+  const password = $("password").value;
+
+  if (!name) {
+    showMessage("اكتب اسم المستخدم");
     return;
   }
 
-  stopReportsWatcher = onValue(
-    ref(db, "reports"),
-    snap => {
-      renderReportsAdminBox(snap.val());
-    },
-    err => {
-      const listEl = $("reportsAdminList");
-      if (listEl) {
-        listEl.innerHTML = `<p style="margin:0; font-size:0.82rem; color:var(--wa-muted);">تعذر تحميل البلاغات: ${err.message}</p>`;
-      }
+  if (!password) {
+    showMessage("اكتب كلمة السر");
+    return;
+  }
+
+  loginRunning = true;
+  $("loginBtn").disabled = true;
+
+  try {
+    const email = makeLoginEmail(name);
+
+    const result = await signInWithEmailAndPassword(
+      auth,
+      email,
+      password
+    );
+
+    currentUser = result.user;
+
+    const snapshot = await get(
+      ref(db, "publicProfiles/" + currentUser.uid)
+    );
+
+    if (!snapshot.exists()) {
+      showMessage("الحساب موجود لكن بيانات الملف الشخصي غير موجودة");
+      return;
     }
-  );
-}
 
-function updateModerationPanelUi() {
-  const panel = $("moderationPanel");
-  const adminOnlyBox = $("adminModControls");
-  const myUid = currentUser ? currentUser.uid : null;
-  const hasStaffAccess = canModerate(myUid);
+    currentName = snapshot.val().name;
 
-  if (panel) {
-    panel.hidden = !hasStaffAccess;
-    panel.style.display = hasStaffAccess ? "block" : "none";
-  }
+    $("authSection").hidden = true;
+    $("chatSection").hidden = false;
 
-  if (adminOnlyBox) {
-    adminOnlyBox.hidden = !isOwner(myUid);
-    adminOnlyBox.style.display = isOwner(myUid) ? "block" : "none";
-  }
+    await startChat(currentUser);
 
-  if ($("clearPublicChatBtn")) {
-    $("clearPublicChatBtn").hidden = !hasStaffAccess;
-  }
-}
+    $("password").value = "";
+    showMessage("");
 
-function stopRolesAndBansWatchers() {
-  if (typeof stopModeratorsWatcher === "function") stopModeratorsWatcher();
-  if (typeof stopSiteBansWatcher === "function") stopSiteBansWatcher();
-  if (typeof stopCurrentUserBanWatcher === "function") stopCurrentUserBanWatcher();
-  if (typeof stopReportsWatcher === "function") stopReportsWatcher();
-
-  stopModeratorsWatcher = null;
-  stopSiteBansWatcher = null;
-  stopCurrentUserBanWatcher = null;
-  stopReportsWatcher = null;
-}
-
-function startRolesAndBansWatchers(myUid) {
-  stopRolesAndBansWatchers();
-  updateModerationPanelUi();
-  initReportsBox(myUid);
-
-  stopModeratorsWatcher = onValue(
-    ref(db, "moderators"),
-    snap => {
-      moderatorsMap = snap.val() || {};
-      updateModerationPanelUi();
-      if (myUid) renderOnlineUsers(myUid);
-    },
-    err => {
-      updateModerationPanelUi();
-      setModStatus("تعذر متابعة المشرفين: " + err.message);
+  } catch (error) {
+    if (
+      error.code === "auth/invalid-credential" ||
+      error.code === "auth/wrong-password" ||
+      error.code === "auth/user-not-found"
+    ) {
+      showMessage("اسم المستخدم أو كلمة السر غير صحيحة");
+    } else {
+      showMessage("تعذر تسجيل الدخول: " + error.message);
     }
-  );
+  } finally {
+    loginRunning = false;
+    $("loginBtn").disabled = false;
+  }
+};
 
-  stopSiteBansWatcher = onValue(
-    ref(db, "siteBans"),
-    snap => {
-      siteBansMap = snap.val() || {};
-    },
-    err => setModStatus("تعذر متابعة قائمة الحظر: " + err.message)
-  );
+// متابعة حالة الحساب
+onAuthStateChanged(auth, async user => {
+  currentUser = user;
 
-  if (myUid) {
-    stopCurrentUserBanWatcher = onValue(ref(db, "siteBans/" + myUid), async snap => {
-      if (snap.exists() && !isOwner(myUid)) {
-        const banData = snap.val() || {};
-        alert(
-          "تم حظرك من دخول الشات." +
-            (banData.reason ? "\nالسبب: " + banData.reason : "")
-        );
+  stopAllListeners();
+  activeChatUid = null;
+  currentPrivateChat = null;
+
+  if (!user) {
+    $("authSection").hidden = false;
+    $("chatSection").hidden = true;
+    return;
+  }
+
+  try {
+    const snapshot = await get(
+      ref(db, "publicProfiles/" + user.uid)
+    );
+
+    if (!snapshot.exists() || !snapshot.val().name) {
+      $("authSection").hidden = false;
+      $("chatSection").hidden = true;
+      return;
+    }
+
+    currentName = snapshot.val().name;
+
+    $("authSection").hidden = true;
+    $("chatSection").hidden = false;
+
+    await startChat(user);
+
+  } catch (error) {
+    showMessage("حصل خطأ: " + error.message);
+  }
+});
+
+// تشغيل الشات
+async function startChat(user) {
+  if (activeChatUid === user.uid) return;
+
+  activeChatUid = user.uid;
+
+  try {
+    const userRef = ref(db, "publicProfiles/" + user.uid);
+    const onlineRef = ref(
+      db,
+      "publicProfiles/" + user.uid + "/online"
+    );
+
+    await onDisconnect(onlineRef).set(false);
+
+    await update(userRef, {
+      online: true
+    });
+
+    $("welcome").textContent = "أهلاً يا " + currentName;
+
+    // زر تأمين الحساب بكلمة سر
+    if (!$("secureAccountBtn")) {
+      const secureBtn = document.createElement("button");
+      secureBtn.id = "secureAccountBtn";
+      secureBtn.textContent = "🔐 تأمين حسابي بكلمة سر";
+      secureBtn.style.cssText =
+        "display:block;width:100%;margin:10px 0;padding:12px;border-radius:10px;";
+
+      $("welcome").after(secureBtn);
+
+      secureBtn.onclick = async () => {
+        if (!currentUser || !currentUser.isAnonymous) {
+          showChatNotice("حسابك مربوط بالفعل بكلمة سر");
+          return;
+        }
+
+        const password = prompt("اكتب كلمة سر من 6 أحرف على الأقل:");
+
+        if (!password) return;
+
+        if (password.length < 6) {
+          alert("كلمة السر لازم تكون 6 أحرف على الأقل");
+          return;
+        }
+
         try {
-          await update(ref(db, "publicProfiles/" + myUid), {
-            online: false,
-            lastSeen: serverTimestamp()
-          });
-          await signOut(auth);
-        } catch (_) {}
-        setViewMode("auth");
-      }
+          const email = makeLoginEmail(currentName);
+          const credential = EmailAuthProvider.credential(email, password);
+
+          const result = await linkWithCredential(currentUser, credential);
+          currentUser = result.user;
+
+          showChatNotice("تم تأمين حسابك بنجاح 🔐");
+
+          secureBtn.textContent = "✅ حسابك مؤمّن";
+          secureBtn.disabled = true;
+
+        } catch (error) {
+          if (error.code === "auth/credential-already-in-use") {
+            alert("اسم المستخدم مستخدم في حساب آخر");
+          } else {
+            alert("تعذر تأمين الحساب: " + error.message);
+          }
+        }
+      };
+    }
+
+
+    showPage("online");
+
+    // الأعضاء المتصلون
+    stopOnlineUsers = onValue(
+      ref(db, "publicProfiles"),
+      snapshot => {
+        const users = snapshot.val() || {};
+
+        $("onlineUsers").innerHTML = "";
+
+        let count = 0;
+
+        Object.entries(users).forEach(([uid, data]) => {
+          if (!data || data.online !== true) return;
+
+          count++;
+
+          const row = document.createElement("div");
+          row.className = "online-user";
+
+          const dot = document.createElement("span");
+          dot.className = "online-dot";
+
+          const username = document.createElement("span");
+          username.className = "online-name";
+
+          username.textContent =
+(uid === OWNER_UID
+? "♠ ALJOKER 👑 صاحب الموقع"
+: (data.name || "عضو")) +
+(data.age ? " (" + data.age + " سنة)" : " (السن غير محدد)") +
+(uid === user.uid ? " (أنت)" : "");
+
+          row.append(dot, username);
+
+          if (uid !== user.uid) {
+            row.style.cursor = "pointer";
+
+            row.onclick = () => {
+              openPrivateChat(uid, data.name || "عضو");
+            };
+          }
+
+          $("onlineUsers").appendChild(row);
+        });
+
+        if (count === 0) {
+          $("onlineUsers").textContent =
+            "لا يوجد أعضاء متصلون حالياً";
+        }
+      },
+      error => showChatNotice(error.message)
+    );
+
+    // المحادثات الخاصة
+    stopPrivateChats = onValue(
+      ref(db, "userChats/" + user.uid),
+      snapshot => {
+        const chats = snapshot.val() || {};
+        const list = $("privateChatsList");
+
+        list.innerHTML = "";
+
+        const entries = Object.entries(chats);
+
+        if (entries.length === 0) {
+          list.textContent = "لسه مفيش محادثات خاصة";
+          return;
+        }
+
+        entries.forEach(([chatId, data]) => {
+          const button = document.createElement("button");
+
+          button.className = "private-chat-item";
+          button.textContent = "♠ " + (data.otherName || "عضو");
+
+          button.onclick = () => {
+            openPrivateChat(
+              data.otherUid,
+              data.otherName || "عضو"
+            );
+          };
+
+          list.appendChild(button);
+        });
+      },
+      error => showChatNotice(error.message)
+    );
+
+    // الرسائل العامة
+    $("messages").innerHTML = "";
+
+    stopMessages = onChildAdded(
+      ref(db, "messages"),
+      snap => {
+        const data = snap.val();
+        if (!data) return;
+
+        const div = document.createElement("div");
+        div.className = "message";
+
+        const sender = document.createElement("strong");
+        sender.textContent = (data.name || "عضو") + ": ";
+
+        const content = document.createTextNode(data.text || "");
+
+        div.append(sender, content);
+        $("messages").appendChild(div);
+
+        $("messages").scrollTop =
+          $("messages").scrollHeight;
+      },
+      error => showChatNotice(error.message)
+    );
+
+    showChatNotice("");
+
+  } catch (error) {
+    activeChatUid = null;
+    showChatNotice("تعذر تشغيل الشات: " + error.message);
+    throw error;
+  }
+}
+
+// فتح محادثة خاصة
+async function openPrivateChat(otherUid, otherName) {
+  if (!currentUser || otherUid === currentUser.uid) return;
+
+  try {
+    showChatNotice("جاري فتح المحادثة...");
+
+    const myUid = currentUser.uid;
+    const chatId = [myUid, otherUid].sort().join("_");
+
+    const chatRef = ref(db, "privateChats/" + chatId);
+
+    await update(chatRef, {
+      members: {
+        [myUid]: true,
+        [otherUid]: true
+      },
+      updatedAt: Date.now()
     });
+
+    await update(
+      ref(db, "userChats/" + myUid + "/" + chatId),
+      {
+        otherUid: otherUid,
+        otherName: otherName
+      }
+    );
+
+    await update(
+      ref(db, "userChats/" + otherUid + "/" + chatId),
+      {
+        otherUid: myUid,
+        otherName: currentName
+      }
+    );
+
+    if (stopPrivateMessages) {
+      stopPrivateMessages();
+      stopPrivateMessages = null;
+    }
+
+    currentPrivateChat = chatId;
+
+    $("privateChatTitle").textContent =
+      "محادثة مع " + otherName;
+
+    $("privateMessages").innerHTML = "";
+
+    showPage("privateChat");
+
+    stopPrivateMessages = onChildAdded(
+      ref(db, "privateChats/" + chatId + "/messages"),
+      snap => {
+        const data = snap.val();
+        if (!data) return;
+
+        const div = document.createElement("div");
+        div.className = "message";
+
+        const sender = document.createElement("strong");
+        sender.textContent = (data.name || "عضو") + ": ";
+
+        const content = document.createTextNode(data.text || "");
+
+        div.append(sender, content);
+        $("privateMessages").appendChild(div);
+
+        $("privateMessages").scrollTop =
+          $("privateMessages").scrollHeight;
+      },
+      error => showChatNotice(error.message)
+    );
+
+    showChatNotice("");
+
+  } catch (error) {
+    showChatNotice("تعذر فتح المحادثة: " + error.message);
   }
 }
 
-async function grantModeratorRole(targetUid) {
-  if (!currentUser || !isOwner(currentUser.uid)) {
-    setModStatus("الأدمن فقط يمكنه تعيين المشرفين.");
-    return;
+// إرسال رسالة عامة
+$("sendBtn").onclick = async () => {
+  const text = $("messageInput").value.trim();
+
+  if (!text || !currentUser) return;
+
+  try {
+    await push(ref(db, "messages"), {
+      uid: currentUser.uid,
+      name: currentName,
+      text: text,
+      time: Date.now()
+    });
+
+    $("messageInput").value = "";
+    showChatNotice("");
+
+  } catch (error) {
+    showChatNotice(error.message);
   }
-  const cleanUid = (targetUid || "").trim();
-  if (!cleanUid || cleanUid === OWNER_UID) {
-    setModStatus("أدخل UID صحيح لعضو غير الأدمن.");
+};
+
+// إرسال رسالة خاصة
+$("sendPrivateBtn").onclick = async () => {
+  const text = $("privateMessageInput").value.trim();
+
+  if (!text || !currentUser || !currentPrivateChat) return;
+
+  try {
+    await push(
+      ref(db, "privateChats/" + currentPrivateChat + "/messages"),
+      {
+        uid: currentUser.uid,
+        name: currentName,
+        text: text,
+        time: Date.now()
+      }
+    );
+
+    $("privateMessageInput").value = "";
+    showChatNotice("");
+
+  } catch (error) {
+    showChatNotice("تعذر إرسال الرسالة: " + error.message);
+  }
+};
+
+// الإرسال بزر Enter
+$("messageInput").addEventListener("keydown", event => {
+  if (event.key === "Enter") {
+    $("sendBtn").click();
+  }
+});
+
+$("privateMessageInput").addEventListener("keydown", event => {
+  if (event.key === "Enter") {
+    $("sendPrivateBtn").click();
+  }
+});
+
+// تسجيل الخروج
+$("logoutBtn").onclick = async () => {
+  if (!currentUser) return;
+
+  if (currentUser.isAnonymous) {
+    showChatNotice(
+      "حسابك غير مربوط بكلمة سر. أنشئ حسابًا دائمًا أولًا حتى لا تفقد إمكانية الرجوع إليه."
+    );
     return;
   }
 
-  await set(ref(db, "moderators/" + cleanUid), true);
-  setModStatus("تم تعيين العضو مشرفاً بنجاح 🛡️");
-}
+  const confirmed = confirm(
+    "هل تريد تسجيل الخروج من حساب الجوكر؟"
+  );
 
-async function revokeModeratorRole(targetUid) {
-  if (!currentUser || !isOwner(currentUser.uid)) {
-    setModStatus("الأدمن فقط يمكنه سحب الإشراف.");
-    return;
-  }
-  const cleanUid = (targetUid || "").trim();
-  if (!cleanUid) {
-    setModStatus("أدخل UID صحيح.");
-    return;
-  }
+  if (!confirmed) return;
 
-  await remove(ref(db, "moderators/" + cleanUid));
-  setModStatus("تم سحب صلاحية الإشراف.");
-}
+  try {
+    await set(
+      ref(db, "publicProfiles/" + currentUser.uid + "/online"),
+      false
+    );
 
-async function banUserFromSite(targetUid, reason) {
-  if (!currentUser || !canModerate(currentUser.uid)) {
-    setModStatus("ليس لديك صلاحية الحظر.");
-    return;
-  }
-  const cleanUid = (targetUid || "").trim();
-  if (!cleanUid) {
-    setModStatus("أدخل UID صحيح للعضو.");
-    return;
-  }
-  if (isOwner(cleanUid)) {
-    setModStatus("لا يمكن حظر الأدمن.");
-    return;
-  }
-  if (!isOwner(currentUser.uid) && isModerator(cleanUid)) {
-    setModStatus("المشرف لا يمكنه حظر مشرف آخر؛ تواصل مع الأدمن.");
-    return;
-  }
+    await signOut(auth);
 
-  await set(ref(db, "siteBans/" + cleanUid), {
-    reason: (reason || "").trim(),
-    bannedBy: currentUser.uid,
-    bannedAt: Date.now()
-  });
+    showChatNotice("");
 
-  await update(ref(db, "publicProfiles/" + cleanUid), {
-    online: false,
-    lastSeen: serverTimestamp()
+  } catch (error) {
+    showChatNotice("تعذر تسجيل الخروج: " + error.message);
+  }
+};
+
+console.log("ALJOKER SCRIPT WORKING");
