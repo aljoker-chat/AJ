@@ -192,6 +192,33 @@ button:disabled {
   margin-bottom: 12px;
 }
 
+/* البحث السريع */
+.list-search-input {
+  width: 100%;
+  padding: 10px 14px;
+  margin-bottom: 12px;
+  border-radius: 22px;
+  border: 1px solid var(--wa-border);
+  background-color: var(--wa-input-bg);
+  color: var(--wa-text);
+  font-size: 0.92rem;
+  outline: none;
+}
+
+.list-search-input:focus {
+  border-color: var(--wa-accent);
+}
+
+.list-search-input::placeholder {
+  color: var(--wa-muted);
+}
+
+.empty-search-notice {
+  color: var(--wa-muted);
+  font-size: 0.88rem;
+  padding: 8px 4px;
+}
+
 .online-user-card,
 .private-chat-item {
   width: 100%;
@@ -468,7 +495,7 @@ button:disabled {
   text-overflow: ellipsis;
 }
 
-/* الوقت وعلامات الصح المزدوجة في أسفل الرسالة */
+/* الوقت وعلامات الصح المزدوجة وحذف الرسالة */
 .message-meta {
   display: inline-flex;
   align-items: center;
@@ -493,6 +520,22 @@ button:disabled {
 
 .message-ticks.read {
   color: var(--wa-read-tick);
+}
+
+.delete-msg-btn {
+  background: transparent;
+  color: rgba(233, 237, 239, 0.55);
+  padding: 2px 4px;
+  font-size: 0.78rem;
+  line-height: 1;
+  border-radius: 6px;
+  margin-left: 6px;
+  vertical-align: middle;
+}
+
+.delete-msg-btn:hover {
+  background-color: rgba(239, 68, 68, 0.22);
+  color: #FCA5A5;
 }
 
 .chat-image {
