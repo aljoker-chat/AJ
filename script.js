@@ -292,7 +292,7 @@ let currentPrivateChat = null;
 let currentPrivateOtherUid = null;
 let currentPrivateOtherName = "";
 let activeChatUid = null;
-const OWNER_UID = "AG5UvSwpqhZC9x9ncbRKOfp0qFu2";
+const OWNER_UID = "lvaVSWtvi7Sde1zunqIEoKgo0s52";
 
 let moderatorsMap = {};
 let mutesMap = {};
