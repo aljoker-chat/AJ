@@ -63,6 +63,13 @@ function makeLoginEmail(name) {
   return "joker" + (hash >>> 0).toString(16) + "@aljoker-login.com";
 }
 
+// تنظيف أي كلمة OWNER قديمة في الاسم أو العرض
+const cleanDisplayName = name =>
+  String(name || "")
+    .replace(/\bOWNER\b/gi, "")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+
 const showMessage = t => { if ($("message")) $("message").textContent = t; };
 const showChatNotice = t => { if ($("chatNotice")) $("chatNotice").textContent = t; };
 const isOwner = uid => Boolean(uid && OWNER_UIDS.has(uid));
@@ -299,7 +306,7 @@ function setReply(kind, data) {
   if ($(kind + "ReplyPreview")) $(kind + "ReplyPreview").hidden = !data;
   if ($(kind + "ReplyText")) {
     $(kind + "ReplyText").textContent = data
-      ? data.name + ": " + (data.text || (data.image ? "📷 صورة" : ""))
+      ? cleanDisplayName(data.name) + ": " + (data.text || (data.image ? "📷 صورة" : ""))
       : "";
   }
 }
@@ -402,7 +409,8 @@ function buildMessage(snap, kind, base) {
   msg.className = "message";
 
   const who = document.createElement("strong");
-  who.textContent = (mine ? "أنت" : (d.name || "عضو")) + badge(d.uid);
+  const senderLabel = mine ? cleanDisplayName(currentName) : cleanDisplayName(d.name || "عضو");
+  who.textContent = (senderLabel || (mine ? "أنت" : "عضو")) + badge(d.uid);
   msg.append(who);
 
   if (d.replyTo) {
@@ -410,7 +418,7 @@ function buildMessage(snap, kind, base) {
     q.className = "quoted-reply-box";
     const qs = document.createElement("span");
     qs.className = "quoted-reply-sender";
-    qs.textContent = d.replyTo.name || "عضو";
+    qs.textContent = cleanDisplayName(d.replyTo.name) || "عضو";
     const qt = document.createElement("span");
     qt.className = "quoted-reply-text";
     qt.textContent = d.replyTo.text || (d.replyTo.hasImage ? "📷 صورة" : "");
@@ -438,200 +446,4 @@ function buildMessage(snap, kind, base) {
   if (d.text) msg.append(document.createTextNode(d.text));
 
   const meta = document.createElement("span");
-  meta.className = "message-meta";
-  const tm = document.createElement("span");
-  tm.className = "message-time";
-  tm.textContent = fmtTime(d.time);
-  meta.append(tm);
-
-  if (kind === "private" && mine) {
-    const tk = document.createElement("span");
-    tk.className = "message-ticks";
-    tk.dataset.time = d.time;
-    setTick(tk);
-    meta.append(tk);
-  }
-
-  const triggerReply = () => setReply(kind, {
-    id: snap.key,
-    name: d.name || "عضو",
-    text: d.text ? truncate(d.text) : "📷 صورة",
-    hasImage: Boolean(d.image)
-  });
-
-  meta.append(smallBtn("↩", triggerReply));
-
-  if (mine || isMod(currentUser.uid)) {
-    meta.append(smallBtn("🗑", async () => {
-      if (!confirm("حذف هذه الرسالة؟")) return;
-      try { await remove(ref(db, base + "/" + snap.key)); }
-      catch (e) { showChatNotice("تعذر الحذف: " + e.message); }
-    }));
-  }
-
-  msg.append(meta);
-  row.append(msg);
-  attachSwipeToReply(row, msg, triggerReply);
-  return row;
-}
-
-function listenMessages(path, box, kind) {
-  box.innerHTML = "";
-  const started = Date.now();
-  const stopAdd = onChildAdded(ref(db, path), snap => {
-    const row = buildMessage(snap, kind, path);
-    if (!row) return;
-    box.appendChild(row);
-    box.scrollTop = box.scrollHeight;
-    const d = snap.val();
-    if (d && d.uid !== currentUser.uid && Number(d.time || 0) > started) {
-      playSound();
-      if (kind === "private") markRead();
-    }
-  }, e => showChatNotice(e.message));
-
-  const stopDel = onChildRemoved(ref(db, path), snap => {
-    const el = box.querySelector('[data-id="' + snap.key + '"]');
-    if (el) el.remove();
-  });
-
-  return () => { stopAdd(); stopDel(); };
-}
-
-function markRead() {
-  if (!currentChat || !currentUser) return;
-  set(ref(db, "privateChats/" + currentChat + "/reads/" + currentUser.uid), Date.now()).catch(() => {});
-}
-
-// ---------- الإرسال والصور ----------
-async function send(kind, imageDataUrl = "") {
-  const input = $(kind === "public" ? "messageInput" : "privateMessageInput");
-  const text = input ? input.value.trim() : "";
-  if ((!text && !imageDataUrl) || !currentUser) return;
-  if (kind === "private" && !currentChat) return;
-
-  if (kind === "public" && muteUntil > Date.now()) {
-    showChatNotice("أنت مكتوم حتى " + fmtTime(muteUntil));
-    return;
-  }
-
-  if (kind === "private" && imageDataUrl && !canOtherReceiveMedia()) {
-    showChatNotice("الطرف الآخر لازم يفعّل السماح بالوسائط أولاً");
-    return;
-  }
-
-  const data = {
-    uid: currentUser.uid,
-    name: currentName,
-    text: text.slice(0, 1000),
-    time: Date.now()
-  };
-  if (imageDataUrl) data.image = imageDataUrl;
-  if (reply[kind]) data.replyTo = reply[kind];
-
-  try {
-    await push(
-      ref(db, kind === "public" ? "messages" : "privateChats/" + currentChat + "/messages"),
-      data
-    );
-    if (input) input.value = "";
-    setReply(kind, null);
-    showChatNotice("");
-  } catch (e) {
-    showChatNotice("تعذر الإرسال: " + e.message);
-  }
-}
-
-function compressImageFile(file) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      const img = new Image();
-      img.onload = () => {
-        const maxSide = 800;
-        let { width, height } = img;
-        if (width > maxSide || height > maxSide) {
-          if (width > height) {
-            height = Math.round((height * maxSide) / width);
-            width = maxSide;
-          } else {
-            width = Math.round((width * maxSide) / height);
-            height = maxSide;
-          }
-        }
-        const canvas = document.createElement("canvas");
-        canvas.width = width;
-        canvas.height = height;
-        const ctx = canvas.getContext("2d");
-        ctx.drawImage(img, 0, 0, width, height);
-        resolve(canvas.toDataURL("image/jpeg", 0.72));
-      };
-      img.onerror = () => reject(new Error("تعذر قراءة الصورة"));
-      img.src = reader.result;
-    };
-    reader.onerror = () => reject(new Error("تعذر تحميل الملف"));
-    reader.readAsDataURL(file);
-  });
-}
-
-function setupPrivateImagePicker() {
-  const btn = $("privateImageBtn");
-  if (!btn) return;
-
-  let fileInput = $("privateImageFileInput");
-  if (!fileInput) {
-    fileInput = document.createElement("input");
-    fileInput.type = "file";
-    fileInput.accept = "image/*";
-    fileInput.id = "privateImageFileInput";
-    fileInput.style.display = "none";
-    document.body.appendChild(fileInput);
-  }
-
-  btn.onclick = () => {
-    if (!currentChat || !otherUid) return;
-    if (!canOtherReceiveMedia()) {
-      showChatNotice("لازم " + (otherName || "الطرف الآخر") + " يفعّل السماح بالوسائط الأول");
-      return;
-    }
-    fileInput.value = "";
-    fileInput.click();
-  };
-
-  fileInput.onchange = async () => {
-    const file = fileInput.files && fileInput.files[0];
-    if (!file) return;
-    if (!canOtherReceiveMedia()) {
-      showChatNotice("الطرف الآخر لا يسمح بالوسائط");
-      return;
-    }
-    try {
-      showChatNotice("جاري تجهيز الصورة...");
-      const dataUrl = await compressImageFile(file);
-      await send("private", dataUrl);
-    } catch (e) {
-      showChatNotice("تعذر إرسال الصورة: " + e.message);
-    }
-  };
-}
-setupPrivateImagePicker();
-
-if ($("sendBtn")) $("sendBtn").onclick = () => send("public");
-if ($("sendPrivateBtn")) $("sendPrivateBtn").onclick = () => send("private");
-if ($("messageInput")) $("messageInput").addEventListener("keydown", e => { if (e.key === "Enter") send("public"); });
-if ($("privateMessageInput")) $("privateMessageInput").addEventListener("keydown", e => { if (e.key === "Enter") send("private"); });
-if ($("broadcastBox")) $("broadcastBox").hidden = true;
-
-// ---------- الإشراف والبلاغات والحظر ----------
-async function toggleBan(uid, name, reason = "") {
-  if (!currentUser || !isMod(currentUser.uid) || !uid || isOwner(uid)) return;
-  try {
-    const snap = await get(ref(db, "moderation/bans/" + uid));
-    if (snap.exists() && snap.val().banned) {
-      if (!confirm("فك الحظر عن " + (name || "العضو") + "؟")) return;
-      await remove(ref(db, "moderation/bans/" + uid));
-      showChatNotice("تم فك الحظر عن " + (name || "العضو"));
-      return;
-    }
-
-    const finalReason = reason || prompt("سبب الحظر لـ " + (name || "العضو") + ":", "مخالفة قواعد
+  meta.class
