@@ -447,3 +447,5 @@ function buildMessage(snap, kind, base) {
 
   const meta = document.createElement("span");
   meta.class
+  const finalReason = reason || prompt("سبب الحظر لـ " + (name || "العضو") + ":", "مخالفة قواعد الشات") || "";
+
