@@ -310,7 +310,7 @@
   <div class="app">
 
     <header>
-      <h1>شات الجوكر | ♠ ALJOKER ♠</h1>
+      <h1>شات الجوكر | ♠ ALJOKER 👑</h1>
       <p>عالمك الخاص للدردشة والتواصل المباشر</p>
     </header>
 
@@ -464,15 +464,22 @@
     </section>
 
   </div>
-    
+
   <script>
     window.addEventListener("error", function (e) {
       var t = document.getElementById("message");
       if (!t) return;
-      var src = e.target && (e.target.src || e.target.href);
-      t.textContent = e.message ? "خطأ: " + e.message : "تعذر تحميل: " + (src || "ملف");
+      if (e.message) {
+        t.textContent = "خطأ: " + e.message;
+        return;
+      }
+      var target = e.target;
+      var rawSrc = target && (target.getAttribute && (target.getAttribute("src") || target.getAttribute("href")) || target.src || target.href);
+      if (rawSrc) {
+        t.textContent = "تعذر تحميل الملف: " + rawSrc.replace(/^\/+/, "");
+      }
     }, true);
   </script>
-  <script type="module" src="script.js?v=27"></script>
+  <script type="module" src="script.js?v=28"></script>
 </body>
 </html>
