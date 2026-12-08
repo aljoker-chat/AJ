@@ -464,18 +464,15 @@
     </section>
 
   </div>
-<script>
-window.addEventListener("error", function (e) {
-  var t = document.getElementById("message");
-  if (t) t.textContent = "خطأ: " + e.message;
-}, true);
-<script>
-window.addEventListener("error", function (e) {
-  var t = document.getElementById("message");
-  if (!t) return;
-  var src = e.target && (e.target.src || e.target.href);
-  t.textContent = e.message ? "خطأ: " + e.message : "تعذر تحميل: " + (src || "ملف");
-}, true);
-</script>
+    
+  <script>
+    window.addEventListener("error", function (e) {
+      var t = document.getElementById("message");
+      if (!t) return;
+      var src = e.target && (e.target.src || e.target.href);
+      t.textContent = e.message ? "خطأ: " + e.message : "تعذر تحميل: " + (src || "ملف");
+    }, true);
+  </script>
+  <script type="module" src="script.js?v=27"></script>
 </body>
 </html>
