@@ -679,7 +679,8 @@ function ensureBanUiInModeration() {
   const input = document.createElement("input");
   input.type = "text";
   input.id = "banTargetUidInput";
-  input.placeholder = "UID للحظر / فك الحظر";
+  input.placeholder = "معرف العضو للحظر أو فك الحظر";
+  input.style.cssText = "flex:1;min-width:160px;padding:6px 8px;border-radius:8px;border:1px solid rgba(255,255,255,0.2);background:#0f172a;color:#fff;";
 
   const banBtn = document.createElement("button");
   banBtn.type = "button";
@@ -695,6 +696,115 @@ function ensureBanUiInModeration() {
 
   wrap.append(input, banBtn);
   adminBox.append(wrap);
+}
+
+function ensureModerationDom() {
+  const chatSec = $("chatSection");
+  if (!chatSec) return;
+
+  let panel = $("moderationPanel");
+  if (!panel) {
+    panel = document.createElement("section");
+    panel.id = "moderationPanel";
+    panel.style.cssText =
+      "margin:12px 0;padding:12px;border-radius:12px;background:rgba(15,23,42,0.85);border:1px solid rgba(250,204,21,0.35);color:#fff;";
+    chatSec.appendChild(panel);
+  }
+
+  let adminBox = $("adminModControls");
+  if (!adminBox) {
+    adminBox = document.createElement("div");
+    adminBox.id = "adminModControls";
+    adminBox.style.cssText = "margin-bottom:10px;padding-bottom:10px;border-bottom:1px solid rgba(255,255,255,0.14);";
+
+    const title = document.createElement("div");
+    title.textContent = "👑 لوحة إدارة الأونر (المشرفين والحظر)";
+    title.style.cssText = "font-weight:bold;margin-bottom:8px;color:#facc15;font-size:13px;";
+
+    const modRow = document.createElement("div");
+    modRow.style.cssText = "display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;";
+
+    const modInput = document.createElement("input");
+    modInput.type = "text";
+    modInput.id = "modTargetUidInput";
+    modInput.placeholder = "معرف العضو للإشراف";
+    modInput.style.cssText = "flex:1;min-width:160px;padding:6px 8px;border-radius:8px;border:1px solid rgba(255,255,255,0.2);background:#0f172a;color:#fff;";
+
+    const grantBtn = document.createElement("button");
+    grantBtn.type = "button";
+    grantBtn.id = "grantModBtn";
+    grantBtn.textContent = "⭐ إضافة مشرف";
+
+    const revokeBtn = document.createElement("button");
+    revokeBtn.type = "button";
+    revokeBtn.id = "revokeModBtn";
+    revokeBtn.textContent = "❌ سحب إشراف";
+
+    modRow.append(modInput, grantBtn, revokeBtn);
+    adminBox.append(title, modRow);
+    panel.prepend(adminBox);
+  }
+
+  let reportsHeader = $("reportsSectionTitle");
+  if (!reportsHeader) {
+    reportsHeader = document.createElement("div");
+    reportsHeader.id = "reportsSectionTitle";
+    reportsHeader.textContent = "🚩 لوحة البلاغات";
+    reportsHeader.style.cssText = "font-weight:bold;margin:8px 0 6px;color:#f87171;font-size:13px;";
+    panel.insertBefore(reportsHeader, $("reportsList") || $("moderationStatus") || null);
+  }
+
+  let reportsBox = $("reportsList");
+  if (!reportsBox) {
+    reportsBox = document.createElement("div");
+    reportsBox.id = "reportsList";
+    panel.appendChild(reportsBox);
+  }
+
+  let statusEl = $("moderationStatus");
+  if (!statusEl) {
+    statusEl = document.createElement("div");
+    statusEl.id = "moderationStatus";
+    statusEl.style.cssText = "margin-top:8px;font-size:12px;color:#38bdf8;";
+    panel.appendChild(statusEl);
+  }
+
+  ensureBanUiInModeration();
+  bindModerationButtons();
+}
+
+function bindModerationButtons() {
+  const grantBtn = $("grantModBtn");
+  if (grantBtn && !grantBtn.dataset.bound) {
+    grantBtn.dataset.bound = "1";
+    grantBtn.onclick = async () => {
+      const uid = ($("modTargetUidInput") ? $("modTargetUidInput").value : "").trim();
+      if (!uid || !currentUser || currentUser.uid !== OWNER_UID) return;
+      try {
+        await set(ref(db, "moderators/" + uid), true);
+        if ($("moderationStatus")) $("moderationStatus").textContent = "تم تعيين المشرف ⭐";
+        if ($("modTargetUidInput")) $("modTargetUidInput").value = "";
+      } catch (e) {
+        if ($("moderationStatus")) $("moderationStatus").textContent = "تعذر التعيين: " + e.message;
+      }
+    };
+  }
+
+  const revokeBtn = $("revokeModBtn");
+  if (revokeBtn && !revokeBtn.dataset.bound) {
+    revokeBtn.dataset.bound = "1";
+    revokeBtn.onclick = async () => {
+      const uid = ($("modTargetUidInput") ? $("modTargetUidInput").value : "").trim();
+      if (!uid || !currentUser || currentUser.uid !== OWNER_UID) return;
+      try {
+        await remove(ref(db, "moderators/" + uid));
+        if ($("moderationStatus")) $("moderationStatus").textContent = "تم سحب الإشراف";
+        if ($("modTargetUidInput")) $("modTargetUidInput").value = "";
+      } catch (e) {
+        if ($("moderationStatus")) $("moderationStatus").textContent = "تعذر السحب: " + e.message;
+      }
+    };
+  }
 }
 
 function renderReports(snap) {
@@ -737,7 +847,7 @@ function renderReports(snap) {
     issueRow.style.cssText = "margin-top:6px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;";
 
     const select = document.createElement("select");
-    select.style.cssText = "padding:4px;border-radius:6px;font-size:12px;";
+    select.style.cssText = "padding:4px;border-radius:6px;font-size:12px;background:#0f172a;color:#fff;";
     issueOptions.forEach(opt => {
       const o = document.createElement("option");
       o.value = opt;
@@ -796,47 +906,33 @@ function renderReports(snap) {
 
 function updatePanels() {
   if (!currentUser) return;
+  ensureModerationDom();
+
   const mod = isMod(currentUser.uid);
-  if ($("moderationPanel")) $("moderationPanel").hidden = !mod;
-  if ($("adminModControls")) $("adminModControls").hidden = currentUser.uid !== OWNER_UID;
+  const owner = currentUser.uid === OWNER_UID;
+
+  const panel = $("moderationPanel");
+  if (panel) {
+    panel.hidden = !mod;
+    panel.style.display = mod ? "block" : "none";
+  }
+
+  const adminBox = $("adminModControls");
+  if (adminBox) {
+    adminBox.hidden = !owner;
+    adminBox.style.display = owner ? "block" : "none";
+  }
+
   if ($("clearPublicChatBtn")) $("clearPublicChatBtn").hidden = true;
 
-  ensureBanUiInModeration();
-
   if (mod && !stopReports) {
-    stopReports = onValue(ref(db, "reports"), renderReports, () => {});
+    stopReports = onValue(ref(db, "reports"), renderReports, e => {
+      if ($("moderationStatus")) $("moderationStatus").textContent = "تعذر تحميل البلاغات: " + e.message;
+    });
   } else if (!mod && stopReports) {
     stopReports();
     stopReports = null;
   }
-}
-
-if ($("grantModBtn")) {
-  $("grantModBtn").onclick = async () => {
-    const uid = $("modTargetUidInput").value.trim();
-    if (!uid || !currentUser || currentUser.uid !== OWNER_UID) return;
-    try {
-      await set(ref(db, "moderators/" + uid), true);
-      if ($("moderationStatus")) $("moderationStatus").textContent = "تم تعيين المشرف ⭐";
-      $("modTargetUidInput").value = "";
-    } catch (e) {
-      if ($("moderationStatus")) $("moderationStatus").textContent = "تعذر التعيين: " + e.message;
-    }
-  };
-}
-
-if ($("revokeModBtn")) {
-  $("revokeModBtn").onclick = async () => {
-    const uid = $("modTargetUidInput").value.trim();
-    if (!uid || !currentUser || currentUser.uid !== OWNER_UID) return;
-    try {
-      await remove(ref(db, "moderators/" + uid));
-      if ($("moderationStatus")) $("moderationStatus").textContent = "تم سحب الإشراف";
-      $("modTargetUidInput").value = "";
-    } catch (e) {
-      if ($("moderationStatus")) $("moderationStatus").textContent = "تعذر السحب: " + e.message;
-    }
-  };
 }
 
 if ($("reportPrivateUserBtn")) {
@@ -927,7 +1023,6 @@ function syncPrivateChatWatchers(chatsObj) {
     if (chatWatchers[chatId]) return;
     const chatMeta = chatsObj[chatId] || {};
     const qRef = ref(db, "privateChats/" + chatId + "/messages");
-    let initialized = false;
 
     const unsub = onChildAdded(qRef, snap => {
       const val = snap.val();
@@ -937,11 +1032,7 @@ function syncPrivateChatWatchers(chatsObj) {
       }
     }, () => {});
 
-    const markReadyTimer = setTimeout(() => { initialized = true; }, 600);
-    chatWatchers[chatId] = () => {
-      clearTimeout(markReadyTimer);
-      unsub();
-    };
+    chatWatchers[chatId] = unsub;
   });
 }
 
@@ -1136,6 +1227,7 @@ async function startChat(user) {
     activeChatUid = user.uid;
     store("aljoker_boot_ts", String(Date.now()));
     ensureSettingsAndMediaControls();
+    ensureModerationDom();
 
     await onDisconnect(ref(db, "publicProfiles/" + user.uid + "/online")).set(false);
     await update(ref(db, "publicProfiles/" + user.uid), {
