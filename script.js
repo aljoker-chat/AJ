@@ -28,8 +28,9 @@ const OWNER_UID = "AG5UvSwpqhZC9x9ncbRKOfp0qFu2";
 let currentUser = null, currentName = "", activeChatUid = null;
 let currentChat = null, otherUid = null, otherName = "";
 let stops = [], stopPrivate = [], stopReports = null;
-let moderators = {}, muteUntil = 0, otherReadAt = 0;
+let moderators = {}, bannedUsers = {}, muteUntil = 0, otherReadAt = 0;
 let lastUsers = {}, lastChats = {};
+let mediaPermissions = {}; // حالة السماح بالوسائط في المحادثة الحالية
 const reply = { public: null, private: null };
 let profileSaving = false, loginRunning = false;
 
@@ -40,7 +41,9 @@ function store(key, value) {
   } catch (_) {}
   return null;
 }
+
 let soundOn = store("aljoker_sound") !== "off";
+let defaultAllowMedia = store("aljoker_allow_media") !== "off";
 
 // ---------- أدوات ----------
 function makeLoginEmail(name) {
@@ -53,9 +56,10 @@ function makeLoginEmail(name) {
   return "joker" + (hash >>> 0).toString(16) + "@aljoker-login.com";
 }
 
-const showMessage = t => { $("message").textContent = t; };
-const showChatNotice = t => { $("chatNotice").textContent = t; };
-const isMod = uid => uid === OWNER_UID || moderators[uid] === true;
+const showMessage = t => { if ($("message")) $("message").textContent = t; };
+const showChatNotice = t => { if ($("chatNotice")) $("chatNotice").textContent = t; };
+const isMod = uid => Boolean(uid && (uid === OWNER_UID || moderators[uid] === true));
+const isBanned = uid => Boolean(uid && uid !== OWNER_UID && bannedUsers[uid]);
 const badge = uid => uid === OWNER_UID ? " 👑" : (moderators[uid] === true ? " ⭐" : "");
 const truncate = (t, n = 60) => { t = String(t || ""); return t.length > n ? t.slice(0, n) + "..." : t; };
 const norm = t => String(t || "").trim().toLowerCase()
@@ -69,20 +73,40 @@ function fmtTime(ts) {
   } catch (_) { return ""; }
 }
 
+// ---------- الصوت (إصلاح مشكلة توقف الصوت على الموبايل) ----------
 let audioCtx = null, lastBeep = 0;
-function playSound() {
-  if (!soundOn || Date.now() - lastBeep < 700) return;
-  lastBeep = Date.now();
+
+function unlockAudio() {
   try {
-    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    if (!audioCtx) {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (Ctx) audioCtx = new Ctx();
+    }
+    if (audioCtx && audioCtx.state === "suspended") {
+      audioCtx.resume().catch(() => {});
+    }
+  } catch (_) {}
+}
+
+document.addEventListener("pointerdown", unlockAudio, { passive: true });
+document.addEventListener("keydown", unlockAudio, { passive: true });
+
+function playSound() {
+  if (!soundOn || Date.now() - lastBeep < 600) return;
+  lastBeep = Date.now();
+  unlockAudio();
+  try {
+    if (!audioCtx) return;
     const osc = audioCtx.createOscillator();
     const gain = audioCtx.createGain();
-    osc.frequency.value = 880;
-    gain.gain.value = 0.08;
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(880, audioCtx.currentTime);
+    gain.gain.setValueAtTime(0.12, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.18);
     osc.connect(gain);
     gain.connect(audioCtx.destination);
     osc.start();
-    osc.stop(audioCtx.currentTime + 0.15);
+    osc.stop(audioCtx.currentTime + 0.19);
   } catch (_) {}
 }
 
@@ -92,36 +116,163 @@ function updateSoundBtn() {
   b.textContent = soundOn ? "🔊 الصوت مفعل" : "🔇 الصوت مكتوم";
   b.classList.toggle("muted", !soundOn);
 }
-$("toggleSoundBtn").onclick = () => {
-  soundOn = !soundOn;
-  store("aljoker_sound", soundOn ? "on" : "off");
-  updateSoundBtn();
-};
+
+if ($("toggleSoundBtn")) {
+  $("toggleSoundBtn").onclick = () => {
+    soundOn = !soundOn;
+    store("aljoker_sound", soundOn ? "on" : "off");
+    updateSoundBtn();
+    if (soundOn) {
+      unlockAudio();
+      playSound();
+    }
+  };
+}
 updateSoundBtn();
+
+// ---------- الإعدادات (الوسائط + الصوت + إدارة الحساب) ----------
+let mediaToggleBtn = null;
+
+function canOtherReceiveMedia() {
+  if (!currentChat || !otherUid) return false;
+  return mediaPermissions[otherUid] === true;
+}
+
+function canMeReceiveMedia() {
+  if (!currentChat || !currentUser) return defaultAllowMedia;
+  if (typeof mediaPermissions[currentUser.uid] === "boolean") {
+    return mediaPermissions[currentUser.uid];
+  }
+  return defaultAllowMedia;
+}
+
+async function setMyMediaPermission(allow) {
+  defaultAllowMedia = Boolean(allow);
+  store("aljoker_allow_media", defaultAllowMedia ? "on" : "off");
+  if (currentUser) {
+    try {
+      await update(ref(db, "publicProfiles/" + currentUser.uid), { allowMedia: defaultAllowMedia });
+      if (currentChat) {
+        await set(ref(db, "privateChats/" + currentChat + "/mediaPermissions/" + currentUser.uid), defaultAllowMedia);
+      }
+    } catch (_) {}
+  }
+  updateMediaUi();
+}
+
+function updateMediaUi() {
+  const imgBtn = $("privateImageBtn");
+  if (imgBtn) {
+    imgBtn.style.display = "";
+    const allowedByOther = canOtherReceiveMedia();
+    imgBtn.disabled = !allowedByOther;
+    imgBtn.title = allowedByOther
+      ? "إرسال صورة"
+      : "الطرف الآخر لم يفعّل السماح بالوسائط بعد";
+    imgBtn.style.opacity = allowedByOther ? "1" : "0.55";
+  }
+
+  if (mediaToggleBtn) {
+    const mine = canMeReceiveMedia();
+    mediaToggleBtn.textContent = mine ? "🖼️ الوسائط: مسموح (إيقاف)" : "🚫 الوسائط: غير مسموح (سماح)";
+  }
+}
+
+function ensureSettingsAndMediaControls() {
+  // زر "الوسائط / السماح بالوسائط" داخل قائمة المحادثة الخاصة
+  const menu = $("privateMenu");
+  if (menu && !$("toggleMediaPermBtn")) {
+    mediaToggleBtn = document.createElement("button");
+    mediaToggleBtn.type = "button";
+    mediaToggleBtn.id = "toggleMediaPermBtn";
+    mediaToggleBtn.textContent = "🖼️ السماح بالوسائط";
+    mediaToggleBtn.onclick = async () => {
+      if ($("privateMenu")) $("privateMenu").hidden = true;
+      await setMyMediaPermission(!canMeReceiveMedia());
+      showChatNotice(
+        canMeReceiveMedia()
+          ? "تم تفعيل السماح بالوسائط — يمكن للطرف الآخر إرسال الصور لك"
+          : "تم إيقاف السماح بالوسائط"
+      );
+    };
+    menu.prepend(mediaToggleBtn);
+  }
+
+  // لوحة إعدادات بسيطة تحت شريط التحكم أو الهيدر لو مش موجودة في HTML
+  const chatSec = $("chatSection");
+  if (chatSec && !$("jokerSettingsBar")) {
+    const bar = document.createElement("div");
+    bar.id = "jokerSettingsBar";
+    bar.style.cssText = "display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px;margin:8px 0;border-radius:10px;background:rgba(255,255,255,0.05);font-size:12px;";
+
+    const title = document.createElement("strong");
+    title.textContent = "⚙️ الإعدادات:";
+
+    const mediaPrefBtn = document.createElement("button");
+    mediaPrefBtn.type = "button";
+    mediaPrefBtn.id = "globalMediaPrefBtn";
+    const refreshPrefLabel = () => {
+      mediaPrefBtn.textContent = defaultAllowMedia
+        ? "🖼️ السماح بالوسائط: مفعل"
+        : "🚫 السماح بالوسائط: متوقف";
+    };
+    refreshPrefLabel();
+    mediaPrefBtn.onclick = async () => {
+      await setMyMediaPermission(!defaultAllowMedia);
+      refreshPrefLabel();
+      showChatNotice(defaultAllowMedia ? "تم تفعيل السماح بالوسائط" : "تم إيقاف السماح بالوسائط");
+    };
+
+    const testSoundBtn = document.createElement("button");
+    testSoundBtn.type = "button";
+    testSoundBtn.textContent = "🔔 تجربة الصوت";
+    testSoundBtn.onclick = () => {
+      unlockAudio();
+      playSound();
+    };
+
+    bar.append(title, mediaPrefBtn, testSoundBtn);
+    const header = chatSec.querySelector("header") || chatSec.firstElementChild;
+    if (header && header.nextSibling) {
+      chatSec.insertBefore(bar, header.nextSibling);
+    } else {
+      chatSec.prepend(bar);
+    }
+  }
+}
 
 // ---------- التنقل ----------
 function showPage(page) {
-  $("onlinePage").hidden = page !== "online";
-  $("privatePage").hidden = page !== "private";
-  $("privateChatPage").hidden = page !== "privateChat";
-  $("publicPage").hidden = page !== "public";
-  $("privateMenu").hidden = true;
+  if ($("onlinePage")) $("onlinePage").hidden = page !== "online";
+  if ($("privatePage")) $("privatePage").hidden = page !== "private";
+  if ($("privateChatPage")) $("privateChatPage").hidden = page !== "privateChat";
+  if ($("publicPage")) $("publicPage").hidden = page !== "public";
+  if ($("privateMenu")) $("privateMenu").hidden = true;
 }
-$("onlineTab").onclick = () => showPage("online");
-$("privateTab").onclick = () => showPage("private");
-$("publicTab").onclick = () => showPage("public");
+
+if ($("onlineTab")) $("onlineTab").onclick = () => showPage("online");
+if ($("privateTab")) $("privateTab").onclick = () => showPage("private");
+if ($("publicTab")) $("publicTab").onclick = () => showPage("public");
 
 function closePrivateChat() {
   stopPrivate.forEach(fn => fn());
   stopPrivate = [];
   currentChat = null;
   otherUid = null;
+  otherName = "";
+  mediaPermissions = {};
   setReply("private", null);
+  updateMediaUi();
 }
-$("backToPrivateBtn").onclick = () => { closePrivateChat(); showPage("private"); };
-$("privateMenuBtn").onclick = () => { $("privateMenu").hidden = !$("privateMenu").hidden; };
-$("lockPrivateBtn").style.display = "none";
-$("blockPrivateUserBtn").style.display = "none";
+
+if ($("backToPrivateBtn")) $("backToPrivateBtn").onclick = () => { closePrivateChat(); showPage("private"); };
+if ($("privateMenuBtn")) {
+  $("privateMenuBtn").onclick = () => {
+    if ($("privateMenu")) $("privateMenu").hidden = !$("privateMenu").hidden;
+  };
+}
+if ($("lockPrivateBtn")) $("lockPrivateBtn").style.display = "none";
+if ($("blockPrivateUserBtn")) $("blockPrivateUserBtn").style.display = "none";
 
 function stopAllListeners() {
   stops.forEach(fn => fn());
@@ -133,11 +284,82 @@ function stopAllListeners() {
 // ---------- الرد ----------
 function setReply(kind, data) {
   reply[kind] = data;
-  $(kind + "ReplyPreview").hidden = !data;
-  $(kind + "ReplyText").textContent = data ? data.name + ": " + data.text : "";
+  if ($(kind + "ReplyPreview")) $(kind + "ReplyPreview").hidden = !data;
+  if ($(kind + "ReplyText")) {
+    $(kind + "ReplyText").textContent = data
+      ? data.name + ": " + (data.text || (data.image ? "📷 صورة" : ""))
+      : "";
+  }
 }
-$("cancelPublicReply").onclick = () => setReply("public", null);
-$("cancelPrivateReply").onclick = () => setReply("private", null);
+if ($("cancelPublicReply")) $("cancelPublicReply").onclick = () => setReply("public", null);
+if ($("cancelPrivateReply")) $("cancelPrivateReply").onclick = () => setReply("private", null);
+
+// ---------- سحب الرسالة للرد (Swipe زي واتساب) ----------
+function attachSwipeToReply(row, msgEl, onTriggerReply) {
+  let startX = 0, startY = 0, currentX = 0, swiping = false;
+  const threshold = 55;
+
+  const badgeIcon = document.createElement("span");
+  badgeIcon.textContent = "↩";
+  badgeIcon.style.cssText =
+    "position:absolute;top:50%;transform:translateY(-50%) scale(0.7);opacity:0;transition:opacity .12s,transform .12s;font-size:16px;pointer-events:none;color:#38bdf8;";
+  row.style.position = "relative";
+  row.appendChild(badgeIcon);
+
+  row.addEventListener("touchstart", e => {
+    if (!e.touches || e.touches.length !== 1) return;
+    if (e.target.closest("button, img")) return;
+    startX = e.touches[0].clientX;
+    startY = e.touches[0].clientY;
+    currentX = 0;
+    swiping = false;
+    msgEl.style.transition = "none";
+  }, { passive: true });
+
+  row.addEventListener("touchmove", e => {
+    if (!e.touches || e.touches.length !== 1) return;
+    const dx = e.touches[0].clientX - startX;
+    const dy = e.touches[0].clientY - startY;
+
+    if (!swiping && Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+      swiping = true;
+    }
+    if (!swiping) return;
+
+    // السماح بالسحب يمين أو شمال (حتى 80px)
+    const clamped = Math.max(-80, Math.min(80, dx));
+    currentX = clamped;
+    msgEl.style.transform = `translateX(${clamped}px)`;
+
+    const progress = Math.min(1, Math.abs(clamped) / threshold);
+    badgeIcon.style.opacity = String(progress);
+    badgeIcon.style.transform = `translateY(-50%) scale(${0.7 + progress * 0.35})`;
+    if (clamped >= 0) {
+      badgeIcon.style.left = "6px";
+      badgeIcon.style.right = "auto";
+    } else {
+      badgeIcon.style.right = "6px";
+      badgeIcon.style.left = "auto";
+    }
+  }, { passive: true });
+
+  const finishSwipe = () => {
+    if (!swiping) return;
+    const triggered = Math.abs(currentX) >= threshold;
+    msgEl.style.transition = "transform .18s ease";
+    msgEl.style.transform = "translateX(0px)";
+    badgeIcon.style.opacity = "0";
+    badgeIcon.style.transform = "translateY(-50%) scale(0.7)";
+    if (triggered) {
+      onTriggerReply();
+    }
+    swiping = false;
+    currentX = 0;
+  };
+
+  row.addEventListener("touchend", finishSwipe);
+  row.addEventListener("touchcancel", finishSwipe);
+}
 
 // ---------- بناء الرسائل ----------
 function setTick(tk) {
@@ -160,7 +382,7 @@ function smallBtn(text, onClick) {
 
 function buildMessage(snap, kind, base) {
   const d = snap.val();
-  if (!d) return null;
+  if (!d || !currentUser) return null;
   const mine = d.uid === currentUser.uid;
 
   const row = document.createElement("div");
@@ -182,7 +404,7 @@ function buildMessage(snap, kind, base) {
     qs.textContent = d.replyTo.name || "عضو";
     const qt = document.createElement("span");
     qt.className = "quoted-reply-text";
-    qt.textContent = d.replyTo.text || "";
+    qt.textContent = d.replyTo.text || (d.replyTo.hasImage ? "📷 صورة" : "");
     q.append(qs, qt);
     q.onclick = () => {
       const target = row.parentNode && row.parentNode.querySelector('[data-id="' + d.replyTo.id + '"]');
@@ -194,7 +416,19 @@ function buildMessage(snap, kind, base) {
     msg.append(q);
   }
 
-  msg.append(document.createTextNode(d.text || ""));
+  if (d.image && typeof d.image === "string" && d.image.startsWith("data:image/")) {
+    const img = document.createElement("img");
+    img.src = d.image;
+    img.alt = "صورة";
+    img.style.cssText =
+      "display:block;max-width:220px;max-height:240px;border-radius:10px;margin:6px 0;object-fit:cover;cursor:pointer;";
+    img.onclick = () => window.open(d.image, "_blank");
+    msg.append(img);
+  }
+
+  if (d.text) {
+    msg.append(document.createTextNode(d.text));
+  }
 
   const meta = document.createElement("span");
   meta.className = "message-meta";
@@ -211,9 +445,14 @@ function buildMessage(snap, kind, base) {
     meta.append(tk);
   }
 
-  meta.append(smallBtn("↩", () => setReply(kind, {
-    id: snap.key, name: d.name || "عضو", text: truncate(d.text)
-  })));
+  const triggerReply = () => setReply(kind, {
+    id: snap.key,
+    name: d.name || "عضو",
+    text: d.text ? truncate(d.text) : "📷 صورة",
+    hasImage: Boolean(d.image)
+  });
+
+  meta.append(smallBtn("↩", triggerReply));
 
   if (mine || isMod(currentUser.uid)) {
     meta.append(smallBtn("🗑", async () => {
@@ -225,6 +464,7 @@ function buildMessage(snap, kind, base) {
 
   msg.append(meta);
   row.append(msg);
+  attachSwipeToReply(row, msg, triggerReply);
   return row;
 }
 
@@ -237,15 +477,17 @@ function listenMessages(path, box, kind) {
     box.appendChild(row);
     box.scrollTop = box.scrollHeight;
     const d = snap.val();
-    if (kind === "private" && d.uid !== currentUser.uid && d.time > started) {
+    if (d && d.uid !== currentUser.uid && Number(d.time || 0) > started) {
       playSound();
-      markRead();
+      if (kind === "private") markRead();
     }
   }, e => showChatNotice(e.message));
+
   const stopDel = onChildRemoved(ref(db, path), snap => {
     const el = box.querySelector('[data-id="' + snap.key + '"]');
     if (el) el.remove();
   });
+
   return () => { stopAdd(); stopDel(); };
 }
 
@@ -254,15 +496,20 @@ function markRead() {
   set(ref(db, "privateChats/" + currentChat + "/reads/" + currentUser.uid), Date.now()).catch(() => {});
 }
 
-// ---------- الإرسال ----------
-async function send(kind) {
+// ---------- الإرسال (نص + صور مع شرط السماح بالوسائط) ----------
+async function send(kind, imageDataUrl = "") {
   const input = $(kind === "public" ? "messageInput" : "privateMessageInput");
-  const text = input.value.trim();
-  if (!text || !currentUser) return;
+  const text = input ? input.value.trim() : "";
+  if ((!text && !imageDataUrl) || !currentUser) return;
   if (kind === "private" && !currentChat) return;
 
   if (kind === "public" && muteUntil > Date.now()) {
     showChatNotice("أنت مكتوم حتى " + fmtTime(muteUntil));
+    return;
+  }
+
+  if (kind === "private" && imageDataUrl && !canOtherReceiveMedia()) {
+    showChatNotice("لا يمكن إرسال الصور قبل أن يفعّل الطرف الآخر (السماح بالوسائط)");
     return;
   }
 
@@ -272,6 +519,7 @@ async function send(kind) {
     text: text.slice(0, 1000),
     time: Date.now()
   };
+  if (imageDataUrl) data.image = imageDataUrl;
   if (reply[kind]) data.replyTo = reply[kind];
 
   try {
@@ -279,411 +527,48 @@ async function send(kind) {
       ref(db, kind === "public" ? "messages" : "privateChats/" + currentChat + "/messages"),
       data
     );
-    input.value = "";
+    if (input) input.value = "";
     setReply(kind, null);
     showChatNotice("");
   } catch (e) {
     showChatNotice("تعذر الإرسال: " + e.message);
   }
 }
-$("sendBtn").onclick = () => send("public");
-$("sendPrivateBtn").onclick = () => send("private");
-$("messageInput").addEventListener("keydown", e => { if (e.key === "Enter") send("public"); });
-$("privateMessageInput").addEventListener("keydown", e => { if (e.key === "Enter") send("private"); });
-$("privateImageBtn").style.display = "none";
-$("broadcastBox").hidden = true;
 
-// ---------- الإشراف ----------
-async function toggleMute(uid, name) {
-  if (!currentUser || !isMod(currentUser.uid) || !uid || uid === OWNER_UID) return;
-  try {
-    const snap = await get(ref(db, "moderation/mutes/" + uid));
-    const active = snap.exists() && Number(snap.val().until || 0) > Date.now();
-
-    if (active) {
-      if (!confirm("فك الكتم عن " + (name || "العضو") + "؟")) return;
-      await remove(ref(db, "moderation/mutes/" + uid));
-      showChatNotice("تم فك الكتم");
-      return;
-    }
-
-    const input = prompt("مدة الكتم بالدقائق لـ " + (name || "العضو") + ":", "10");
-    if (input === null) return;
-    const minutes = Math.max(1, Math.min(1440, Number(input) || 10));
-    await set(ref(db, "moderation/mutes/" + uid), {
-      until: Date.now() + minutes * 60000,
-      by: currentUser.uid,
-      name: name || ""
-    });
-    showChatNotice("تم كتم " + (name || "العضو") + " لمدة " + minutes + " دقيقة");
-  } catch (e) {
-    showChatNotice("تعذر تنفيذ الكتم: " + e.message);
-  }
-}
-
-function renderReports(snap) {
-  let box = $("reportsList");
-  if (!box) {
-    box = document.createElement("div");
-    box.id = "reportsList";
-    $("moderationPanel").insertBefore(box, $("moderationStatus"));
-  }
-  box.innerHTML = "";
-  const all = snap.val() || {};
-  const ids = Object.keys(all);
-  if (!ids.length) { box.textContent = "لا توجد بلاغات"; return; }
-
-  ids.forEach(id => {
-    const r = all[id] || {};
-    const card = document.createElement("div");
-    card.style.cssText = "padding:8px;margin:6px 0;border:1px solid rgba(255,255,255,.15);border-radius:8px;font-size:12px";
-    card.textContent = "🚩 " + (r.reporterName || "عضو") + " أبلغ عن " + (r.reportedName || "عضو") +
-      (r.reason ? ": " + r.reason : "");
-
-    const actions = document.createElement("div");
-    actions.className = "mod-actions-row";
-    if (r.reportedUid && r.reportedUid !== OWNER_UID) {
-      const m = document.createElement("button");
-      m.type = "button";
-      m.textContent = "كتم / فك كتم";
-      m.onclick = () => toggleMute(r.reportedUid, r.reportedName);
-      actions.append(m);
-    }
-    const d = document.createElement("button");
-    d.type = "button";
-    d.textContent = "حذف البلاغ";
-    d.onclick = () => remove(ref(db, "reports/" + id)).catch(e => showChatNotice(e.message));
-    actions.append(d);
-
-    card.append(actions);
-    box.append(card);
+function compressImageFile(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const maxSide = 800;
+        let { width, height } = img;
+        if (width > maxSide || height > maxSide) {
+          if (width > height) {
+            height = Math.round((height * maxSide) / width);
+            width = maxSide;
+          } else {
+            width = Math.round((width * maxSide) / height);
+            height = maxSide;
+          }
+        }
+        const canvas = document.createElement("canvas");
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(img, 0, 0, width, height);
+        resolve(canvas.toDataURL("image/jpeg", 0.72));
+      };
+      img.onerror = () => reject(new Error("تعذر قراءة الصورة"));
+      img.src = reader.result;
+    };
+    reader.onerror = () => reject(new Error("تعذر تحميل الملف"));
+    reader.readAsDataURL(file);
   });
 }
 
-function updatePanels() {
-  if (!currentUser) return;
-  const mod = isMod(currentUser.uid);
-  $("moderationPanel").hidden = !mod;
-  $("adminModControls").hidden = currentUser.uid !== OWNER_UID;
-  $("clearPublicChatBtn").hidden = true;
+function setupPrivateImagePicker() {
+  const btn = $("privateImageBtn");
+  if (!btn) return;
 
-  const banBox = document.querySelector(".mod-ban-box");
-  if (banBox) banBox.hidden = true;
-
-  if (mod && !stopReports) {
-    stopReports = onValue(ref(db, "reports"), renderReports, () => {});
-  } else if (!mod && stopReports) {
-    stopReports();
-    stopReports = null;
-  }
-}
-
-$("grantModBtn").onclick = async () => {
-  const uid = $("modTargetUidInput").value.trim();
-  if (!uid || currentUser.uid !== OWNER_UID) return;
-  try {
-    await set(ref(db, "moderators/" + uid), true);
-    $("moderationStatus").textContent = "تم تعيين المشرف ⭐";
-    $("modTargetUidInput").value = "";
-  } catch (e) { $("moderationStatus").textContent = "تعذر التعيين: " + e.message; }
-};
-
-$("revokeModBtn").onclick = async () => {
-  const uid = $("modTargetUidInput").value.trim();
-  if (!uid || currentUser.uid !== OWNER_UID) return;
-  try {
-    await remove(ref(db, "moderators/" + uid));
-    $("moderationStatus").textContent = "تم سحب الإشراف";
-    $("modTargetUidInput").value = "";
-  } catch (e) { $("moderationStatus").textContent = "تعذر السحب: " + e.message; }
-};
-
-$("reportPrivateUserBtn").onclick = async () => {
-  $("privateMenu").hidden = true;
-  if (!currentChat || !otherUid) return;
-  const reason = prompt("سبب البلاغ:");
-  if (reason === null) return;
-  try {
-    await push(ref(db, "reports"), {
-      reporterUid: currentUser.uid,
-      reporterName: currentName,
-      reportedUid: otherUid,
-      reportedName: otherName,
-      chatId: currentChat,
-      reason: reason.slice(0, 300),
-      time: Date.now()
-    });
-    showChatNotice("تم إرسال البلاغ للإدارة 🚩");
-  } catch (e) { showChatNotice("تعذر إرسال البلاغ: " + e.message); }
-};
-
-$("deleteCurrentPrivateBtn").onclick = async () => {
-  $("privateMenu").hidden = true;
-  if (!currentChat || !confirm("حذف المحادثة من قائمتك؟")) return;
-  const id = currentChat;
-  try {
-    await remove(ref(db, "userChats/" + currentUser.uid + "/" + id));
-    closePrivateChat();
-    showPage("private");
-  } catch (e) { showChatNotice("تعذر الحذف: " + e.message); }
-};
-
-// ---------- القوائم ----------
-function renderOnline() {
-  const box = $("onlineUsers");
-  const q = norm($("onlineSearchInput").value);
-  box.innerHTML = "";
-  let n = 0;
-
-  Object.entries(lastUsers).forEach(([uid, d]) => {
-    if (!d || d.online !== true) return;
-    const name = uid === OWNER_UID ? "ALJOKER" : (d.name || "عضو");
-    if (q && !norm(name).includes(q)) return;
-    n++;
-
-    const row = document.createElement("div");
-    row.className = "online-user-card";
-    const dot = document.createElement("span");
-    dot.className = "online-dot";
-    const nm = document.createElement("span");
-    nm.className = "user-name";
-    nm.textContent = name + badge(uid) + (d.age ? " (" + d.age + " سنة)" : "") +
-      (uid === currentUser.uid ? " (أنت)" : "");
-    row.append(dot, nm);
-
-    if (uid !== currentUser.uid) {
-      row.style.cursor = "pointer";
-      row.onclick = () => openPrivateChat(uid, d.name || "عضو");
-      if (isMod(currentUser.uid) && uid !== OWNER_UID) {
-        const mb = document.createElement("button");
-        mb.type = "button";
-        mb.textContent = "🔇";
-        mb.onclick = e => { e.stopPropagation(); toggleMute(uid, d.name); };
-        row.append(mb);
-      }
-    }
-    box.appendChild(row);
-  });
-
-  if (!n) box.textContent = "لا يوجد أعضاء متصلون";
-}
-
-function renderChats() {
-  const list = $("privateChatsList");
-  const q = norm($("privateSearchInput").value);
-  list.innerHTML = "";
-  const entries = Object.entries(lastChats).filter(([, d]) => d && norm(d.otherName).includes(q));
-
-  if (!entries.length) {
-    list.textContent = Object.keys(lastChats).length ? "لا نتائج" : "لسه مفيش محادثات خاصة";
-    return;
-  }
-  entries.forEach(([, d]) => {
-    const b = document.createElement("button");
-    b.className = "private-chat-item";
-    b.textContent = "♠ " + (d.otherName || "عضو");
-    b.onclick = () => openPrivateChat(d.otherUid, d.otherName || "عضو");
-    list.appendChild(b);
-  });
-}
-$("onlineSearchInput").addEventListener("input", renderOnline);
-$("privateSearchInput").addEventListener("input", renderChats);
-
-// ---------- المحادثة الخاصة ----------
-async function openPrivateChat(uid, name) {
-  if (!currentUser || uid === currentUser.uid) return;
-  try {
-    showChatNotice("جاري فتح المحادثة...");
-    const myUid = currentUser.uid;
-    const chatId = [myUid, uid].sort().join("_");
-
-    await update(ref(db, "privateChats/" + chatId), {
-      members: { [myUid]: true, [uid]: true },
-      updatedAt: Date.now()
-    });
-    await update(ref(db, "userChats/" + myUid + "/" + chatId), { otherUid: uid, otherName: name });
-    await update(ref(db, "userChats/" + uid + "/" + chatId), { otherUid: myUid, otherName: currentName });
-
-    closePrivateChat();
-    currentChat = chatId;
-    otherUid = uid;
-    otherName = name;
-    otherReadAt = 0;
-
-    $("privateChatTitle").textContent = "محادثة مع " + name;
-    $("privateChatStatus").textContent = lastUsers[uid] && lastUsers[uid].online ? "متصل الآن" : "غير متصل";
-    showPage("privateChat");
-
-    stopPrivate.push(listenMessages("privateChats/" + chatId + "/messages", $("privateMessages"), "private"));
-    stopPrivate.push(onValue(ref(db, "privateChats/" + chatId + "/reads/" + uid), s => {
-      otherReadAt = Number(s.val() || 0);
-      refreshTicks();
-    }));
-    markRead();
-    showChatNotice("");
-  } catch (e) {
-    showChatNotice("تعذر فتح المحادثة: " + e.message);
-  }
-}
-
-// ---------- تشغيل الشات ----------
-async function startChat(user) {
-  if (activeChatUid === user.uid) return;
-  activeChatUid = user.uid;
-
-  try {
-    await onDisconnect(ref(db, "publicProfiles/" + user.uid + "/online")).set(false);
-    await update(ref(db, "publicProfiles/" + user.uid), { online: true });
-
-    $("welcome").textContent = "أهلاً يا " + currentName;
-    showPage("online");
-
-    stops.push(onValue(ref(db, "moderators"), s => {
-      moderators = s.val() || {};
-      updatePanels();
-      renderOnline();
-    }, e => showChatNotice(e.message)));
-
-    stops.push(onValue(ref(db, "moderation/mutes/" + user.uid), s => {
-      muteUntil = s.exists() ? Number(s.val().until || 0) : 0;
-    }, () => {}));
-
-    stops.push(onValue(ref(db, "publicProfiles"), s => {
-      lastUsers = s.val() || {};
-      renderOnline();
-    }, e => showChatNotice(e.message)));
-
-    stops.push(onValue(ref(db, "userChats/" + user.uid), s => {
-      lastChats = s.val() || {};
-      renderChats();
-    }, e => showChatNotice(e.message)));
-
-    stops.push(listenMessages("messages", $("messages"), "public"));
-    updatePanels();
-    showChatNotice("");
-  } catch (e) {
-    activeChatUid = null;
-    showChatNotice("تعذر تشغيل الشات: " + e.message);
-    throw e;
-  }
-}
-
-// ---------- الحساب ----------
-$("saveProfileBtn").onclick = async () => {
-  if (profileSaving) return;
-  const name = $("name").value.trim();
-  const age = Number($("age").value);
-  const gender = $("gender").value;
-  const password = $("password").value;
-
-  if (!name) return showMessage("اكتب اسمك الأول");
-  if (name.length > 40) return showMessage("الاسم طويل (الحد 40 حرف)");
-  if (!Number.isInteger(age) || age < 10 || age > 120) return showMessage("اكتب عمرك بشكل صحيح");
-  if (password.length < 6) return showMessage("كلمة السر لازم تكون 6 أحرف على الأقل");
-
-  profileSaving = true;
-  $("saveProfileBtn").disabled = true;
-
-  try {
-    const result = await createUserWithEmailAndPassword(auth, makeLoginEmail(name), password);
-    currentUser = result.user;
-    currentName = name;
-
-    await set(ref(db, "publicProfiles/" + currentUser.uid), {
-      name, age, gender, online: false
-    });
-    await set(ref(db, "privateUsers/" + currentUser.uid), { age, createdAt: Date.now() });
-
-    $("authSection").hidden = true;
-    $("chatSection").hidden = false;
-    await startChat(currentUser);
-    showMessage("");
-    $("password").value = "";
-  } catch (error) {
-    if (error.code === "auth/email-already-in-use") showMessage("هذا الاسم مستخدم بالفعل");
-    else if (error.code === "auth/weak-password") showMessage("كلمة السر ضعيفة");
-    else showMessage("تعذر إنشاء الحساب: " + error.message);
-  } finally {
-    profileSaving = false;
-    $("saveProfileBtn").disabled = false;
-  }
-};
-
-$("loginBtn").onclick = async () => {
-  if (loginRunning) return;
-  const name = $("name").value.trim();
-  const password = $("password").value;
-
-  if (!name) return showMessage("اكتب اسم المستخدم");
-  if (!password) return showMessage("اكتب كلمة السر");
-
-  loginRunning = true;
-  $("loginBtn").disabled = true;
-
-  try {
-    const result = await signInWithEmailAndPassword(auth, makeLoginEmail(name), password);
-    currentUser = result.user;
-
-    const snapshot = await get(ref(db, "publicProfiles/" + currentUser.uid));
-    if (!snapshot.exists()) {
-      showMessage("الحساب موجود لكن بيانات الملف الشخصي غير موجودة");
-      return;
-    }
-    currentName = snapshot.val().name;
-
-    $("authSection").hidden = true;
-    $("chatSection").hidden = false;
-    await startChat(currentUser);
-    $("password").value = "";
-    showMessage("");
-  } catch (error) {
-    if (["auth/invalid-credential", "auth/wrong-password", "auth/user-not-found"].includes(error.code)) {
-      showMessage("اسم المستخدم أو كلمة السر غير صحيحة");
-    } else {
-      showMessage("تعذر تسجيل الدخول: " + error.message);
-    }
-  } finally {
-    loginRunning = false;
-    $("loginBtn").disabled = false;
-  }
-};
-
-onAuthStateChanged(auth, async user => {
-  currentUser = user;
-  stopAllListeners();
-  activeChatUid = null;
-
-  if (!user) {
-    $("authSection").hidden = false;
-    $("chatSection").hidden = true;
-    return;
-  }
-
-  try {
-    const snapshot = await get(ref(db, "publicProfiles/" + user.uid));
-    if (!snapshot.exists() || !snapshot.val().name) {
-      $("authSection").hidden = false;
-      $("chatSection").hidden = true;
-      return;
-    }
-    currentName = snapshot.val().name;
-    $("authSection").hidden = true;
-    $("chatSection").hidden = false;
-    await startChat(user);
-  } catch (error) {
-    showMessage("حصل خطأ: " + error.message);
-  }
-});
-
-$("logoutBtn").onclick = async () => {
-  if (!currentUser || !confirm("هل تريد تسجيل الخروج من حساب الجوكر؟")) return;
-  try {
-    await set(ref(db, "publicProfiles/" + currentUser.uid + "/online"), false);
-    await signOut(auth);
-    showChatNotice("");
-  } catch (error) {
-    showChatNotice("تعذر تسجيل الخروج: " + error.message);
-  }
-};
-
-console.log("ALJOKER SCRIPT WORKING");
+  let fileInput = $("privateImage
