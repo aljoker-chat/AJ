@@ -578,3 +578,64 @@ button:disabled {
   z-index: 25;
   background-color: var(--wa-panel);
   padding: 6px 4px;
+
+/* ===== الإعدادات ===== */
+.main-tabs { grid-template-columns: repeat(4, 1fr) !important; }
+.main-tabs button { font-size: 0.85rem; padding: 9px 4px; }
+.red-badge { display: inline-block; min-width: 18px; padding: 1px 6px; border-radius: 999px; background: #EF4444; color: #fff; font-size: 0.72rem; font-weight: 800; text-align: center; }
+#settingsPage { background: var(--wa-panel); border: 1px solid var(--wa-border); border-radius: 14px; padding: 12px; margin-bottom: 12px; }
+#settingsPage > h3 { margin: 0 0 10px; }
+.set-card { background: var(--wa-header); border: 1px solid var(--wa-border); border-radius: 12px; padding: 10px; margin-bottom: 10px; }
+.set-card > h4 { margin: 0 0 8px; font-size: 0.95rem; }
+.set-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.set-row .logout { width: auto; margin: 0; }
+.set-card .moderation-panel { margin: 0; border: none; background: transparent; padding: 0; }
+.set-card .broadcast-box { margin: 0; padding: 0; border: none; }
+#banDurationSelect { width: 100%; margin-bottom: 6px; padding: 8px 10px; border-radius: 9px; border: 1px solid var(--wa-border); background: var(--wa-input-bg); color: var(--wa-text); font-size: 12.5px; }
+#reportsAdminBox { display: none !important; }
+
+/* ===== البلاغات ===== */
+.rep-filters { display: flex; gap: 6px; margin-bottom: 8px; }
+.chip { background: transparent; color: var(--wa-text); border: 1px solid var(--wa-border); border-radius: 999px; padding: 5px 14px; font-size: 0.82rem; }
+.chip.on { background: #fff; color: #0B141A; }
+.rep-card { background: #2a1620; border: 1px solid rgba(239, 68, 68, 0.3); border-radius: 12px; padding: 10px; margin-bottom: 8px; font-size: 0.85rem; }
+.rep-card.st-reviewed { background: #13312b; border-color: rgba(0, 168, 132, 0.4); }
+.rep-card.st-rejected { background: var(--wa-panel); border-color: var(--wa-border); opacity: 0.8; }
+.rep-head { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+.rep-time { color: var(--wa-muted); font-size: 0.75rem; }
+.rep-line { color: var(--wa-text); }
+.rep-reason { margin: 4px 0; }
+.rep-msg { background: rgba(0, 0, 0, 0.3); border-radius: 8px; padding: 5px 8px; margin: 4px 0; word-break: break-word; }
+.rep-acts { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+.set-btn { padding: 5px 10px; font-size: 0.78rem; border-radius: 8px; background: var(--wa-input-bg); color: var(--wa-text); border: 1px solid var(--wa-border); }
+.set-btn.warn { background: rgba(245, 158, 11, 0.18); color: #FCD34D; border-color: rgba(245, 158, 11, 0.4); }
+.set-btn.danger { background: rgba(239, 68, 68, 0.2); color: #FCA5A5; border-color: rgba(239, 68, 68, 0.4); }
+.set-item { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--wa-border); font-size: 0.8rem; word-break: break-word; }
+.rep-btn { background: transparent !important; border: none; padding: 0 3px; font-size: 0.7rem; opacity: 0.55; line-height: 1; color: inherit; }
+
+/* ===== عرض المحادثة المتبلغ عنها ===== */
+.cv-overlay { position: fixed; inset: 0; z-index: 1000; background: rgba(0, 0, 0, 0.8); display: flex; align-items: center; justify-content: center; padding: 10px; }
+.cv-box { width: 100%; max-width: 560px; max-height: 92dvh; display: flex; flex-direction: column; background: var(--wa-panel); border: 1px solid var(--wa-border); border-radius: 14px; overflow: hidden; }
+.cv-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 10px 12px; background: var(--wa-header); }
+.cv-body { overflow-y: auto; padding: 10px; display: flex; flex-direction: column; gap: 6px; }
+.cv-msg { background: var(--wa-header); border-radius: 10px; padding: 6px 9px; font-size: 0.85rem; word-break: break-word; }
+.cv-msg.cv-reported { border-right: 3px solid #EF4444; }
+.cv-msg.cv-target { outline: 2px solid #FCD34D; background: rgba(245, 158, 11, 0.18); }
+.cv-meta { color: var(--wa-muted); font-size: 0.7rem; margin-bottom: 2px; }
+.cv-img { max-width: 100%; max-height: 220px; border-radius: 8px; display: block; margin: 3px 0; }
+
+/* ===== ألوان المتصلين: بنت / ولد ===== */
+.online-user-card.gender-female .user-name { color: #FF7AB8 !important; }
+.online-user-card.gender-female .online-dot { background-color: #FF7AB8 !important; }
+.online-user-card.gender-female { border-right: 4px solid #FF7AB8; }
+.online-user-card.gender-male .user-name { color: #5DB8FF !important; }
+.online-user-card.gender-male .online-dot { background-color: #5DB8FF !important; }
+.online-user-card.gender-male { border-right: 4px solid #5DB8FF; }
+
+/* ===== خانة الكتابة بعرض الشاشة ===== */
+#publicPage .composer-wrapper,
+#privateChatPage .composer-wrapper { width: calc(100% + 12px) !important; margin-left: -6px !important; margin-right: -6px !important; border-radius: 0; }
+.send, .private-send-area { display: flex !important; align-items: center; gap: 6px; width: 100% !important; }
+.send input:not([type="file"]),
+#messageInput, #privateMessageInput { flex: 1 1 auto !important; width: 100% !important; min-width: 0 !important; padding: 10px 14px; border-radius: 22px; border: 1px solid var(--wa-border); background: var(--wa-input-bg); color: var(--wa-text); font-size: 0.95rem; outline: none; }
+.send button { flex-shrink: 0; }
