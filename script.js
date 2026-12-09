@@ -79,6 +79,7 @@ let stopOnlineUsers = null;
 let stopPrivateChats = null;
 let stopPrivateMessages = null;
 let stopOtherReadWatcher = null;
+let stopPrivateStatusWatcher = null;
 let stopUnreadWatchers = [];
 let stopLastMessageWatchers = [];
 let activityInterval = null;
@@ -88,7 +89,8 @@ let latestUsersMap = {};
 let latestPrivateChatsMap = {};
 let lastMessageByChatId = {};
 let unreadCountBySender = {};
-let privateTabBaseText = $("privateTab") ? $("privateTab").textContent.trim() : "الخاص";
+let privateTabBaseText = $("privateTab") ? $("privateTab").textContent.trim().replace(/\s*\(\d+\)\s*$/, "") : "الخاص";
+if (!privateTabBaseText) privateTabBaseText = "الخاص";
 
 let profileSaving = false;
 let loginRunning = false;
@@ -111,6 +113,14 @@ let stopMediaLockByMe = null;
 let stopMediaLockByOther = null;
 let isMediaLockedByMe = false;
 let isMediaLockedByOther = false;
+let stopChatPrivateLockByMe = null;
+let stopChatPrivateLockByOther = null;
+let stopChatMediaLockByMe = null;
+let stopChatMediaLockByOther = null;
+let isChatPrivateLockedByMe = false;
+let isChatPrivateLockedByOther = false;
+let isChatMediaLockedByMe = false;
+let isChatMediaLockedByOther = false;
 let lastSentText = "";
 let lastSentAt = 0;
 let scrollRaf = 0;
@@ -564,8 +574,16 @@ function stopPrivateAccessWatchers() {
   if (typeof stopPrivateLockByOther === "function") stopPrivateLockByOther();
   if (typeof stopMediaLockByMe === "function") stopMediaLockByMe();
   if (typeof stopMediaLockByOther === "function") stopMediaLockByOther();
+  if (typeof stopChatPrivateLockByMe === "function") stopChatPrivateLockByMe();
+  if (typeof stopChatPrivateLockByOther === "function") stopChatPrivateLockByOther();
+  if (typeof stopChatMediaLockByMe === "function") stopChatMediaLockByMe();
+  if (typeof stopChatMediaLockByOther === "function") stopChatMediaLockByOther();
   stopMediaLockByMe = null;
   stopMediaLockByOther = null;
+  stopChatPrivateLockByMe = null;
+  stopChatPrivateLockByOther = null;
+  stopChatMediaLockByMe = null;
+  stopChatMediaLockByOther = null;
 
   stopPrivateBlockByMe = null;
   stopPrivateBlockByOther = null;
@@ -590,12 +608,12 @@ function updatePrivateAccessUi() {
 
   if (lockBtn) {
     lockBtn.disabled = !currentUser;
-    lockBtn.textContent = isPrivateLockedByMe ? "🔓 فتح الرسائل (الكل)" : "🔒 قفل الرسائل (الكل)";
+    lockBtn.textContent = isChatPrivateLockedByMe ? "🔓 فتح الرسائل في المحادثة" : "🔒 قفل الرسائل في المحادثة";
   }
 
   if (mediaBtn) {
     mediaBtn.disabled = !currentUser;
-    mediaBtn.textContent = isMediaLockedByMe ? "🔓 فتح الوسائط (الكل)" : "🖼️ قفل الوسائط (الكل)";
+    mediaBtn.textContent = isChatMediaLockedByMe ? "🔓 فتح الوسائط في المحادثة" : "🖼️ قفل الوسائط في المحادثة";
   }
 
   let reason = "";
@@ -604,9 +622,13 @@ function updatePrivateAccessUi() {
   } else if (isPrivateBlockedByOther) {
     reason = "تم حظرك من مراسلة هذا المستخدم في الخاص.";
   } else if (isPrivateLockedByMe) {
-    reason = "أنت قافل الخاص حالياً. اضغط «فتح الخاص» للمراسلة.";
+    reason = "أنت قافل الخاص على الكل من الإعدادات.";
   } else if (isPrivateLockedByOther) {
-    reason = "هذا المستخدم قافل الخاص حالياً.";
+    reason = "هذا المستخدم قافل الخاص على الكل من الإعدادات.";
+  } else if (isChatPrivateLockedByMe) {
+    reason = "أنت قافل الرسائل في هذه المحادثة فقط.";
+  } else if (isChatPrivateLockedByOther) {
+    reason = "هذا المستخدم قافل الرسائل في هذه المحادثة.";
   }
 
   const isLockedOrBlocked = Boolean(reason);
@@ -628,8 +650,9 @@ function updatePrivateAccessUi() {
   }
 
   if (imgBtn) {
-    imgBtn.disabled = isLockedOrBlocked || isMediaLockedByMe || isMediaLockedByOther || sendingPrivateImage;
-    imgBtn.title = (isMediaLockedByMe || isMediaLockedByOther) ? "الوسائط مقفولة" : "";
+    const mediaLocked = isMediaLockedByMe || isMediaLockedByOther || isChatMediaLockedByMe || isChatMediaLockedByOther;
+    imgBtn.disabled = isLockedOrBlocked || mediaLocked || sendingPrivateImage;
+    imgBtn.title = mediaLocked ? "الوسائط مقفولة في هذه المحادثة أو من الإعدادات" : "";
   }
 }
 
@@ -642,6 +665,10 @@ function startPrivateAccessWatchers(myUid, otherUid) {
   isPrivateLockedByOther = false;
   isMediaLockedByMe = false;
   isMediaLockedByOther = false;
+  isChatPrivateLockedByMe = false;
+  isChatPrivateLockedByOther = false;
+  isChatMediaLockedByMe = false;
+  isChatMediaLockedByOther = false;
 
   if (!myUid) {
     updatePrivateAccessUi();
@@ -698,23 +725,47 @@ function startPrivateAccessWatchers(myUid, otherUid) {
     }
   );
 
+  if (otherUid) {
+    const chatId = getChatId(myUid, otherUid);
+    stopChatPrivateLockByMe = onValue(
+      ref(db, "privateChatLocks/" + chatId + "/" + myUid + "/private"),
+      snap => { isChatPrivateLockedByMe = Boolean(snap.val()); updatePrivateAccessUi(); }
+    );
+    stopChatPrivateLockByOther = onValue(
+      ref(db, "privateChatLocks/" + chatId + "/" + otherUid + "/private"),
+      snap => { isChatPrivateLockedByOther = Boolean(snap.val()); updatePrivateAccessUi(); }
+    );
+    stopChatMediaLockByMe = onValue(
+      ref(db, "privateChatLocks/" + chatId + "/" + myUid + "/media"),
+      snap => { isChatMediaLockedByMe = Boolean(snap.val()); updatePrivateAccessUi(); }
+    );
+    stopChatMediaLockByOther = onValue(
+      ref(db, "privateChatLocks/" + chatId + "/" + otherUid + "/media"),
+      snap => { isChatMediaLockedByOther = Boolean(snap.val()); updatePrivateAccessUi(); }
+    );
+  }
+
   updatePrivateAccessUi();
 }
 
 async function canSendPrivateMessage(myUid, otherUid) {
   if (!myUid || !otherUid) return false;
 
-  const [bMe, bOther, lMe, lOther] = await Promise.all([
+  const [bMe, bOther, lMe, lOther, chatLockMe, chatLockOther] = await Promise.all([
     get(ref(db, "privateBlocks/" + myUid + "/" + otherUid)),
     get(ref(db, "privateBlocks/" + otherUid + "/" + myUid)),
     get(ref(db, "privateLock/" + myUid)),
-    get(ref(db, "privateLock/" + otherUid))
+    get(ref(db, "privateLock/" + otherUid)),
+    get(ref(db, "privateChatLocks/" + getChatId(myUid, otherUid) + "/" + myUid + "/private")),
+    get(ref(db, "privateChatLocks/" + getChatId(myUid, otherUid) + "/" + otherUid + "/private"))
   ]);
 
   isPrivateBlockedByMe = Boolean(bMe.exists() && bMe.val());
   isPrivateBlockedByOther = Boolean(bOther.exists() && bOther.val());
   isPrivateLockedByMe = Boolean(lMe.exists() && lMe.val());
   isPrivateLockedByOther = Boolean(lOther.exists() && lOther.val());
+  isChatPrivateLockedByMe = Boolean(chatLockMe.exists() && chatLockMe.val());
+  isChatPrivateLockedByOther = Boolean(chatLockOther.exists() && chatLockOther.val());
 
   updatePrivateAccessUi();
 
@@ -722,25 +773,31 @@ async function canSendPrivateMessage(myUid, otherUid) {
     isPrivateBlockedByMe ||
     isPrivateBlockedByOther ||
     isPrivateLockedByMe ||
-    isPrivateLockedByOther
+    isPrivateLockedByOther ||
+    isChatPrivateLockedByMe ||
+    isChatPrivateLockedByOther
   );
 }
 
 async function canSendPrivateMedia(myUid, otherUid) {
   if (!(await canSendPrivateMessage(myUid, otherUid))) return false;
-  const [mMe, mOther] = await Promise.all([
+  const [mMe, mOther, mChatMe, mChatOther] = await Promise.all([
     get(ref(db, "mediaLock/" + myUid)),
-    get(ref(db, "mediaLock/" + otherUid))
+    get(ref(db, "mediaLock/" + otherUid)),
+    get(ref(db, "privateChatLocks/" + getChatId(myUid, otherUid) + "/" + myUid + "/media")),
+    get(ref(db, "privateChatLocks/" + getChatId(myUid, otherUid) + "/" + otherUid + "/media"))
   ]);
   isMediaLockedByMe = Boolean(mMe.exists() && mMe.val());
   isMediaLockedByOther = Boolean(mOther.exists() && mOther.val());
+  isChatMediaLockedByMe = Boolean(mChatMe.exists() && mChatMe.val());
+  isChatMediaLockedByOther = Boolean(mChatOther.exists() && mChatOther.val());
   updatePrivateAccessUi();
-  if (isMediaLockedByMe) {
+  if (isMediaLockedByMe || isChatMediaLockedByMe) {
     showPrivateStatus("أنت قافل الوسائط. افتحها من القائمة ⋮");
     return false;
   }
-  if (isMediaLockedByOther) {
-    showPrivateStatus("هذا المستخدم قافل الوسائط حالياً.");
+  if (isMediaLockedByOther || isChatMediaLockedByOther) {
+    showPrivateStatus("هذا المستخدم قافل الوسائط في هذه المحادثة حالياً.");
     return false;
   }
   return true;
@@ -754,15 +811,39 @@ function ensureLockButtons() {
     const b = document.createElement("button");
     b.id = "lockPrivateBtn";
     b.type = "button";
-    b.onclick = toggleMessageLock;
+    b.onclick = toggleChatMessageLock;
     menu.appendChild(b);
   }
   if (!$("lockMediaBtn")) {
     const b = document.createElement("button");
     b.id = "lockMediaBtn";
     b.type = "button";
-    b.onclick = toggleMediaLock;
+    b.onclick = toggleChatMediaLock;
     menu.appendChild(b);
+  }
+}
+
+async function toggleChatMessageLock() {
+  if (!currentUser || !currentPrivateChat || !currentPrivateOtherUid) return;
+  try {
+    const lockRef = ref(db, "privateChatLocks/" + currentPrivateChat + "/" + currentUser.uid + "/private");
+    await set(lockRef, !isChatPrivateLockedByMe);
+    if ($("privateMenu")) $("privateMenu").hidden = true;
+    showPrivateStatus(!isChatPrivateLockedByMe ? "تم قفل الرسائل في هذه المحادثة فقط." : "تم فتح الرسائل في هذه المحادثة.");
+  } catch (error) {
+    showPrivateStatus("تعذر تحديث قفل الرسائل: " + error.message);
+  }
+}
+
+async function toggleChatMediaLock() {
+  if (!currentUser || !currentPrivateChat || !currentPrivateOtherUid) return;
+  try {
+    const lockRef = ref(db, "privateChatLocks/" + currentPrivateChat + "/" + currentUser.uid + "/media");
+    await set(lockRef, !isChatMediaLockedByMe);
+    if ($("privateMenu")) $("privateMenu").hidden = true;
+    showPrivateStatus(!isChatMediaLockedByMe ? "تم قفل الوسائط في هذه المحادثة فقط." : "تم فتح الوسائط في هذه المحادثة.");
+  } catch (error) {
+    showPrivateStatus("تعذر تحديث قفل الوسائط: " + error.message);
   }
 }
 
@@ -828,8 +909,8 @@ if ($("blockPrivateUserBtn")) {
 }
 
 ensureLockButtons();
-if ($("lockPrivateBtn")) $("lockPrivateBtn").onclick = toggleMessageLock;
-if ($("lockMediaBtn")) $("lockMediaBtn").onclick = toggleMediaLock;
+if ($("lockPrivateBtn")) $("lockPrivateBtn").onclick = toggleChatMessageLock;
+if ($("lockMediaBtn")) $("lockMediaBtn").onclick = toggleChatMediaLock;
 
 function updateSoundToggleUi() {
   const btn = $("toggleSoundBtn");
@@ -1111,49 +1192,40 @@ function createTimeElement(timestamp) {
   return timeEl;
 }
 
-function getPrivateMessageReadStatus(msgTime, chatId, otherUid) {
+function getPrivateMessageReadStatus(msgTime, chatId, otherUid, messageData) {
   if (!otherUid) return false;
-
-  const otherChatMeta =
-    latestPrivateChatsMap[chatId] && latestPrivateChatsMap[chatId].otherLastReadAt
-      ? Number(latestPrivateChatsMap[chatId].otherLastReadAt)
-      : 0;
-
-  const otherUserProfile = latestUsersMap[otherUid];
-  const otherLastSeen = otherUserProfile
-    ? Number(normalizeTimestamp(otherUserProfile.lastSeen) || 0)
-    : 0;
-
-  const effectiveReadAt = Math.max(otherChatMeta, otherLastSeen);
+  const messageReadAt = Number(messageData && messageData.readAt || 0);
+  const otherChatMeta = Number(
+    latestPrivateChatsMap[chatId] && latestPrivateChatsMap[chatId].otherLastReadAt || 0
+  );
   const normalizedMsgTime = Number(normalizeTimestamp(msgTime) || 0);
-
-  return effectiveReadAt > 0 && normalizedMsgTime > 0 && normalizedMsgTime <= effectiveReadAt;
+  return messageReadAt > 0 || (otherChatMeta > 0 && normalizedMsgTime > 0 && normalizedMsgTime <= otherChatMeta);
 }
 
-function createTicksElement(isRead) {
+function createTicksElement(status) {
   const ticksEl = document.createElement("span");
-  ticksEl.className = "message-ticks" + (isRead ? " read" : "");
-  ticksEl.textContent = "✓✓";
-  ticksEl.setAttribute("aria-label", isRead ? "مقروءة" : "مرسلة");
+  ticksEl.className = "message-ticks status-" + (status || "sent");
+  ticksEl.textContent = status === "delivered" || status === "read" ? "✓✓" : "✓";
+  ticksEl.setAttribute("aria-label", status === "read" ? "مقروءة" : status === "delivered" ? "تم التسليم" : "مرسلة");
+  ticksEl.style.cssText = "display:inline-block;margin-inline-start:4px;font-size:12px;letter-spacing:-3px;color:" + (status === "read" ? "#53bdeb" : "#aebac1") + ";font-weight:700;";
   return ticksEl;
 }
 
 function refreshPrivateMessageTicks() {
   if (!currentPrivateChat || !currentPrivateOtherUid || !$("privateMessages")) return;
-
   const rows = $("privateMessages").querySelectorAll(".message-row.sent");
   rows.forEach(row => {
-    const msgTime = Number(row.getAttribute("data-msg-time") || 0);
     const ticksEl = row.querySelector(".message-ticks");
     if (!ticksEl) return;
-
-    const isRead = getPrivateMessageReadStatus(
-      msgTime,
-      currentPrivateChat,
-      currentPrivateOtherUid
+    const isRead = row.getAttribute("data-read") === "1" || getPrivateMessageReadStatus(
+      row.getAttribute("data-msg-time"), currentPrivateChat, currentPrivateOtherUid
     );
-    ticksEl.classList.toggle("read", isRead);
-    ticksEl.setAttribute("aria-label", isRead ? "مقروءة" : "مرسلة");
+    const isDelivered = row.getAttribute("data-delivered") === "1" || isRead;
+    const status = isRead ? "read" : isDelivered ? "delivered" : "sent";
+    ticksEl.className = "message-ticks status-" + status;
+    ticksEl.textContent = status === "sent" ? "✓" : "✓✓";
+    ticksEl.style.color = status === "read" ? "#53bdeb" : "#aebac1";
+    ticksEl.setAttribute("aria-label", status === "read" ? "مقروءة" : status === "delivered" ? "تم التسليم" : "مرسلة");
   });
 }
 
@@ -1381,13 +1453,13 @@ function buildMessageElement(messageId, data, scope) {
   metaEl.appendChild(createTimeElement(data.time));
 
   if (scope === "private" && isSent) {
-    const isRead = getPrivateMessageReadStatus(
-      data.time,
-      currentPrivateChat,
-      currentPrivateOtherUid
-    );
-    metaEl.appendChild(createTicksElement(isRead));
+    const isRead = Boolean(data.readAt) || getPrivateMessageReadStatus(data.time, currentPrivateChat, currentPrivateOtherUid, data);
+    const isDelivered = Boolean(data.deliveredAt) || isRead;
+    const status = isRead ? "read" : isDelivered ? "delivered" : "sent";
+    metaEl.appendChild(createTicksElement(status));
     row.setAttribute("data-msg-time", String(normalizeTimestamp(data.time) || data.time || 0));
+    row.setAttribute("data-delivered", isDelivered ? "1" : "0");
+    row.setAttribute("data-read", isRead ? "1" : "0");
   }
 
   bubble.appendChild(metaEl);
@@ -1502,6 +1574,7 @@ function stopAllListeners() {
   if (stopPrivateChats) stopPrivateChats();
   if (stopPrivateMessages) stopPrivateMessages();
   if (stopOtherReadWatcher) stopOtherReadWatcher();
+  if (stopPrivateStatusWatcher) stopPrivateStatusWatcher();
   stopPrivateAccessWatchers();
   stopRolesAndBansWatchers();
   clearUnreadWatchers();
@@ -1522,6 +1595,7 @@ function stopAllListeners() {
   stopPrivateChats = null;
   stopPrivateMessages = null;
   stopOtherReadWatcher = null;
+  stopPrivateStatusWatcher = null;
 }
 
 function updatePrivateTabNotification() {
@@ -1546,15 +1620,25 @@ async function markPrivateChatAsRead(otherUid, chatId) {
   if (!currentUser || !otherUid) return;
   const resolvedChatId = chatId || getChatId(currentUser.uid, otherUid);
 
+  const readAt = Date.now();
   unreadCountBySender[otherUid] = 0;
+  if (!latestPrivateChatsMap[resolvedChatId]) latestPrivateChatsMap[resolvedChatId] = {};
+  latestPrivateChatsMap[resolvedChatId].lastReadAt = Math.max(
+    Number(latestPrivateChatsMap[resolvedChatId].lastReadAt || 0), readAt
+  );
   updatePrivateTabNotification();
   renderOnlineUsers(currentUser.uid);
   renderPrivateChatsList();
 
   try {
-    await update(ref(db, "userChats/" + currentUser.uid + "/" + resolvedChatId), {
-      lastReadAt: Date.now()
+    await update(ref(db, "userChats/" + currentUser.uid + "/" + resolvedChatId), { lastReadAt: readAt });
+    const messagesSnap = await get(ref(db, "privateChats/" + resolvedChatId + "/messages"));
+    const changes = {};
+    messagesSnap.forEach(child => {
+      const msg = child.val();
+      if (msg && msg.uid === otherUid && !msg.readAt) changes[child.key + "/readAt"] = readAt;
     });
+    if (Object.keys(changes).length) await update(ref(db, "privateChats/" + resolvedChatId + "/messages"), changes);
   } catch (_) {}
 }
 
@@ -1575,15 +1659,18 @@ function syncUnreadListeners(myUid, chatsMap) {
       let unread = 0;
       let hasNewIncomingMsg = false;
 
-      const lastReadAt = Number(
-        (latestPrivateChatsMap[chatId] && latestPrivateChatsMap[chatId].lastReadAt) || 0
-      );
+      const lastReadAt = currentPrivateChat === chatId
+        ? Date.now()
+        : Number((latestPrivateChatsMap[chatId] && latestPrivateChatsMap[chatId].lastReadAt) || 0);
 
       snap.forEach(childSnap => {
         const msg = childSnap.val();
         if (!hasRealMessageContent(msg)) return;
 
         const msgTime = Number(msg.time || 0);
+        if (msg.uid !== myUid && !msg.deliveredAt && childSnap.key) {
+          update(ref(db, "privateChats/" + chatId + "/messages/" + childSnap.key), { deliveredAt: Date.now() }).catch(() => {});
+        }
         if (msgTime >= lastTime) {
           lastTime = msgTime;
           lastMsg = msg;
@@ -2068,10 +2155,8 @@ async function openPrivateChat(otherUid, otherName) {
     stopPrivateMessages();
     stopPrivateMessages = null;
   }
-  if (stopOtherReadWatcher) {
-    stopOtherReadWatcher();
-    stopOtherReadWatcher = null;
-  }
+  if (stopOtherReadWatcher) { stopOtherReadWatcher(); stopOtherReadWatcher = null; }
+  if (stopPrivateStatusWatcher) { stopPrivateStatusWatcher(); stopPrivateStatusWatcher = null; }
 
   const chatId = getChatId(currentUser.uid, otherUid);
   currentPrivateChat = chatId;
@@ -2116,8 +2201,23 @@ async function openPrivateChat(otherUid, otherName) {
     scrollToBottomSoon(msgsContainer);
 
     if (data.uid !== currentUser.uid) {
+      if (!data.deliveredAt) update(ref(db, "privateChats/" + chatId + "/messages/" + snap.key), { deliveredAt: Date.now() }).catch(() => {});
       markPrivateChatAsRead(otherUid, chatId);
     }
+  });
+
+  stopPrivateStatusWatcher = onValue(ref(db, "privateChats/" + chatId + "/messages"), snap => {
+    const container = $("privateMessages");
+    if (!container) return;
+    snap.forEach(child => {
+      const msg = child.val() || {};
+      if (msg.uid !== currentUser.uid) return;
+      const row = container.querySelector('.message-row[data-msg-id="' + child.key + '"]');
+      if (!row) return;
+      row.setAttribute("data-delivered", msg.deliveredAt ? "1" : "0");
+      row.setAttribute("data-read", msg.readAt ? "1" : "0");
+    });
+    refreshPrivateMessageTicks();
   });
 
   stopOtherReadWatcher = onValue(
