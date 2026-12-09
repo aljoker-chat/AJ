@@ -121,6 +121,15 @@ let isChatPrivateLockedByMe = false;
 let isChatPrivateLockedByOther = false;
 let isChatMediaLockedByMe = false;
 let isChatMediaLockedByOther = false;
+// null = inherit the global setting; false = explicitly allow this chat; true = lock this chat
+let chatPrivateOverrideByMe = null;
+let chatPrivateOverrideByOther = null;
+let chatMediaOverrideByMe = null;
+let chatMediaOverrideByOther = null;
+
+function effectiveChatLock(globalLock, chatOverride) {
+  return chatOverride === null ? Boolean(globalLock) : Boolean(chatOverride);
+}
 let lastSentText = "";
 let lastSentAt = 0;
 let scrollRaf = 0;
@@ -621,14 +630,14 @@ function updatePrivateAccessUi() {
     reason = "لقد قمت بحظر هذا المستخدم في الخاص.";
   } else if (isPrivateBlockedByOther) {
     reason = "تم حظرك من مراسلة هذا المستخدم في الخاص.";
-  } else if (isPrivateLockedByMe) {
-    reason = "أنت قافل الخاص على الكل من الإعدادات.";
-  } else if (isPrivateLockedByOther) {
-    reason = "هذا المستخدم قافل الخاص على الكل من الإعدادات.";
   } else if (isChatPrivateLockedByMe) {
-    reason = "أنت قافل الرسائل في هذه المحادثة فقط.";
+    reason = isPrivateLockedByMe && chatPrivateOverrideByMe === null
+      ? "أنت قافل الخاص على الكل من الإعدادات. افتح الخاص لهذا الشخص من القائمة ⋮."
+      : "أنت قافل الرسائل في هذه المحادثة فقط.";
   } else if (isChatPrivateLockedByOther) {
-    reason = "هذا المستخدم قافل الرسائل في هذه المحادثة.";
+    reason = isPrivateLockedByOther && chatPrivateOverrideByOther === null
+      ? "هذا المستخدم قافل الخاص على الكل من الإعدادات."
+      : "هذا المستخدم قافل الرسائل في هذه المحادثة.";
   }
 
   const isLockedOrBlocked = Boolean(reason);
@@ -650,7 +659,7 @@ function updatePrivateAccessUi() {
   }
 
   if (imgBtn) {
-    const mediaLocked = isMediaLockedByMe || isMediaLockedByOther || isChatMediaLockedByMe || isChatMediaLockedByOther;
+    const mediaLocked = isChatMediaLockedByMe || isChatMediaLockedByOther;
     imgBtn.disabled = isLockedOrBlocked || mediaLocked || sendingPrivateImage;
     imgBtn.title = mediaLocked ? "الوسائط مقفولة في هذه المحادثة أو من الإعدادات" : "";
   }
@@ -669,6 +678,10 @@ function startPrivateAccessWatchers(myUid, otherUid) {
   isChatPrivateLockedByOther = false;
   isChatMediaLockedByMe = false;
   isChatMediaLockedByOther = false;
+  chatPrivateOverrideByMe = null;
+  chatPrivateOverrideByOther = null;
+  chatMediaOverrideByMe = null;
+  chatMediaOverrideByOther = null;
 
   if (!myUid) {
     updatePrivateAccessUi();
@@ -713,6 +726,7 @@ function startPrivateAccessWatchers(myUid, otherUid) {
     ref(db, "mediaLock/" + myUid),
     snap => {
       isMediaLockedByMe = Boolean(snap.val());
+      isChatMediaLockedByMe = effectiveChatLock(isMediaLockedByMe, chatMediaOverrideByMe);
       updatePrivateAccessUi();
     }
   );
@@ -721,6 +735,7 @@ function startPrivateAccessWatchers(myUid, otherUid) {
     ref(db, "privateLock/" + myUid),
     snap => {
       isPrivateLockedByMe = Boolean(snap.val());
+      isChatPrivateLockedByMe = effectiveChatLock(isPrivateLockedByMe, chatPrivateOverrideByMe);
       updatePrivateAccessUi();
     }
   );
@@ -729,19 +744,35 @@ function startPrivateAccessWatchers(myUid, otherUid) {
     const chatId = getChatId(myUid, otherUid);
     stopChatPrivateLockByMe = onValue(
       ref(db, "privateChatLocks/" + chatId + "/" + myUid + "/private"),
-      snap => { isChatPrivateLockedByMe = Boolean(snap.val()); updatePrivateAccessUi(); }
+      snap => {
+        chatPrivateOverrideByMe = snap.exists() ? snap.val() : null;
+        isChatPrivateLockedByMe = effectiveChatLock(isPrivateLockedByMe, chatPrivateOverrideByMe);
+        updatePrivateAccessUi();
+      }
     );
     stopChatPrivateLockByOther = onValue(
       ref(db, "privateChatLocks/" + chatId + "/" + otherUid + "/private"),
-      snap => { isChatPrivateLockedByOther = Boolean(snap.val()); updatePrivateAccessUi(); }
+      snap => {
+        chatPrivateOverrideByOther = snap.exists() ? snap.val() : null;
+        isChatPrivateLockedByOther = effectiveChatLock(isPrivateLockedByOther, chatPrivateOverrideByOther);
+        updatePrivateAccessUi();
+      }
     );
     stopChatMediaLockByMe = onValue(
       ref(db, "privateChatLocks/" + chatId + "/" + myUid + "/media"),
-      snap => { isChatMediaLockedByMe = Boolean(snap.val()); updatePrivateAccessUi(); }
+      snap => {
+        chatMediaOverrideByMe = snap.exists() ? snap.val() : null;
+        isChatMediaLockedByMe = effectiveChatLock(isMediaLockedByMe, chatMediaOverrideByMe);
+        updatePrivateAccessUi();
+      }
     );
     stopChatMediaLockByOther = onValue(
       ref(db, "privateChatLocks/" + chatId + "/" + otherUid + "/media"),
-      snap => { isChatMediaLockedByOther = Boolean(snap.val()); updatePrivateAccessUi(); }
+      snap => {
+        chatMediaOverrideByOther = snap.exists() ? snap.val() : null;
+        isChatMediaLockedByOther = effectiveChatLock(isMediaLockedByOther, chatMediaOverrideByOther);
+        updatePrivateAccessUi();
+      }
     );
   }
 
@@ -764,16 +795,16 @@ async function canSendPrivateMessage(myUid, otherUid) {
   isPrivateBlockedByOther = Boolean(bOther.exists() && bOther.val());
   isPrivateLockedByMe = Boolean(lMe.exists() && lMe.val());
   isPrivateLockedByOther = Boolean(lOther.exists() && lOther.val());
-  isChatPrivateLockedByMe = Boolean(chatLockMe.exists() && chatLockMe.val());
-  isChatPrivateLockedByOther = Boolean(chatLockOther.exists() && chatLockOther.val());
+  chatPrivateOverrideByMe = chatLockMe.exists() ? chatLockMe.val() : null;
+  chatPrivateOverrideByOther = chatLockOther.exists() ? chatLockOther.val() : null;
+  isChatPrivateLockedByMe = effectiveChatLock(isPrivateLockedByMe, chatPrivateOverrideByMe);
+  isChatPrivateLockedByOther = effectiveChatLock(isPrivateLockedByOther, chatPrivateOverrideByOther);
 
   updatePrivateAccessUi();
 
   return !(
     isPrivateBlockedByMe ||
     isPrivateBlockedByOther ||
-    isPrivateLockedByMe ||
-    isPrivateLockedByOther ||
     isChatPrivateLockedByMe ||
     isChatPrivateLockedByOther
   );
@@ -789,14 +820,16 @@ async function canSendPrivateMedia(myUid, otherUid) {
   ]);
   isMediaLockedByMe = Boolean(mMe.exists() && mMe.val());
   isMediaLockedByOther = Boolean(mOther.exists() && mOther.val());
-  isChatMediaLockedByMe = Boolean(mChatMe.exists() && mChatMe.val());
-  isChatMediaLockedByOther = Boolean(mChatOther.exists() && mChatOther.val());
+  chatMediaOverrideByMe = mChatMe.exists() ? mChatMe.val() : null;
+  chatMediaOverrideByOther = mChatOther.exists() ? mChatOther.val() : null;
+  isChatMediaLockedByMe = effectiveChatLock(isMediaLockedByMe, chatMediaOverrideByMe);
+  isChatMediaLockedByOther = effectiveChatLock(isMediaLockedByOther, chatMediaOverrideByOther);
   updatePrivateAccessUi();
-  if (isMediaLockedByMe || isChatMediaLockedByMe) {
+  if (isChatMediaLockedByMe) {
     showPrivateStatus("أنت قافل الوسائط. افتحها من القائمة ⋮");
     return false;
   }
-  if (isMediaLockedByOther || isChatMediaLockedByOther) {
+  if (isChatMediaLockedByOther) {
     showPrivateStatus("هذا المستخدم قافل الوسائط في هذه المحادثة حالياً.");
     return false;
   }
@@ -827,9 +860,13 @@ async function toggleChatMessageLock() {
   if (!currentUser || !currentPrivateChat || !currentPrivateOtherUid) return;
   try {
     const lockRef = ref(db, "privateChatLocks/" + currentPrivateChat + "/" + currentUser.uid + "/private");
-    await set(lockRef, !isChatPrivateLockedByMe);
+    const nextLocked = !isChatPrivateLockedByMe;
+    await set(lockRef, nextLocked);
+    chatPrivateOverrideByMe = nextLocked;
+    isChatPrivateLockedByMe = nextLocked;
+    updatePrivateAccessUi();
     if ($("privateMenu")) $("privateMenu").hidden = true;
-    showPrivateStatus(!isChatPrivateLockedByMe ? "تم قفل الرسائل في هذه المحادثة فقط." : "تم فتح الرسائل في هذه المحادثة.");
+    showPrivateStatus(nextLocked ? "تم قفل الرسائل في هذه المحادثة فقط." : "تم فتح الخاص لهذا الشخص فقط، وباقي الأعضاء يظلوا على إعداد القفل العام.");
   } catch (error) {
     showPrivateStatus("تعذر تحديث قفل الرسائل: " + error.message);
   }
@@ -839,9 +876,13 @@ async function toggleChatMediaLock() {
   if (!currentUser || !currentPrivateChat || !currentPrivateOtherUid) return;
   try {
     const lockRef = ref(db, "privateChatLocks/" + currentPrivateChat + "/" + currentUser.uid + "/media");
-    await set(lockRef, !isChatMediaLockedByMe);
+    const nextLocked = !isChatMediaLockedByMe;
+    await set(lockRef, nextLocked);
+    chatMediaOverrideByMe = nextLocked;
+    isChatMediaLockedByMe = nextLocked;
+    updatePrivateAccessUi();
     if ($("privateMenu")) $("privateMenu").hidden = true;
-    showPrivateStatus(!isChatMediaLockedByMe ? "تم قفل الوسائط في هذه المحادثة فقط." : "تم فتح الوسائط في هذه المحادثة.");
+    showPrivateStatus(nextLocked ? "تم قفل الوسائط في هذه المحادثة فقط." : "تم فتح الوسائط لهذا الشخص فقط.");
   } catch (error) {
     showPrivateStatus("تعذر تحديث قفل الوسائط: " + error.message);
   }
