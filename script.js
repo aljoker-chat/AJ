@@ -160,11 +160,11 @@ function escapeHtml(value) {
 
 async function warnUser(targetUid, targetName, text) {
   if (!currentUser || !isOwner(currentUser.uid)) {
-    setModStatus("الأدمن فقط يمكنه إرسال تحذير.");
+    alert("الأدمن فقط يمكنه إرسال تحذير.");
     return;
   }
   if (!targetUid || targetUid === "unknown" || isOwner(targetUid)) {
-    setModStatus("لا يمكن إرسال تحذير لهذا الحساب.");
+    alert("لا يمكن إرسال تحذير لهذا الحساب (البلاغ مفيهوش بيانات العضو).");
     return;
   }
   await push(ref(db, "warnings/" + targetUid), {
@@ -173,6 +173,7 @@ async function warnUser(targetUid, targetName, text) {
     at: Date.now()
   });
   setModStatus("تم إرسال تحذير إلى " + (targetName || "العضو") + " ⚠️");
+  alert("✅ تم إرسال التحذير إلى " + (targetName || "العضو"));
 }
 
 function renderReportsAdminBox(reportsData) {
@@ -249,7 +250,7 @@ function renderReportsAdminBox(reportsData) {
       try {
         await warnUser(item && item.reportedUid, item && item.reportedName);
       } catch (err) {
-        setModStatus("تعذر إرسال التحذير: " + err.message);
+        alert("❌ تعذر إرسال التحذير: " + err.message);
       }
     });
 
@@ -258,8 +259,9 @@ function renderReportsAdminBox(reportsData) {
       if (!confirm("حظر " + who + " من الموقع؟")) return;
       try {
         await banUserFromSite(item && item.reportedUid, item && item.reason);
+        alert("✅ تم حظر " + who);
       } catch (err) {
-        setModStatus("تعذر الحظر: " + err.message);
+        alert("❌ تعذر الحظر: " + err.message);
       }
     });
 
@@ -2395,3 +2397,10 @@ if (privateMenu) {
     });
   }
 }
+
+// ===== ربط ملف features.js (الإعدادات / البلاغات / الحظر / GIF) =====
+window.__jokerCtx = () => ({
+  currentUser, currentName, currentPrivateChat, currentPrivateOtherUid,
+  currentPrivateOtherName, latestUsersMap, moderatorsMap, ownerUids: OWNER_UIDS,
+  privateReplyTo, canSendPrivateMessage, showPrivateStatus, clearReply, getChatId
+});
