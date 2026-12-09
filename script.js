@@ -1694,7 +1694,37 @@ function syncUnreadListeners(myUid, chatsMap) {
         imageData: meta.lastMessageType === "image" ? true : undefined,
         time: Number(meta.lastMessageTime) || 0
       };
-      continue;
+          if (meta.lastMessageTime) {
+      lastMessageByChatId[chatId] = {
+        uid: meta.lastMessageUid || "",
+        text: meta.lastMessageText || "",
+        type: meta.lastMessageType || "text",
+        imageData: meta.lastMessageType === "image" ? true : undefined,
+        time: Number(meta.lastMessageTime) || 0
+      };
+    } else {
+      // للمحادثات القديمة فقط: قراءة آخر 100 رسالة كحد أقصى، وليس كامل السجل.
+      const legacyRef = query(ref(db, "privateChats/" + chatId + "/messages"), orderByKey(), limitToLast(100));
+      const unsub = onValue(legacyRef, snap => {
+        let lastMsg = null;
+        let unread = 0;
+        const lastReadAt = Number(meta.lastReadAt || 0);
+        snap.forEach(child => {
+          const msg = child.val();
+          if (!hasRealMessageContent(msg)) return;
+          if (!lastMsg || Number(msg.time || 0) >= Number(lastMsg.time || 0)) lastMsg = msg;
+          if (msg.uid !== myUid && Number(msg.time || 0) > lastReadAt) unread++;
+        });
+        if (lastMsg) lastMessageByChatId[chatId] = lastMsg;
+        else delete lastMessageByChatId[chatId];
+        if (currentPrivateChat !== chatId && !hasCounter) unreadCountBySender[otherUid] = unread;
+        updatePrivateTabNotification();
+        renderOnlineUsers(myUid);
+        renderPrivateChatsList();
+      });
+      stopLastMessageWatchers.push(unsub);
+    }
+
     }
     // للمحادثات القديمة فقط: قراءة آخر 100 رسالة كحد أقصى، وليس كامل السجل.
     const legacyRef = query(ref(db, "privateChats/" + chatId + "/messages"), orderByKey(), limitToLast(100));
