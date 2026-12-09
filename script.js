@@ -112,6 +112,7 @@ let stopModeratorsWatcher = null;
 let stopSiteBansWatcher = null;
 let stopCurrentUserBanWatcher = null;
 let stopReportsWatcher = null;
+let stopWarningsWatcher = null;
 
 const SOUND_PREF_KEY = "aljoker_private_sound_muted";
 let isPrivateSoundMuted = safeGetStorage(SOUND_PREF_KEY) === "true";
@@ -148,6 +149,32 @@ function setBroadcastStatus(text) {
   }
 }
 
+function escapeHtml(value) {
+  return String(value == null ? "" : value)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+async function warnUser(targetUid, targetName, text) {
+  if (!currentUser || !isOwner(currentUser.uid)) {
+    setModStatus("الأدمن فقط يمكنه إرسال تحذير.");
+    return;
+  }
+  if (!targetUid || targetUid === "unknown" || isOwner(targetUid)) {
+    setModStatus("لا يمكن إرسال تحذير لهذا الحساب.");
+    return;
+  }
+  await push(ref(db, "warnings/" + targetUid), {
+    text: text || "تم توجيه تحذير لك من الإدارة بسبب مخالفة. التكرار قد يؤدي للحظر.",
+    by: currentUser.uid,
+    at: Date.now()
+  });
+  setModStatus("تم إرسال تحذير إلى " + (targetName || "العضو") + " ⚠️");
+}
+
 function renderReportsAdminBox(reportsData) {
   const listEl = $("reportsAdminList");
   if (!listEl) return;
@@ -180,13 +207,32 @@ function renderReportsAdminBox(reportsData) {
 
     card.innerHTML = `
       <div style="display:flex; justify-content:space-between; gap:8px; margin-bottom:4px;">
-        <strong>ضد: ${(item && item.reportedName) || "مستخدم"}</strong>
+        <strong>ضد: ${escapeHtml((item && item.reportedName) || "مستخدم")}</strong>
         <span style="font-size:0.75rem; color:var(--wa-muted);">${timeStr}</span>
       </div>
       <div style="color:var(--wa-muted); font-size:0.78rem; margin-bottom:4px;">
-        المُبلّغ: ${(item && item.reporterName) || "مستخدم"}
+        المُبلّغ: ${escapeHtml((item && item.reporterName) || "مستخدم")}
       </div>
-      <div style="margin-bottom:8px; color:var(--wa-text);">السبب: ${(item && item.reason) || "-"}</div>
+      <div style="margin-bottom:8px; color:var(--wa-text);">السبب: ${escapeHtml((item && item.reason) || "-")}</div>
+      <div style="display:flex; gap:6px; flex-wrap:wrap;">
+      <button type="button" data-warn-report="${escapeHtml(reportId)}" style="
+        background: rgba(245, 158, 11, 0.18);
+        color: #FCD34D;
+        border: 1px solid rgba(245, 158, 11, 0.4);
+        padding: 5px 10px;
+        font-size: 0.78rem;
+        border-radius: 7px;
+        cursor: pointer;
+      ">⚠️ تحذير</button>
+      <button type="button" data-ban-report="${escapeHtml(reportId)}" style="
+        background: rgba(239, 68, 68, 0.28);
+        color: #FECACA;
+        border: 1px solid rgba(239, 68, 68, 0.5);
+        padding: 5px 10px;
+        font-size: 0.78rem;
+        border-radius: 7px;
+        cursor: pointer;
+      ">🚫 حظر</button>
       <button type="button" data-del-report="${reportId}" style="
         background: rgba(239, 68, 68, 0.18);
         color: #FCA5A5;
@@ -196,7 +242,26 @@ function renderReportsAdminBox(reportsData) {
         border-radius: 7px;
         cursor: pointer;
       ">حذف البلاغ</button>
+      </div>
     `;
+
+    card.querySelector("[data-warn-report]").addEventListener("click", async () => {
+      try {
+        await warnUser(item && item.reportedUid, item && item.reportedName);
+      } catch (err) {
+        setModStatus("تعذر إرسال التحذير: " + err.message);
+      }
+    });
+
+    card.querySelector("[data-ban-report]").addEventListener("click", async () => {
+      const who = (item && item.reportedName) || "هذا العضو";
+      if (!confirm("حظر " + who + " من الموقع؟")) return;
+      try {
+        await banUserFromSite(item && item.reportedUid, item && item.reason);
+      } catch (err) {
+        setModStatus("تعذر الحظر: " + err.message);
+      }
+    });
 
     card.querySelector("[data-del-report]").addEventListener("click", async () => {
       try {
@@ -257,6 +322,8 @@ function initReportsBox(myUid) {
 }
 
 function updateModerationPanelUi() {
+  if ($("modTargetUidInput")) $("modTargetUidInput").placeholder = "اكتب اسم العضو (أو الـ UID) لتعيينه أو سحب الإشراف...";
+  if ($("banUidInput")) $("banUidInput").placeholder = "اكتب اسم العضو (أو الـ UID) لحظره من الموقع...";
   const panel = $("moderationPanel");
   const adminOnlyBox = $("adminModControls");
   const myUid = currentUser ? currentUser.uid : null;
@@ -282,7 +349,9 @@ function stopRolesAndBansWatchers() {
   if (typeof stopSiteBansWatcher === "function") stopSiteBansWatcher();
   if (typeof stopCurrentUserBanWatcher === "function") stopCurrentUserBanWatcher();
   if (typeof stopReportsWatcher === "function") stopReportsWatcher();
+  if (typeof stopWarningsWatcher === "function") stopWarningsWatcher();
 
+  stopWarningsWatcher = null;
   stopModeratorsWatcher = null;
   stopSiteBansWatcher = null;
   stopCurrentUserBanWatcher = null;
@@ -315,6 +384,24 @@ function startRolesAndBansWatchers(myUid) {
     err => setModStatus("تعذر متابعة قائمة الحظر: " + err.message)
   );
 
+  if (myUid && !isOwner(myUid)) {
+    const shownKey = "aljoker_shown_warnings_" + myUid;
+    let shown = [];
+    try { shown = JSON.parse(safeGetStorage(shownKey) || "[]"); } catch (_) { shown = []; }
+
+    stopWarningsWatcher = onChildAdded(
+      ref(db, "warnings/" + myUid),
+      snap => {
+        if (shown.includes(snap.key)) return;
+        shown.push(snap.key);
+        safeSetStorage(shownKey, JSON.stringify(shown.slice(-50)));
+        const data = snap.val() || {};
+        alert("⚠️ تحذير من الإدارة:\n" + (data.text || "تم توجيه تحذير لك."));
+      },
+      () => {}
+    );
+  }
+
   if (myUid) {
     stopCurrentUserBanWatcher = onValue(ref(db, "siteBans/" + myUid), async snap => {
       if (snap.exists() && !isOwner(myUid)) {
@@ -336,14 +423,36 @@ function startRolesAndBansWatchers(myUid) {
   }
 }
 
+// يقبل اسم العضو أو الـ UID ويرجّع الـ UID
+function resolveTargetUid(input) {
+  const raw = (input || "").trim();
+  if (!raw) return { error: "اكتب اسم العضو أو الـ UID." };
+
+  const users = latestUsersMap || {};
+  if (users[raw]) return { uid: raw };
+
+  const wanted = raw.toLowerCase();
+  const matches = Object.entries(users).filter(([, data]) =>
+    data && typeof data.name === "string" && data.name.trim().toLowerCase() === wanted
+  );
+
+  if (matches.length === 1) return { uid: matches[0][0] };
+  if (matches.length > 1) return { error: "فيه أكتر من عضو بنفس الاسم، استخدم الـ UID." };
+
+  if (raw.length >= 20 && !raw.includes(" ")) return { uid: raw };
+  return { error: "مفيش عضو بالاسم ده. اكتب الاسم زي ما هو ظاهر في قايمة الأعضاء." };
+}
+
 async function grantModeratorRole(targetUid) {
   if (!currentUser || !isOwner(currentUser.uid)) {
     setModStatus("الأدمن فقط يمكنه تعيين المشرفين.");
     return;
   }
-  const cleanUid = (targetUid || "").trim();
+  const resolvedGrant = resolveTargetUid(targetUid);
+  if (resolvedGrant.error) { setModStatus(resolvedGrant.error); return; }
+  const cleanUid = resolvedGrant.uid;
   if (!cleanUid || isOwner(cleanUid)) {
-    setModStatus("أدخل UID صحيح لعضو غير الأدمن.");
+    setModStatus("اختار عضو غير الأدمن.");
     return;
   }
 
@@ -356,11 +465,9 @@ async function revokeModeratorRole(targetUid) {
     setModStatus("الأدمن فقط يمكنه سحب الإشراف.");
     return;
   }
-  const cleanUid = (targetUid || "").trim();
-  if (!cleanUid) {
-    setModStatus("أدخل UID صحيح.");
-    return;
-  }
+  const resolvedRevoke = resolveTargetUid(targetUid);
+  if (resolvedRevoke.error) { setModStatus(resolvedRevoke.error); return; }
+  const cleanUid = resolvedRevoke.uid;
 
   await remove(ref(db, "moderators/" + cleanUid));
   setModStatus("تم سحب صلاحية الإشراف.");
@@ -371,11 +478,9 @@ async function banUserFromSite(targetUid, reason) {
     setModStatus("ليس لديك صلاحية الحظر.");
     return;
   }
-  const cleanUid = (targetUid || "").trim();
-  if (!cleanUid) {
-    setModStatus("أدخل UID صحيح للعضو.");
-    return;
-  }
+  const resolvedBan = resolveTargetUid(targetUid);
+  if (resolvedBan.error) { setModStatus(resolvedBan.error); return; }
+  const cleanUid = resolvedBan.uid;
   if (isOwner(cleanUid)) {
     setModStatus("لا يمكن حظر الأدمن.");
     return;
@@ -404,11 +509,9 @@ async function unbanUserFromSite(targetUid) {
     setModStatus("ليس لديك صلاحية فك الحظر.");
     return;
   }
-  const cleanUid = (targetUid || "").trim();
-  if (!cleanUid) {
-    setModStatus("أدخل UID صحيح.");
-    return;
-  }
+  const resolvedUnban = resolveTargetUid(targetUid);
+  if (resolvedUnban.error) { setModStatus(resolvedUnban.error); return; }
+  const cleanUid = resolvedUnban.uid;
 
   await remove(ref(db, "siteBans/" + cleanUid));
   setModStatus("تم فك الحظر العام عن العضو.");
@@ -2169,7 +2272,7 @@ async function startChat(user) {
   activeChatUid = user.uid;
 
   if ($("welcome")) {
-    $("welcome").textContent = "أهلاً بك يا " + (currentName || "عضو") + getUserRoleBadge(user.uid);
+    $("welcome").textContent = "أهلاً بك يا " + (currentName || "عضو") + getUserRoleBadge(user.uid) + " | UID: " + user.uid + " | " + (canModerate(user.uid) ? "صلاحيات: نعم" : "صلاحيات: لا");
   }
 
   updateModerationPanelUi();
