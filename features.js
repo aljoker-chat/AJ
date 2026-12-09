@@ -1,7 +1,7 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-app.js";
 import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-auth.js";
 import {
-  getDatabase, ref, push, set, get, update, remove, onValue, query, limitToLast, serverTimestamp
+  getDatabase, ref, push, set, get, update, remove, onValue, query, limitToLast, orderByKey, serverTimestamp
 } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-database.js";
 
 const firebaseConfig = {
@@ -221,8 +221,36 @@ function buildSettings() {
   chat.insertBefore(page, $("chatNotice"));
 
   const gen = $("setGeneralBtns");
+  const privacyTitle = el("h4", "", "🔐 الخصوصية على الكل");
+  gen.appendChild(privacyTitle);
+  const globalPrivateBtn = mkBtn("🔒 قفل الخاص على الكل", "", async () => {
+    const c = ctx(); if (c.toggleMessageLock) await c.toggleMessageLock();
+  });
+  globalPrivateBtn.id = "globalPrivateLockBtn";
+  const globalMediaBtn = mkBtn("🖼️ قفل الوسائط على الكل", "", async () => {
+    const c = ctx(); if (c.toggleMediaLock) await c.toggleMediaLock();
+  });
+  globalMediaBtn.id = "globalMediaLockBtn";
+  gen.append(globalPrivateBtn, globalMediaBtn);
   if ($("toggleSoundBtn")) gen.appendChild($("toggleSoundBtn"));
   if ($("logoutBtn")) gen.appendChild($("logoutBtn"));
+  if (!window.__jokerGlobalLockWatchersStarted) {
+    window.__jokerGlobalLockWatchersStarted = true;
+    onAuthStateChanged(auth, user => {
+      if (!user) { globalPrivateBtn.disabled = globalMediaBtn.disabled = true; return; }
+      globalPrivateBtn.disabled = globalMediaBtn.disabled = false;
+      onValue(ref(db, "privateLock/" + user.uid), snap => {
+        const locked = snap.val() === true;
+        globalPrivateBtn.textContent = locked ? "🔓 فتح الخاص على الكل" : "🔒 قفل الخاص على الكل";
+        globalPrivateBtn.classList.toggle("on", locked);
+      });
+      onValue(ref(db, "mediaLock/" + user.uid), snap => {
+        const locked = snap.val() === true;
+        globalMediaBtn.textContent = locked ? "🔓 فتح الوسائط على الكل" : "🖼️ قفل الوسائط على الكل";
+        globalMediaBtn.classList.toggle("on", locked);
+      });
+    });
+  }
   const row = document.querySelector(".top-utility-row");
   if (row) row.remove();
   if ($("moderationPanel")) $("setModeration").appendChild($("moderationPanel"));
@@ -444,14 +472,25 @@ async function openChatViewer(r) {
   ov.appendChild(box);
   document.body.appendChild(ov);
   try {
-    const snap = await get(ref(db, "privateChats/" + r.chatId + "/messages"));
+    const snap = await get(query(
+      ref(db, "privateChats/" + r.chatId + "/messages"), orderByKey(), limitToLast(300)
+    ));
     const arr = [];
     snap.forEach(ch => { arr.push([ch.key, ch.val()]); });
-    arr.sort((a, b) => ((a[1] && a[1].time) || 0) - ((b[1] && b[1].time) || 0));
+    if (r.messageId && !arr.some(([key]) => key === r.messageId)) {
+      const targetSnap = await get(ref(db, "privateChats/" + r.chatId + "/messages/" + r.messageId));
+      if (targetSnap.exists()) arr.push([r.messageId, targetSnap.val()]);
+    }
+    arr.sort((a, b) => a[0].localeCompare(b[0]));
     body.textContent = "";
     if (!arr.length) { body.textContent = "المحادثة فاضية (ممكن تكون اتمسحت)."; return; }
     let target = null;
-    arr.slice(-300).forEach(([key, m]) => {
+    const visibleRows = arr.slice(-300);
+    if (r.messageId && !visibleRows.some(([key]) => key === r.messageId)) {
+      const reportedRow = arr.find(([key]) => key === r.messageId);
+      if (reportedRow) visibleRows.unshift(reportedRow);
+    }
+    visibleRows.forEach(([key, m]) => {
       if (!m) return;
       const d = el("div", "cv-msg" + (m.uid === r.reportedUid ? " cv-reported" : "") + (key === r.messageId ? " cv-target" : ""));
       d.appendChild(el("div", "cv-meta", (m.name || "عضو") + " • " + new Date(m.time || 0).toLocaleString("ar-EG")));
@@ -605,16 +644,10 @@ if (privInput) {
       if (c.privateReplyTo) payload.replyTo = c.privateReplyTo;
       await push(ref(db, "privateChats/" + c.currentPrivateChat + "/messages"), payload);
       const other = c.currentPrivateOtherUid;
-      await Promise.all([
-        update(ref(db, "userChats/" + c.currentUser.uid + "/" + c.currentPrivateChat), {
-          otherUid: other,
-          otherName: (profiles()[other] && profiles()[other].name) || c.currentPrivateOtherName || "عضو",
-          updatedAt: Date.now()
-        }),
-        update(ref(db, "userChats/" + other + "/" + c.currentPrivateChat), {
-          otherUid: c.currentUser.uid, otherName: c.currentName || "عضو", updatedAt: Date.now()
-        })
-      ]);
+      await c.recordPrivateChatMessage(
+        c.currentPrivateChat, c.currentUser.uid, other, c.currentName || "عضو",
+        (profiles()[other] && profiles()[other].name) || c.currentPrivateOtherName || "عضو", payload
+      );
       if (input) input.value = "";
       c.clearReply("private");
     } catch (err) { c.showPrivateStatus("تعذر إرسال الـ GIF: " + err.message); }
