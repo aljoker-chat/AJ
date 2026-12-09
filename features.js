@@ -223,6 +223,36 @@ function buildSettings() {
   const gen = $("setGeneralBtns");
   if ($("toggleSoundBtn")) gen.appendChild($("toggleSoundBtn"));
   if ($("logoutBtn")) gen.appendChild($("logoutBtn"));
+
+  // إعدادات الخصوصية العامة للحساب
+  const privacyTitle = el("h4", "", "🔐 الخصوصية");
+  const privateGlobalBtn = mkBtn("🔒 قفل الرسائل الخاصة للكل", "", async () => {
+    const u = auth.currentUser; if (!u) return;
+    const snap = await get(ref(db, "privateLock/" + u.uid));
+    await set(ref(db, "privateLock/" + u.uid), !Boolean(snap.val()));
+  });
+  privateGlobalBtn.id = "globalPrivateLockBtn";
+  const mediaGlobalBtn = mkBtn("🖼️ قفل الوسائط للكل", "", async () => {
+    const u = auth.currentUser; if (!u) return;
+    const snap = await get(ref(db, "mediaLock/" + u.uid));
+    await set(ref(db, "mediaLock/" + u.uid), !Boolean(snap.val()));
+  });
+  mediaGlobalBtn.id = "globalMediaLockBtn";
+  gen.append(privacyTitle, privateGlobalBtn, mediaGlobalBtn);
+  let stopGlobalPrivate = null, stopGlobalMedia = null;
+  const syncGlobalPrivacy = () => {
+    if (stopGlobalPrivate) stopGlobalPrivate();
+    if (stopGlobalMedia) stopGlobalMedia();
+    const u = auth.currentUser; if (!u) return;
+    stopGlobalPrivate = onValue(ref(db, "privateLock/" + u.uid), snap => {
+      privateGlobalBtn.textContent = snap.val() ? "🔓 فتح الرسائل الخاصة للكل" : "🔒 قفل الرسائل الخاصة للكل";
+    });
+    stopGlobalMedia = onValue(ref(db, "mediaLock/" + u.uid), snap => {
+      mediaGlobalBtn.textContent = snap.val() ? "🔓 فتح الوسائط للكل" : "🖼️ قفل الوسائط للكل";
+    });
+  };
+  syncGlobalPrivacy();
+  onAuthStateChanged(auth, syncGlobalPrivacy);
   const row = document.querySelector(".top-utility-row");
   if (row) row.remove();
   if ($("moderationPanel")) $("setModeration").appendChild($("moderationPanel"));
@@ -424,7 +454,7 @@ function syncStaff(force) {
   staffKey = k;
   unsubs.forEach(f => f());
   unsubs = [];
-  ["setReports", "setModeration", "setBans", "setLog"].forEach(id => { if ($(id)) $(id).hidden = !staff; });
+  ["setReports", "setModeration", "setBans", "setLog", "setBroadcast"].forEach(id => { if ($(id)) $(id).hidden = !staff; });
   if (!staff) { reportsMap = {}; setBadge(0); return; }
   unsubs.push(onValue(ref(db, "reports"), s => { reportsMap = s.val() || {}; renderReports(); },
     e => { if ($("reportsList")) $("reportsList").textContent = "تعذر تحميل البلاغات: " + e.message; }));
