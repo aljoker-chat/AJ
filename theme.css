@@ -1,0 +1,301 @@
+/* ===== theme.css — شكل شات الجوكر الجديد (كحلي + شريط سفلي) ===== */
+
+:root {
+  --wa-bg: #050816;
+  --wa-panel: #0a1128;
+  --wa-header: #131c36;
+  --wa-input-bg: #1a2442;
+  --wa-sent-bg: #3b3fa8;
+  --wa-received-bg: #161f3a;
+  --wa-accent: #7c6cff;
+  --wa-accent-hover: #9a8dff;
+  --wa-read-tick: #6cc3ff;
+  --wa-text: #e8ecf8;
+  --wa-muted: #8b96b8;
+  --wa-border: rgba(160, 175, 230, 0.12);
+}
+
+html, body { background: var(--wa-bg); }
+button { color: #fff; }
+button:hover:not(:disabled) { background-color: var(--wa-accent-hover); }
+
+/* ---------- شاشة الدخول ---------- */
+#saveProfileBtn {
+  background: linear-gradient(135deg, #7c3aed, #5b21b6);
+  color: #fff;
+}
+#loginBtn { background: var(--wa-header); color: var(--wa-text); }
+
+/* ---------- الشريط العلوي ---------- */
+header {
+  padding: 10px 14px !important;
+  background: var(--wa-bg) !important;
+  border-bottom: 1px solid var(--wa-border);
+}
+header h1 { font-size: 1.05rem !important; font-weight: 700; }
+header p { display: none !important; }
+.x-refresh {
+  background: transparent !important;
+  color: var(--wa-text) !important;
+  font-size: 1.35rem;
+  line-height: 1;
+  padding: 4px 8px;
+}
+#chatSection > h2 { display: none; }
+#welcome {
+  font-size: 0.7rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  opacity: 0.55;
+  margin-bottom: 8px;
+}
+
+/* ---------- الشريط السفلي ---------- */
+.main-tabs { display: none !important; }
+
+#xNav {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 50;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  background: #141d38;
+  border-top: 1px solid var(--wa-border);
+  padding: 6px 4px calc(6px + env(safe-area-inset-bottom, 0px));
+}
+#xNav button {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  background: transparent;
+  color: var(--wa-muted);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 6px 2px;
+  border-radius: 12px;
+}
+#xNav button:hover:not(:disabled) { background: transparent; }
+#xNav button svg {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#xNav button.on { color: #fff; }
+#xNav button.on svg { stroke: var(--wa-accent-hover); }
+#xNav .x-n {
+  position: absolute;
+  top: 0;
+  right: calc(50% - 24px);
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: #ef4444;
+  color: #fff;
+  font-size: 10px;
+  line-height: 17px;
+  text-align: center;
+}
+body.x-has-nav { padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
+
+/* ---------- القوائم والرسائل ---------- */
+.online-user-card.has-unread,
+.private-chat-item.has-unread {
+  background-color: #1b2150;
+  border-right-color: var(--wa-accent);
+  box-shadow: 0 0 0 1px rgba(124, 108, 255, 0.35);
+}
+.online-user-card.has-unread .user-name,
+.private-chat-item.has-unread .private-chat-top span:first-child { color: #c4bcff; }
+.online-user-card.has-unread .online-dot { background-color: var(--wa-accent-hover); box-shadow: 0 0 8px var(--wa-accent); }
+.unread-count-badge { background: #ef4444; color: #fff; }
+.message-row.sent .message strong { color: #c7d2fe; }
+.message-row.highlight-target .message { outline-color: var(--wa-accent); background-color: rgba(124, 108, 255, 0.25); }
+.quoted-reply-box { border-right-color: var(--wa-accent); background-color: rgba(5, 8, 22, 0.5); }
+.rep-card.st-reviewed { background: #14264a; border-color: rgba(108, 195, 255, 0.4); }
+
+/* ---------- شارات الرتب ---------- */
+.role-badge {
+  display: inline-block;
+  padding: 0 7px;
+  margin-inline-start: 4px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  line-height: 1.5;
+  vertical-align: middle;
+}
+.role-badge.admin { background: rgba(245, 158, 11, 0.18); color: #fcd34d; border: 1px solid rgba(245, 158, 11, 0.45); }
+.role-badge.mod { background: rgba(16, 185, 129, 0.16); color: #6ee7b7; border: 1px solid rgba(16, 185, 129, 0.4); }
+
+/* ---------- صفحة الإشراف ---------- */
+#settingsPage:not([hidden]) { display: flex !important; flex-direction: column; }
+#settingsPage > h3 { order: 0; }
+#settingsPage.x-staff > h3 { display: none; }
+#xRole { order: 1; }
+#xSeg { order: 2; }
+#xGuide { order: 3; }
+#setReports, #myLogCard { order: 4; }
+#setModeration { order: 6; }
+#xMuteCard { order: 7; }
+#xPinCard { order: 8; }
+#xAdminCtl { order: 9; }
+#setBans { order: 10; }
+#setLog { order: 11; }
+#setBroadcast { order: 12; }
+#setGeneral { order: 20; }
+#settingsPage.view-mylog #setReports { display: none !important; }
+#settingsPage.view-reports #myLogCard { display: none !important; }
+
+.x-role {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 12px;
+  padding: 20px 16px;
+  margin-bottom: 10px;
+  border-radius: 18px;
+  background: linear-gradient(90deg, #0b1226 0%, #0f5c46 100%);
+  border: 1px solid var(--wa-border);
+}
+.x-role-ico {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.08);
+  font-size: 1.4rem;
+}
+.x-role-txt { font-size: 1.25rem; font-weight: 800; }
+
+.x-seg {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 5px;
+  margin-bottom: 10px;
+  border-radius: 14px;
+  background: var(--wa-header);
+  border: 1px solid var(--wa-border);
+}
+.x-seg button { background: transparent; color: var(--wa-muted); padding: 10px; border-radius: 10px; }
+.x-seg button:hover:not(:disabled) { background: transparent; }
+.x-seg button.on { background: #2b3656; color: #fff; }
+
+.x-guide {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  margin-bottom: 10px;
+  border-radius: 14px;
+  background: #2a0f1e;
+  border: 1px solid rgba(239, 68, 68, 0.3);
+  color: #fca5a5;
+  cursor: pointer;
+}
+.x-guide strong { display: block; font-size: 0.95rem; }
+.x-guide small { color: rgba(252, 165, 165, 0.8); }
+
+.set-card input:not([type="checkbox"]),
+.set-card select {
+  width: 100%;
+  margin-bottom: 6px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  border: 1px solid var(--wa-border);
+  background: var(--wa-input-bg);
+  color: var(--wa-text);
+  font-size: 12.5px;
+}
+.x-sw { display: flex; align-items: center; gap: 10px; padding: 8px 0; font-size: 0.85rem; }
+.x-sw input { width: 18px; height: 18px; flex-shrink: 0; }
+.x-guide-sec { margin-bottom: 10px; }
+.x-guide-sec h5 { margin: 0 0 4px; font-size: 0.9rem; }
+.x-guide-sec ul { margin: 0; padding-right: 18px; font-size: 0.85rem; color: var(--wa-muted); }
+
+/* ---------- رسالة التنبيه (Toast) ---------- */
+#xToast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(86px + env(safe-area-inset-bottom, 0px));
+  z-index: 3000;
+  max-width: 90vw;
+  padding: 10px 16px;
+  border-radius: 12px;
+  background: #1f2a4d;
+  border: 1px solid var(--wa-border);
+  color: #fff;
+  font-size: 0.85rem;
+  text-align: center;
+  transform: translate(-50%, 20px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.18s ease, transform 0.18s ease;
+}
+#xToast.show { opacity: 1; transform: translate(-50%, 0); }
+
+/* ---------- قفل الخاص والوسائط ---------- */
+.x-lock {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #2a1f0e;
+  border: 1px solid rgba(245, 158, 11, 0.4);
+  color: #fcd34d;
+  font-size: 0.85rem;
+}
+.x-lock-row { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+.x-lock-btn { background: var(--wa-accent); color: #fff; padding: 7px 14px; font-size: 0.82rem; border-radius: 9px; }
+#privateChatPage.x-msg-locked .private-send-area { opacity: 0.4; pointer-events: none; }
+#privateChatPage.x-media-locked #privateImageBtn { opacity: 0.4; }
+
+/* ---------- الرسالة المثبتة ---------- */
+#pinnedBar {
+  padding: 8px 12px;
+  margin-bottom: 8px;
+  border-radius: 10px;
+  background: #1b2150;
+  border: 1px solid rgba(124, 108, 255, 0.35);
+  font-size: 0.85rem;
+  word-break: break-word;
+}
+
+/* ---------- تحميل الرسائل الأقدم ---------- */
+.x-older {
+  align-self: center;
+  margin: 0 0 6px;
+  padding: 5px 14px;
+  font-size: 0.78rem;
+  border-radius: 999px;
+  background: var(--wa-header);
+  color: var(--wa-text);
+  border: 1px solid var(--wa-border);
+}
+
+/* ---------- وضع الصيانة ---------- */
+#xMaint {
+  position: fixed;
+  inset: 0;
+  z-index: 5000;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 24px;
+  background: var(--wa-bg);
+  text-align: center;
+}
+.x-maint-ico { font-size: 3rem; }
+.x-maint-txt { font-size: 1.05rem; max-width: 320px; }
