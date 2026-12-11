@@ -298,6 +298,9 @@
     </style>
   <link rel="stylesheet" href="theme.css?v=1">
   <script type="module" src="extras.js?v=2"></script>
+  <link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0f0f13">
+
 </head>
 <body>
 
@@ -480,5 +483,14 @@
     }, true);
   </script>
   <script type="module" src="script.js?v=40"></script>
+  <script>
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js')
+        .catch(err => console.log('SW registration failed:', err));
+    });
+  }
+</script>
+
 </body>
 </html>
