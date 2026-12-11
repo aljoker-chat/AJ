@@ -1,6 +1,9 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
-<head>
+<head><button id="installBtn" style="display: none; background: linear-gradient(135deg, #6c5ce7, #a29bfe); color: #fff; border: none; padding: 10px 18px; border-radius: 10px; font-weight: bold; cursor: pointer; font-family: inherit; box-shadow: 0 4px 12px rgba(108, 92, 231, 0.35);">
+  📲 تثبيت تطبيق الجوكر
+</button>
+
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 
@@ -490,6 +493,41 @@
         .catch(err => console.log('SW registration failed:', err));
     });
   }
+    <script>
+  let deferredPrompt;
+  const installBtn = document.getElementById('installBtn');
+
+  // التقاط حدث جاهزية التثبيت من المتصفح
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    deferredPrompt = e;
+    if (installBtn) {
+      installBtn.style.display = 'inline-block';
+    }
+  });
+
+  // عند ضغط المستخدم على الزر
+  if (installBtn) {
+    installBtn.addEventListener('click', async () => {
+      if (!deferredPrompt) return;
+      deferredPrompt.prompt();
+      const { outcome } = await deferredPrompt.userChoice;
+      if (outcome === 'accepted') {
+        installBtn.style.display = 'none';
+      }
+      deferredPrompt = null;
+    });
+  }
+
+  // إخفاء الزر تلقائياً بعد اكتمال التثبيت
+  window.addEventListener('appinstalled', () => {
+    if (installBtn) {
+      installBtn.style.display = 'none';
+    }
+    deferredPrompt = null;
+  });
+</script>
+
 </script>
 
 </body>
