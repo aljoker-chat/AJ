@@ -73,17 +73,16 @@ const OWNER_UIDS = [
   "HttZeRrp3AgIvIjP6u5vfDEmjQw2"
 ];
 const ONLINE_TIMEOUT_MS = 180000;
-// اسم "ALJOKER" بيظهر لصاحب الموقع الأساسي بس (أول UID في القايمة)، وأي أدمن تاني بيظهر باسمه
 const PRIMARY_OWNER = OWNER_UIDS[0];
 
 let stopMessages = null;
 let stopOnlineUsers = null;
 let stopPrivateChats = null;
 let stopPrivateMessages = null;
-let privateOpenToken = 0;   // بيمنع محادثة قديمة من إنها تفضل شغالة وتبعت رسايلها في المحادثة المفتوحة
+let privateOpenToken = 0;
 let stopOtherReadWatcher = null;
 let stopUnreadWatchers = [];
-const unreadWatchByChat = new Map(); // chatId -> { unsub, otherUid, seen, ready, lastSnap }
+const unreadWatchByChat = new Map();
 let stopLastMessageWatchers = [];
 let activityInterval = null;
 let refreshUiInterval = null;
@@ -91,7 +90,7 @@ let refreshUiInterval = null;
 let latestUsersMap = {};
 let latestPrivateChatsMap = {};
 let lastMessageByChatId = {};
-const filteredChatIds = new Set();   // محادثات جديدة بدأت بكلام مسيء (رسائل مصفّاة)
+const filteredChatIds = new Set();
 let showFilteredRequests = false;
 let unreadCountBySender = {};
 let privateTabBaseText = $("privateTab") ? $("privateTab").textContent.trim() : "الخاص";
@@ -118,18 +117,18 @@ let stopMediaLockByOther = null;
 let isMediaLockedByMe = false;
 let isMediaLockedByOther = false;
 
-// القفل الفعلي = القفل العام (من الإعدادات) ما لم يكن فيه "سماح" لشخص معين من داخل المحادثة
 let rawPrivLockMe = false, rawPrivLockOther = false, allowPrivMe = false, allowPrivOther = false;
 let rawMediaLockMe = false, rawMediaLockOther = false, allowMediaMe = false, allowMediaOther = false;
-// قفل مخصوص لشخص معين (من قايمة ⋮ جوه المحادثة) حتى لو القفل العام مفتوح
 let denyPrivMe = false, denyPrivOther = false, denyMediaMe = false, denyMediaOther = false;
 let stopAllowWatchers = [];
+
 function recomputeLocks() {
   isPrivateLockedByMe = (rawPrivLockMe && !allowPrivMe) || denyPrivMe;
   isPrivateLockedByOther = (rawPrivLockOther && !allowPrivOther) || denyPrivOther;
   isMediaLockedByMe = (rawMediaLockMe && !allowMediaMe) || denyMediaMe;
   isMediaLockedByOther = (rawMediaLockOther && !allowMediaOther) || denyMediaOther;
 }
+
 let lastSentText = "";
 let lastSentAt = 0;
 let scrollRaf = 0;
@@ -453,7 +452,6 @@ function startRolesAndBansWatchers(myUid) {
   }
 }
 
-// يقبل اسم العضو أو الـ UID ويرجّع الـ UID
 function resolveTargetUid(input) {
   const raw = (input || "").trim();
   if (!raw) return { error: "اكتب اسم العضو أو الـ UID." };
@@ -609,7 +607,6 @@ function updatePrivateAccessUi() {
     blockBtn.textContent = isPrivateBlockedByMe ? "✅ فك حظر المستخدم" : "🚫 حظر المستخدم";
   }
 
-  // قفل/فتح الخاص والوسائط مع هذا الشخص بالذات (بيشتغل سواء القفل العام شغال أو لأ)
   if (lockBtn) {
     lockBtn.hidden = !currentPrivateOtherUid;
     lockBtn.disabled = !currentUser;
@@ -815,7 +812,6 @@ async function canSendPrivateMedia(myUid, otherUid) {
   return true;
 }
 
-// يضيف زرّي قفل الرسائل وقفل الوسائط في قائمة ⋮ لو مش موجودين في الـ HTML
 function ensureLockButtons() {
   const menu = $("privateMenu");
   if (!menu) return;
@@ -835,7 +831,6 @@ function ensureLockButtons() {
   }
 }
 
-// قفل/فتح الخاص أو الوسائط مع الشخص اللي في المحادثة (بيشتغل مع القفل العام أو من غيره)
 async function togglePersonLock(kind) {
   if (!currentUser || !currentPrivateOtherUid) return;
   const me = currentUser.uid, other = currentPrivateOtherUid;
@@ -860,11 +855,11 @@ async function togglePersonLock(kind) {
 function toggleMessageLock() { return togglePersonLock("private"); }
 function toggleMediaLock() { return togglePersonLock("media"); }
 
-// منع السبام: نفس النص خلال 10 ثواني أو رسالتين أسرع من ثانية
+// منع السبام المخفف: يسمح بالإرسال المتتالي السريع وتكرار نفس الرسالة بعد ثانيتين
 function isSpam(text) {
   const now = Date.now();
-  if (now - lastSentAt < 1000) return true;
-  if (text && text === lastSentText && now - lastSentAt < 10000) return true;
+  if (now - lastSentAt < 250) return true;
+  if (text && text === lastSentText && now - lastSentAt < 2000) return true;
   lastSentText = text;
   lastSentAt = now;
   return false;
@@ -1067,7 +1062,6 @@ function hasRealMessageContent(msg) {
   return hasText || hasImage || hasAudio;
 }
 
-// تظبيط عرض الصورة المكبّرة: تتحط كلها في الشاشة بدل ما تتكبّر وتتقص
 (function injectLightboxFix() {
   const st = document.createElement("style");
   st.textContent = `
@@ -1316,8 +1310,6 @@ async function removeUserFromPrivateListIfEmpty(chatId, otherUid, myUid) {
   renderPrivateChatsList();
 }
 
-
-// ===== قايمة الضغطة الطويلة على الرسالة =====
 (function injectMsgMenuStyle() {
   const st = document.createElement("style");
   st.textContent = `
@@ -1538,7 +1530,6 @@ function attachReplyInteractions(bubbleEl, rowEl, iconEl, scope, messageId, data
   });
 }
 
-// ===== تفاعلات الإيموجي على الرسائل =====
 const REACTION_EMOJIS = ["👍", "❤️", "😂", "😮", "😢", "🔥"];
 
 (function injectReactionStyles() {
@@ -1687,9 +1678,7 @@ function attachReactionTap(bubble, row, scope, messageId) {
       setMyReaction(scope, messageId, chip.dataset.emoji, mine);
       return;
     }
-    // الصورة والصوت والاقتباس ليهم تصرفهم الخاص
     if (e.target.closest("img, audio, .quoted-reply-box, a, button")) return;
-    // لو قائمة الضغط المطوّل مفتوحة أو فيه نص متحدد، متفتحش الإيموجي
     if (msgMenuEl.style.display === "block") return;
     const sel = window.getSelection && window.getSelection();
     if (sel && String(sel).length > 0) return;
@@ -1776,14 +1765,12 @@ function buildMessageElement(messageId, data, scope) {
   } else if (data.type === "audio" && data.audioData) {
     const au = document.createElement("audio");
     au.controls = true;
-    // منع زرار التحميل وقايمة الضغط المطوّل على الصوت (حماية خصوصية)
     au.setAttribute("controlsList", "nodownload noplaybackrate");
     au.disableRemotePlayback = true;
     au.addEventListener("contextmenu", e => e.preventDefault());
     au.preload = "none";
     au.src = data.audioData;
     au.className = "chat-audio";
-    // عشان السحب على المشغّل ما يتحسبش رد على الرسالة
     ["touchstart", "touchmove", "mousedown"].forEach(ev =>
       au.addEventListener(ev, e => e.stopPropagation(), { passive: true })
     );
@@ -1810,7 +1797,6 @@ function buildMessageElement(messageId, data, scope) {
 
   bubble.appendChild(metaEl);
 
-  // منع مسح الرسالة الفردية نهائياً؛ مسح المحادثة كاملة متاح فقط
   attachReplyInteractions(bubble, row, swipeIcon, scope, messageId, data);
 
   row.append(swipeIcon, bubble);
@@ -1971,7 +1957,6 @@ function updatePrivateTabNotification() {
   }
 }
 
-// آخر رسالة اتفتحت في المحادثة الخاصة الحالية (بنقارن بالـ key مش بالوقت، عشان فرق الساعة بين الأجهزة)
 let lastPrivateMsgKey = null;
 
 async function markPrivateChatAsRead(otherUid, chatId, lastKey) {
@@ -2035,12 +2020,10 @@ function applyUnreadSnapshot(myUid, chatId, w, snap, fromListener) {
     const isUnreadMsg = lastReadKey ? childSnap.key > lastReadKey : msgTime > lastReadAt;
     if (currentPrivateChat !== chatId && msg.uid !== myUid && isUnreadMsg) {
       unread++;
-      // الصوت بس لرسالة وصلت فعلاً بعد ما الاستماع بدأ (مش للرسايل القديمة)
       if (fromListener && w.ready && isNew) hasNewIncomingMsg = true;
     }
   });
 
-  // محادثة جديدة بدأها الطرف التاني بكلام مسيء ولسه ما رديتش عليها → رسائل مصفّاة (بدون صوت أو عدّاد)
   const filterOn = Boolean(window.__jokerPrefs && window.__jokerPrefs.filterReq);
   if (filterOn && !iSent && badIncoming && totalMsgs < 5) {
     filteredChatIds.add(chatId);
@@ -2073,1141 +2056,16 @@ function applyUnreadSnapshot(myUid, chatId, w, snap, fromListener) {
 }
 
 function syncUnreadListeners(myUid, chatsMap) {
-  // بنراقب أحدث 12 محادثة بس (غيرهم قديم) عشان نوفّر نت
   const entries = Object.entries(chatsMap || {})
     .filter(([, meta]) => meta && meta.otherUid && meta.otherUid !== myUid)
     .sort((p, q) => (Number(q[1].updatedAt) || 0) - (Number(p[1].updatedAt) || 0))
     .slice(0, 12);
   const wanted = new Set(entries.map(([chatId]) => chatId));
 
-  // شيل المحادثات اللي اتمسحت بس
   for (const [chatId, w] of Array.from(unreadWatchByChat.entries())) {
     if (!wanted.has(chatId)) {
       try { w.unsub && w.unsub(); } catch (_) {}
       unreadWatchByChat.delete(chatId);
       filteredChatIds.delete(chatId);
       delete lastMessageByChatId[chatId];
-      if (w.otherUid) delete unreadCountBySender[w.otherUid];
-    }
-  }
-
-  entries.forEach(([chatId, chatMeta]) => {
-    const existing = unreadWatchByChat.get(chatId);
-    if (existing) {
-      // الاستماع شغال بالفعل: بس نعيد الحساب محلياً (من غير تحميل تاني وبدون صوت)
-      if (existing.lastSnap) applyUnreadSnapshot(myUid, chatId, existing, existing.lastSnap, false);
-      return;
-    }
-
-    const w = { unsub: null, otherUid: chatMeta.otherUid, seen: new Set(), ready: false, lastSnap: null };
-    unreadWatchByChat.set(chatId, w);
-
-    const msgsRef = query(ref(db, "privateChats/" + chatId + "/messages"), limitToLast(5));
-    w.unsub = onValue(msgsRef, snap => {
-      w.lastSnap = snap;
-      applyUnreadSnapshot(myUid, chatId, w, snap, true);
-      w.ready = true;
-    });
-    stopUnreadWatchers.push(w.unsub);
-  });
-}
-
-function compressImageToBase64(file, maxWidth = 700, quality = 0.6) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-
-    reader.onload = event => {
-      const img = new Image();
-
-      img.onload = () => {
-        let width = img.width;
-        let height = img.height;
-
-        if (width > maxWidth) {
-          height = Math.round((height * maxWidth) / width);
-          width = maxWidth;
-        }
-
-        const canvas = document.createElement("canvas");
-        canvas.width = width;
-        canvas.height = height;
-
-        const ctx = canvas.getContext("2d");
-        ctx.drawImage(img, 0, 0, width, height);
-
-        resolve(canvas.toDataURL("image/jpeg", quality));
-      };
-
-      img.onerror = () => reject(new Error("تعذر قراءة الصورة"));
-      img.src = event.target.result;
-    };
-
-    reader.onerror = () => reject(new Error("فشل تحميل ملف الصورة"));
-    reader.readAsDataURL(file);
-  });
-}
-
-if ($("saveProfileBtn")) {
-  $("saveProfileBtn").onclick = async () => {
-    if (profileSaving) return;
-
-    const name = $("name") ? $("name").value.trim() : "";
-    const age = $("age") ? Number($("age").value) : 0;
-    const gender = $("gender") ? $("gender").value : "";
-    const password = $("password") ? $("password").value : "";
-
-    if (!name) {
-      showMessage("اكتب اسمك الأول");
-      return;
-    }
-
-    if (!Number.isInteger(age) || age < 1 || age > 120) {
-      showMessage("اكتب عمرك بشكل صحيح");
-      return;
-    }
-
-    if (password.length < 6) {
-      showMessage("كلمة السر لازم تكون 6 أحرف على الأقل");
-      return;
-    }
-
-    if (currentUser && !currentUser.isAnonymous) {
-      showMessage("أنت مسجل بالفعل في حساب");
-      return;
-    }
-
-    profileSaving = true;
-    $("saveProfileBtn").disabled = true;
-
-    try {
-      const email = makeLoginEmail(name);
-      const credential = EmailAuthProvider.credential(email, password);
-
-      let result;
-
-      if (currentUser && currentUser.isAnonymous) {
-        result = await linkWithCredential(currentUser, credential);
-      } else {
-        result = await createUserWithEmailAndPassword(auth, email, password);
-      }
-
-      currentUser = result.user;
-      currentName = name;
-
-      await set(ref(db, "publicProfiles/" + currentUser.uid), {
-        name: name,
-        age: age,
-        gender: gender || "",
-        online: true,
-        lastSeen: serverTimestamp()
-      });
-
-      const privateUserRef = ref(db, "privateUsers/" + currentUser.uid);
-      const oldPrivateUser = await get(privateUserRef);
-
-      if (oldPrivateUser.exists()) {
-        await update(privateUserRef, {
-          age: age,
-          gender: gender || "",
-          lastSeen: serverTimestamp()
-        });
-      } else {
-        await set(privateUserRef, {
-          age: age,
-          gender: gender || "",
-          createdAt: Date.now(),
-          lastSeen: serverTimestamp()
-        });
-      }
-
-      setViewMode("chat");
-      await startChat(currentUser);
-
-      showMessage("");
-      if ($("password")) $("password").value = "";
-    } catch (error) {
-      if (error.code === "auth/credential-already-in-use") {
-        showMessage("اسم المستخدم مستخدم بالفعل");
-      } else if (error.code === "auth/weak-password") {
-        showMessage("كلمة السر ضعيفة");
-      } else if (error.code === "auth/email-already-in-use") {
-        showMessage("هذا الاسم مستخدم بالفعل");
-      } else {
-        showMessage("تعذر إنشاء الحساب: " + error.message);
-      }
-    } finally {
-      profileSaving = false;
-      if ($("saveProfileBtn")) $("saveProfileBtn").disabled = false;
-    }
-  };
-}
-
-if ($("loginBtn")) {
-  $("loginBtn").onclick = async () => {
-    showMessage("جاري تسجيل الدخول...");
-    if (loginRunning) return;
-
-    const name = $("name") ? $("name").value.trim() : "";
-    const password = $("password") ? $("password").value : "";
-
-    if (!name) {
-      showMessage("اكتب اسم المستخدم");
-      return;
-    }
-
-    if (!password) {
-      showMessage("اكتب كلمة السر");
-      return;
-    }
-
-    loginRunning = true;
-    $("loginBtn").disabled = true;
-
-    try {
-      const email = makeLoginEmail(name);
-      const result = await signInWithEmailAndPassword(auth, email, password);
-      currentUser = result.user;
-
-      const snapshot = await get(ref(db, "publicProfiles/" + currentUser.uid));
-
-      if (!snapshot.exists()) {
-        showMessage("الحساب موجود لكن بيانات الملف الشخصي غير موجودة");
-        return;
-      }
-
-      currentName = snapshot.val().name;
-
-      setViewMode("chat");
-      await startChat(currentUser);
-
-      if ($("password")) $("password").value = "";
-      showMessage("");
-    } catch (error) {
-      if (
-        error.code === "auth/invalid-credential" ||
-        error.code === "auth/wrong-password" ||
-        error.code === "auth/user-not-found"
-      ) {
-        showMessage("اسم المستخدم أو كلمة السر غير صحيحة");
-      } else {
-        showMessage("تعذر تسجيل الدخول: " + error.message);
-      }
-    } finally {
-      loginRunning = false;
-      if ($("loginBtn")) $("loginBtn").disabled = false;
-    }
-  };
-}
-
-onAuthStateChanged(auth, async user => {
-  currentUser = user;
-
-  stopAllListeners();
-  activeChatUid = null;
-  currentPrivateChat = null;
-  currentPrivateOtherUid = null;
-  currentPrivateOtherName = "";
-  updateModerationPanelUi();
-
-  if (!user) {
-    setViewMode("auth");
-    return;
-  }
-
-  try {
-    const banSnap = await get(ref(db, "siteBans/" + user.uid));
-    if (banSnap.exists() && !isOwner(user.uid)) {
-      const banData = banSnap.val() || {};
-      await signOut(auth);
-      setViewMode("auth");
-      showMessage(
-        "حسابك محظور من دخول الشات." +
-          (banData.reason ? " السبب: " + banData.reason : "")
-      );
-      return;
-    }
-
-    const snapshot = await get(ref(db, "publicProfiles/" + user.uid));
-    currentName = (snapshot.exists() && snapshot.val().name) ? snapshot.val().name : "الأدمن";
-
-    setViewMode("chat");
-    await startChat(user);
-  } catch (error) {
-    setViewMode("auth");
-    showMessage("تعذر تحميل الحساب: " + error.message);
-  }
-});
-
-function renderPrivateChatsList() {
-  const list = $("privateChatsList");
-  if (!list) return;
-
-  list.innerHTML = "";
-  const query = normalizeSearchText(
-    $("privateSearchInput") ? $("privateSearchInput").value : ""
-  );
-
-  const entries = Object.entries(latestPrivateChatsMap || {}).filter(([chatId, data]) => {
-    const preview = formatLastMessagePreview(
-      lastMessageByChatId[chatId],
-      currentUser && currentUser.uid
-    );
-    if (!preview) return false;
-    if (window.__jokerHideNonFriend && window.__jokerHideNonFriend(data && data.otherUid)) return false;
-    if (!query) return true;
-    return normalizeSearchText(data && data.otherName).includes(query);
-  });
-
-  if (entries.length === 0) {
-    const emptyEl = document.createElement("p");
-    emptyEl.className = "empty-search-notice";
-    emptyEl.textContent = query
-      ? "لا توجد محادثات مطابقة للبحث"
-      : "لسه مفيش محادثات خاصة";
-    list.appendChild(emptyEl);
-    return;
-  }
-
-  entries.sort(([, a], [, b]) => {
-    const unreadA = a && a.otherUid ? (unreadCountBySender[a.otherUid] || 0) : 0;
-    const unreadB = b && b.otherUid ? (unreadCountBySender[b.otherUid] || 0) : 0;
-    if (unreadA > 0 && unreadB === 0) return -1;
-    if (unreadB > 0 && unreadA === 0) return 1;
-    return (Number(b && b.updatedAt) || 0) - (Number(a && a.updatedAt) || 0);
-  });
-
-  const renderEntry = ([chatId, data]) => {
-    const otherUid = data.otherUid;
-    const otherProfile = otherUid ? latestUsersMap[otherUid] : null;
-    const isOnline = isUserActuallyOnline(otherProfile);
-    const lastSeenText = formatLastSeen(
-      otherProfile && otherProfile.lastSeen,
-      isOnline
-    );
-
-    const unreadCount = otherUid ? (unreadCountBySender[otherUid] || 0) : 0;
-
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = "private-chat-item";
-    if (otherUid) button.setAttribute("data-user-id", otherUid);
-    button.setAttribute("data-chat-id", chatId);
-    if (unreadCount > 0) button.classList.add("has-unread");
-
-    const topRow = document.createElement("div");
-    topRow.className = "private-chat-top";
-
-    const labelSpan = document.createElement("span");
-    labelSpan.textContent = "♠ " + (data.otherName || "عضو");
-    topRow.appendChild(labelSpan);
-
-    if (unreadCount > 0) {
-      const badge = document.createElement("span");
-      badge.className = "unread-count-badge";
-      badge.textContent = formatUnreadLabel(unreadCount);
-      topRow.appendChild(badge);
-    }
-
-    button.appendChild(topRow);
-
-    const previewText = formatLastMessagePreview(
-      lastMessageByChatId[chatId],
-      currentUser && currentUser.uid
-    );
-    if (previewText) {
-      const lastMsgEl = document.createElement("span");
-      lastMsgEl.className = "private-chat-last-msg";
-      lastMsgEl.textContent = previewText;
-      button.appendChild(lastMsgEl);
-    }
-
-    button.onclick = () => {
-      openPrivateChat(otherUid, data.otherName || "عضو");
-    };
-
-    list.appendChild(button);
-  };
-
-  const normalEntries = entries.filter(([id]) => !filteredChatIds.has(id));
-  const filteredEntries = entries.filter(([id]) => filteredChatIds.has(id));
-  normalEntries.forEach(renderEntry);
-
-  if (filteredEntries.length) {
-    const head = document.createElement("button");
-    head.type = "button";
-    head.className = "private-chat-item filtered-head";
-    head.textContent = (showFilteredRequests ? "▾ " : "◂ ") + "🛡️ رسائل مصفّاة (" + filteredEntries.length + ")";
-    head.onclick = () => { showFilteredRequests = !showFilteredRequests; renderPrivateChatsList(); };
-    list.appendChild(head);
-    if (showFilteredRequests) {
-      const note = document.createElement("p");
-      note.className = "empty-search-notice";
-      note.textContent = "محادثات جديدة بدأت بكلام غير لائق. لو رديت عليها هترجع لرسايلك العادية.";
-      list.appendChild(note);
-      filteredEntries.forEach(renderEntry);
-    }
-  }
-}
-
-function renderOnlineUsers(currentUid) {
-  const container = $("onlineUsers");
-  if (!container) return;
-
-  const users = latestUsersMap || {};
-  if (window.__jokerMaskSeen) window.__jokerMaskSeen(users);
-  container.innerHTML = "";
-  if ($("broadcastTargets")) $("broadcastTargets").innerHTML = "";
-
-  if (currentPrivateOtherUid && $("privateChatStatus")) {
-    const targetProfile = users[currentPrivateOtherUid];
-    if (targetProfile) {
-      $("privateChatStatus").textContent = formatLastSeen(
-        targetProfile.lastSeen,
-        isUserActuallyOnline(targetProfile)
-      );
-    }
-  }
-
-  refreshPrivateMessageTicks();
-  renderPrivateChatsList();
-
-  let count = 0;
-  const onlineQuery = normalizeSearchText(
-    $("onlineSearchInput") ? $("onlineSearchInput").value : ""
-  );
-
-  const sortedUsers = Object.entries(users).sort(([uidA], [uidB]) => {
-    const unreadA = unreadCountBySender[uidA] || 0;
-    const unreadB = unreadCountBySender[uidB] || 0;
-    if (unreadA > 0 && unreadB === 0) return -1;
-    if (unreadB > 0 && unreadA === 0) return 1;
-    return 0;
-  });
-
-  sortedUsers.forEach(([uid, data]) => {
-    if (!isUserActuallyOnline(data)) return;
-
-    const displayName =
-      uid === PRIMARY_OWNER ? "ALJOKER صاحب الموقع" : (data.name || "عضو");
-    if (onlineQuery && !normalizeSearchText(displayName).includes(onlineQuery)) {
-      return;
-    }
-
-    count++;
-
-    const unreadCount = unreadCountBySender[uid] || 0;
-
-    const row = document.createElement("div");
-    row.className = "online-user online-user-card";
-    row.setAttribute("data-user-id", uid);
-    if (unreadCount > 0) {
-      row.classList.add("has-unread");
-    }
-
-    const dot = document.createElement("span");
-    dot.className = "online-dot";
-
-    const username = document.createElement("span");
-    username.className = "online-name user-name";
-
-    const statusText = formatLastSeen(data.lastSeen, true);
-
-    username.textContent =
-      (uid === PRIMARY_OWNER
-        ? "♠ ALJOKER"
-        : data.name || "عضو") +
-      getUserRoleBadge(uid) +
-      (data.age ? " (" + data.age + " سنة)" : " (السن غير محدد)");
-
-    row.append(dot, username);
-
-    if (unreadCount > 0) {
-      const badge = document.createElement("span");
-      badge.className = "unread-count-badge";
-      badge.textContent = formatUnreadLabel(unreadCount);
-      row.appendChild(badge);
-    }
-
-    if (uid !== currentUid) {
-      row.style.cursor = "pointer";
-      row.onclick = () => {
-        openPrivateChat(uid, data.name || "عضو");
-      };
-
-      if ($("broadcastTargets")) {
-        const label = document.createElement("label");
-        label.className = "broadcast-target-item";
-
-        const checkbox = document.createElement("input");
-        checkbox.type = "checkbox";
-        checkbox.checked = selectedBroadcastUids.has(uid);
-        checkbox.onchange = () => {
-          if (checkbox.checked) {
-            selectedBroadcastUids.add(uid);
-          } else {
-            selectedBroadcastUids.delete(uid);
-          }
-        };
-
-        const span = document.createElement("span");
-        span.textContent = data.name || "عضو";
-
-        label.append(checkbox, span);
-        $("broadcastTargets").appendChild(label);
-      }
-    }
-
-    container.appendChild(row);
-  });
-
-  if (count === 0) {
-    const emptyEl = document.createElement("p");
-    emptyEl.className = "empty-search-notice";
-    emptyEl.textContent = onlineQuery
-      ? "لا يوجد متصلون يطابقون البحث"
-      : "لا يوجد أعضاء متصلون حالياً";
-    container.appendChild(emptyEl);
-  }
-}
-
-async function openPrivateChat(otherUid, otherName) {
-  if (!currentUser || !otherUid || otherUid === currentUser.uid) return;
-  const openToken = ++privateOpenToken;
-
-  if (stopPrivateMessages) {
-    stopPrivateMessages();
-    stopPrivateMessages = null;
-  }
-  if (stopOtherReadWatcher) {
-    stopOtherReadWatcher();
-    stopOtherReadWatcher = null;
-  }
-
-  const chatId = getChatId(currentUser.uid, otherUid);
-  currentPrivateChat = chatId;
-  currentPrivateOtherUid = otherUid;
-  currentPrivateOtherName = otherName || "عضو";
-  clearReply("private");
-  showPrivateStatus("");
-
-  if ($("privateChatTitle")) {
-    $("privateChatTitle").textContent = "♠ " + currentPrivateOtherName;
-  }
-
-  if ($("privateChatStatus")) {
-    const targetProfile = latestUsersMap[otherUid];
-    if (targetProfile) {
-      $("privateChatStatus").textContent = formatLastSeen(
-        targetProfile.lastSeen,
-        isUserActuallyOnline(targetProfile)
-      );
-    }
-  }
-
-  showPage("privateChat");
-  startPrivateAccessWatchers(currentUser.uid, otherUid);
-  await markPrivateChatAsRead(otherUid, chatId);
-  if (openToken !== privateOpenToken || currentPrivateChat !== chatId) return;
-
-  const msgsContainer = $("privateMessages");
-  if (msgsContainer) msgsContainer.innerHTML = "";
-
-  lastPrivateMsgKey = null;
-  const msgsRef = query(ref(db, "privateChats/" + chatId + "/messages"), limitToLast(30));
-  const seenPrivate = new Set();
-  stopPrivateMessages = onChildAdded(msgsRef, snap => {
-    if (openToken !== privateOpenToken || currentPrivateChat !== chatId) return;
-    const data = snap.val();
-    if (!hasRealMessageContent(data) || !msgsContainer) return;
-
-    if (seenPrivate.has(snap.key)) return;
-    seenPrivate.add(snap.key);
-    if (snap.key > (lastPrivateMsgKey || "")) lastPrivateMsgKey = snap.key;
-
-    const row = buildMessageElement(snap.key, data, "private");
-    msgsContainer.appendChild(row);
-    while (msgsContainer.children.length > 150) msgsContainer.removeChild(msgsContainer.firstChild);
-    scrollToBottomSoon(msgsContainer);
-
-    if (data.uid !== currentUser.uid) {
-      clearTimeout(window.__readT);
-      window.__readT = setTimeout(() => markPrivateChatAsRead(otherUid, chatId, lastPrivateMsgKey), 500);
-    }
-  });
-
-  const stopPrivRemoved = onChildRemoved(ref(db, "privateChats/" + chatId + "/messages"), snap => {
-    if (!msgsContainer || openToken !== privateOpenToken) return;
-    const row = msgsContainer.querySelector('.message-row[data-msg-id="' + CSS.escape(snap.key) + '"]');
-    if (row) row.remove();
-  });
-  const stopPrivChanged = onChildChanged(msgsRef, snap => {
-    if (!msgsContainer || openToken !== privateOpenToken) return;
-    const row = msgsContainer.querySelector('.message-row[data-msg-id="' + CSS.escape(snap.key) + '"]');
-    const d = snap.val();
-    if (row && d) renderReactions(row, d.reactions);
-  });
-  const prevStopPriv = stopPrivateMessages;
-  stopPrivateMessages = () => { if (prevStopPriv) prevStopPriv(); stopPrivRemoved(); stopPrivChanged(); };
-
-  stopOtherReadWatcher = onValue(
-    ref(db, "userChats/" + otherUid + "/" + chatId + "/lastReadAt"),
-    snap => {
-      if (!latestPrivateChatsMap[chatId]) latestPrivateChatsMap[chatId] = {};
-      latestPrivateChatsMap[chatId].otherLastReadAt = Number(snap.val() || 0);
-      refreshPrivateMessageTicks();
-    }
-  );
-}
-
-async function sendPublicMessage() {
-  if (!currentUser || sendingPublicMessage) return;
-  const input = $("messageInput");
-  const text = input ? input.value.trim() : "";
-  if (!text) return;
-  if (window.__jokerCheckText && !window.__jokerCheckText(text, "public")) return;
-  if (isSpam(text)) {
-    showChatNotice("استنى شوية قبل ما تبعت تاني.");
-    return;
-  }
-
-  const mutedUntil = await isMutedNow(currentUser.uid);
-  if (mutedUntil) {
-    showChatNotice("أنت مكتوم لحد " + new Date(mutedUntil).toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" }));
-    return;
-  }
-
-  sendingPublicMessage = true;
-  try {
-    const payload = {
-      uid: currentUser.uid,
-      name: currentName || "عضو",
-      text,
-      time: Date.now()
-    };
-    if (publicReplyTo) {
-      payload.replyTo = publicReplyTo;
-    }
-    await push(ref(db, "messages"), payload);
-    if (input) input.value = "";
-    clearReply("public");
-  } catch (err) {
-    showChatNotice("تعذر إرسال الرسالة: " + err.message);
-  } finally {
-    sendingPublicMessage = false;
-  }
-}
-
-async function sendPrivateMessage() {
-  if (!currentUser || !currentPrivateChat || !currentPrivateOtherUid) return;
-  const chatId = currentPrivateChat;
-  const otherUid = currentPrivateOtherUid;
-  const input = $("privateMessageInput");
-  const text = input ? input.value.trim() : "";
-  if (!text) return;
-  if (window.__jokerCheckText && !window.__jokerCheckText(text, "private")) return;
-
-  const allowed = await canSendPrivateMessage(currentUser.uid, otherUid);
-  if (!allowed) return;
-  if (await isMutedNow(currentUser.uid)) {
-    showPrivateStatus("أنت مكتوم حالياً.");
-    return;
-  }
-  if (isSpam(text)) {
-    showPrivateStatus("استنى شوية قبل ما تبعت تاني.");
-    return;
-  }
-
-  const otherProfile = latestUsersMap[otherUid] || {};
-  const otherName = otherProfile.name || currentPrivateOtherName || "عضو";
-
-  try {
-    const payload = {
-      uid: currentUser.uid,
-      name: currentName || "عضو",
-      text,
-      time: Date.now()
-    };
-    if (privateReplyTo) {
-      payload.replyTo = privateReplyTo;
-    }
-
-    await push(ref(db, "privateChats/" + chatId + "/messages"), payload);
-
-    await Promise.all([
-      update(ref(db, "userChats/" + currentUser.uid + "/" + chatId), {
-        otherUid,
-        otherName,
-        updatedAt: Date.now()
-      }),
-      update(ref(db, "userChats/" + otherUid + "/" + chatId), {
-        otherUid: currentUser.uid,
-        otherName: currentName || "عضو",
-        updatedAt: Date.now()
-      })
-    ]);
-
-    if (input) input.value = "";
-    clearReply("private");
-  } catch (err) {
-    showPrivateStatus("تعذر إرسال الرسالة الخاصة: " + err.message);
-  }
-}
-
-if ($("sendBtn")) {
-  $("sendBtn").onclick = sendPublicMessage;
-}
-if ($("messageInput")) {
-  $("messageInput").addEventListener("keydown", e => {
-    if (e.key === "Enter" && !e.shiftKey) {
-      e.preventDefault();
-      sendPublicMessage();
-    }
-  });
-}
-
-if ($("sendPrivateBtn")) {
-  $("sendPrivateBtn").onclick = sendPrivateMessage;
-}
-if ($("privateMessageInput")) {
-  $("privateMessageInput").addEventListener("keydown", e => {
-    if (e.key === "Enter" && !e.shiftKey) {
-      e.preventDefault();
-      sendPrivateMessage();
-    }
-  });
-}
-
-if ($("privateImageBtn") && $("privateImageInput")) {
-  $("privateImageBtn").onclick = () => {
-    if (sendingPrivateImage) return;
-    $("privateImageInput").click();
-  };
-
-  $("privateImageInput").onchange = async e => {
-    const file = e.target.files && e.target.files[0];
-    e.target.value = "";
-    if (!file || !currentUser || !currentPrivateChat || !currentPrivateOtherUid) return;
-
-    const allowed = await canSendPrivateMedia(currentUser.uid, currentPrivateOtherUid);
-    if (!allowed) return;
-    if (window.__jokerCheckText && !window.__jokerCheckText(($("privateMessageInput") || {}).value || "", "private")) return;
-    if (window.__jokerCheckImage && !(await window.__jokerCheckImage(file, "private"))) return;
-
-    sendingPrivateImage = true;
-    updatePrivateAccessUi();
-    try {
-      const imageData = await compressImageToBase64(file);
-      const caption = $("privateMessageInput") ? $("privateMessageInput").value.trim() : "";
-      const payload = {
-        uid: currentUser.uid,
-        name: currentName || "عضو",
-        type: "image",
-        imageData,
-        text: caption,
-        time: Date.now()
-      };
-      if (privateReplyTo) {
-        payload.replyTo = privateReplyTo;
-      }
-
-      await push(ref(db, "privateChats/" + currentPrivateChat + "/messages"), payload);
-      await Promise.all([
-        update(ref(db, "userChats/" + currentUser.uid + "/" + currentPrivateChat), {
-          otherUid: currentPrivateOtherUid,
-          otherName: (latestUsersMap[currentPrivateOtherUid] && latestUsersMap[currentPrivateOtherUid].name) || currentPrivateOtherName || "عضو",
-          updatedAt: Date.now()
-        }),
-        update(ref(db, "userChats/" + currentPrivateOtherUid + "/" + currentPrivateChat), {
-          otherUid: currentUser.uid,
-          otherName: currentName || "عضو",
-          updatedAt: Date.now()
-        })
-      ]);
-      if ($("privateMessageInput")) $("privateMessageInput").value = "";
-      clearReply("private");
-    } catch (err) {
-      showPrivateStatus("تعذر إرسال الصورة: " + err.message);
-    } finally {
-      sendingPrivateImage = false;
-      updatePrivateAccessUi();
-    }
-  };
-}
-
-if ($("sendBroadcastBtn")) {
-  $("sendBroadcastBtn").onclick = async () => {
-    if (!currentUser) return;
-    const text = $("broadcastInput") ? $("broadcastInput").value.trim() : "";
-    if (!text) {
-      setBroadcastStatus("اكتب نص الرسالة الجماعية الأول.");
-      return;
-    }
-    const targets = Array.from(selectedBroadcastUids).filter(uid => uid && uid !== currentUser.uid);
-    if (targets.length === 0) {
-      setBroadcastStatus("حدد عضواً واحداً على الأقل من قائمة المتصلين.");
-      return;
-    }
-
-    try {
-      for (const targetUid of targets) {
-        const chatId = getChatId(currentUser.uid, targetUid);
-        const targetName = (latestUsersMap[targetUid] && latestUsersMap[targetUid].name) || "عضو";
-        await push(ref(db, "privateChats/" + chatId + "/messages"), {
-          uid: currentUser.uid,
-          name: currentName || "عضو",
-          text,
-          time: Date.now()
-        });
-        await Promise.all([
-          update(ref(db, "userChats/" + currentUser.uid + "/" + chatId), {
-            otherUid: targetUid,
-            otherName: targetName,
-            updatedAt: Date.now()
-          }),
-          update(ref(db, "userChats/" + targetUid + "/" + chatId), {
-            otherUid: currentUser.uid,
-            otherName: currentName || "عضو",
-            updatedAt: Date.now()
-          })
-        ]);
-      }
-      if ($("broadcastInput")) $("broadcastInput").value = "";
-      setBroadcastStatus(`تم إرسال الرسالة إلى ${targets.length} عضو.`);
-    } catch (err) {
-      setBroadcastStatus("تعذر الإرسال الجماعي: " + err.message);
-    }
-  };
-}
-
-if ($("deleteCurrentPrivateBtn")) {
-  $("deleteCurrentPrivateBtn").onclick = async () => {
-    if (!currentUser || !currentPrivateChat) return;
-    if (!confirm("هل تريد مسح هذه المحادثة الخاصة بالكامل؟")) return;
-    try {
-      await remove(ref(db, "privateChats/" + currentPrivateChat + "/messages"));
-      await removeUserFromPrivateListIfEmpty(currentPrivateChat, currentPrivateOtherUid, currentUser.uid);
-      if ($("privateMenu")) $("privateMenu").hidden = true;
-      if ($("backToPrivateBtn")) {
-        $("backToPrivateBtn").click();
-      } else {
-        showPage("private");
-      }
-    } catch (err) {
-      showPrivateStatus("تعذر مسح المحادثة: " + err.message);
-    }
-  };
-}
-
-if ($("clearPublicChatBtn")) {
-  $("clearPublicChatBtn").onclick = async () => {
-    if (!currentUser || !canModerate(currentUser.uid)) return;
-    if (!confirm("هل تريد مسح جميع رسائل الشات العام؟")) return;
-    try {
-      await remove(ref(db, "messages"));
-      if ($("messages")) $("messages").innerHTML = "";
-    } catch (err) {
-      showChatNotice("تعذر مسح الشات العام: " + err.message);
-    }
-  };
-}
-
-if ($("logoutBtn")) {
-  $("logoutBtn").onclick = async () => {
-    try {
-      if (currentUser) {
-        await update(ref(db, "publicProfiles/" + currentUser.uid), {
-          online: false,
-          lastSeen: serverTimestamp()
-        });
-      }
-      await signOut(auth);
-      setViewMode("auth");
-    } catch (err) {
-      showChatNotice("تعذر تسجيل الخروج: " + err.message);
-    }
-  };
-}
-
-async function startChat(user) {
-  if (!user || activeChatUid === user.uid) return;
-  activeChatUid = user.uid;
-
-  if ($("welcome")) {
-    $("welcome").textContent = "أهلاً بك يا " + (currentName || "عضو") + getUserRoleBadge(user.uid) + " | UID: " + user.uid + " | " + (canModerate(user.uid) ? "صلاحيات: نعم" : "صلاحيات: لا");
-  }
-
-  updateModerationPanelUi();
-  startRolesAndBansWatchers(user.uid);
-  startPrivateAccessWatchers(user.uid, null);
-
-  const presenceRef = ref(db, "publicProfiles/" + user.uid);
-  try {
-    await update(presenceRef, {
-      online: true,
-      lastSeen: serverTimestamp()
-    });
-    onDisconnect(presenceRef).update({
-      online: false,
-      lastSeen: serverTimestamp()
-    });
-  } catch (_) {}
-
-  if (activityInterval) clearInterval(activityInterval);
-  activityInterval = setInterval(() => touchActivity(user.uid), 75000);
-
-  if (refreshUiInterval) clearInterval(refreshUiInterval);
-  refreshUiInterval = setInterval(() => {
-    renderOnlineUsers(user.uid);
-  }, 30000);
-
-  stopOnlineUsers = onValue(ref(db, "publicProfiles"), snap => {
-    latestUsersMap = snap.val() || {};
-    renderOnlineUsers(user.uid);
-  });
-
-  stopPrivateChats = onValue(ref(db, "userChats/" + user.uid), snap => {
-    latestPrivateChatsMap = snap.val() || {};
-    syncUnreadListeners(user.uid, latestPrivateChatsMap);
-    renderPrivateChatsList();
-  });
-
-  const publicContainer = $("messages");
-  if (publicContainer) publicContainer.innerHTML = "";
-
-  const publicRef = ref(db, "messages");
-  const seenPublic = new Set();
-  stopMessages = onChildAdded(query(publicRef, limitToLast(40)), snap => {
-    const data = snap.val();
-    if (!hasRealMessageContent(data) || !publicContainer) return;
-    if (seenPublic.has(snap.key)) return;
-    seenPublic.add(snap.key);
-    const row = buildMessageElement(snap.key, data, "public");
-    publicContainer.appendChild(row);
-    while (publicContainer.children.length > 150) publicContainer.removeChild(publicContainer.firstChild);
-    scrollToBottomSoon(publicContainer);
-  });
-
-  onChildChanged(query(publicRef, limitToLast(40)), snap => {
-    if (!publicContainer) return;
-    const row = publicContainer.querySelector(`.message-row[data-msg-id="${CSS.escape(snap.key)}"]`);
-    const d = snap.val();
-    if (row && d) renderReactions(row, d.reactions);
-  });
-
-  onChildRemoved(publicRef, snap => {
-    if (!publicContainer) return;
-    const row = publicContainer.querySelector(`.message-row[data-msg-id="${CSS.escape(snap.key)}"]`);
-    if (row) row.remove();
-  });
-
-  showPage("online");
-}
-
-const privateMenuBtn = document.getElementById("privateMenuBtn");
-const privateMenu = document.getElementById("privateMenu");
-
-if (privateMenuBtn && privateMenu) {
-  privateMenuBtn.addEventListener("click", (e) => {
-    e.stopPropagation();
-    privateMenu.hidden = !privateMenu.hidden;
-  });
-
-  privateMenu.addEventListener("click", (e) => {
-    e.stopPropagation();
-  });
-
-  document.addEventListener("click", () => {
-    privateMenu.hidden = true;
-  });
-}
-
-async function reportPrivateChat(reportedUid, reportedName) {
-  if (!currentUser) {
-    alert("سجل دخول الأول عشان تبعت بلاغ.");
-    return;
-  }
-
-  const safeTargetName = reportedName || currentPrivateOtherName || "مستخدم";
-  const safeTargetUid = reportedUid || currentPrivateOtherUid || "unknown";
-  const reason = prompt(`اكتب سبب الإبلاغ عن (${safeTargetName}):`);
-
-  if (!reason || !reason.trim()) return;
-
-  try {
-    await push(ref(db, canModerate(safeTargetUid) ? "reportsAdmin" : "reports"), {
-      reporterUid: currentUser.uid,
-      reporterName: currentName || "مستخدم",
-      reportedUid: safeTargetUid,
-      reportedName: safeTargetName,
-      reason: reason.trim(),
-      status: "pending",
-      createdAt: Date.now()
-    });
-    alert("✅ تم إرسال البلاغ للإدارة بنجاح.");
-    if (privateMenu) privateMenu.hidden = true;
-  } catch (error) {
-    alert("❌ تعذر إرسال البلاغ: " + error.message);
-  }
-}
-
-if (privateMenu) {
-  const reportBtn =
-    document.getElementById("reportPrivateUserBtn") ||
-    document.getElementById("reportPrivateBtn") ||
-    Array.from(privateMenu.querySelectorAll("button")).find((btn) =>
-      btn.textContent.includes("إبلاغ") || btn.textContent.includes("الإبلاغ")
-    );
-
-  if (reportBtn) {
-    reportBtn.addEventListener("click", () => {
-      reportPrivateChat(currentPrivateOtherUid, currentPrivateOtherName);
-    });
-  }
-}
-
-// ===== ربط ملف features.js (الإعدادات / البلاغات / الحظر / GIF) =====
-window.__jokerRefreshChats = () => {
-  if (currentUser) syncUnreadListeners(currentUser.uid, latestPrivateChatsMap);
-};
-
-window.__jokerCtx = () => ({
-  currentUser, currentName, currentPrivateChat, currentPrivateOtherUid,
-  currentPrivateOtherName, latestUsersMap, moderatorsMap, ownerUids: OWNER_UIDS,
-  getOtherUnread: () => Object.keys(unreadCountBySender).reduce((n, u) => (u === currentPrivateOtherUid ? n : n + (Number(unreadCountBySender[u]) || 0)), 0),
-  privateReplyTo, buildMessageElement, isMutedNow, canSendPrivateMessage, canSendPrivateMedia, showPrivateStatus, clearReply, getChatId
-});
-// ===== تفعيل زر الإرسال العام والخاص =====
-(function attachSendHandlers() {
-  const pubInput = document.getElementById("pubInput");
-  const pubSend = document.getElementById("pubSend");
-  const privInput = document.getElementById("privInput");
-  const privSend = document.getElementById("privSend");
-
-  // دالة استخراج بيانات المستخدم الحالي
-  function getSenderData() {
-    const user = window.auth && window.auth.currentUser;
-    const savedName =
-      localStorage.getItem("joker_username") ||
-      localStorage.getItem("username") ||
-      (document.getElementById("meName") && document.getElementById("meName").textContent.trim()) ||
-      "عضو";
-    const savedAvatar =
-      (document.getElementById("meAvatar") && document.getElementById("meAvatar").src) ||
-      "";
-    return {
-      uid: user ? user.uid : ("guest_" + savedName),
-      name: savedName,
-      avatar: savedAvatar
-    };
-  }
-
-  // دالة الإرسال في الشات العام
-  async function sendPublicMessage() {
-    if (!pubInput) return;
-    const text = pubInput.value.trim();
-    if (!text) return;
-
-    // فحص فلتر الكلمات إذا كان مفعلاً
-    if (typeof window.__jokerCheckText === "function") {
-      const check = window.__jokerCheckText(text);
-      if (check && check.blocked) {
-        alert(check.reason || "الرسالة تحتوي على كلمات غير مسموحة");
-        return;
-      }
-    }
-
-    const sender = getSenderData();
-    const roomId = window.currentRoom || "public";
-    const msgData = {
-      uid: sender.uid,
-      name: sender.name,
-      avatar: sender.avatar,
-      text: text,
-      ts: Date.now()
-    };
-
-    try {
-      pubInput.value = "";
-      if (typeof window.push === "function" && typeof window.ref === "function" && window.db) {
-        // Firebase Modular SDK (v9+)
-        await window.push(window.ref(window.db, "messages/" + roomId), msgData);
-      } else if (window.firebase && firebase.database) {
-        // Firebase Namespaced SDK (v8)
-        await firebase.database().ref("messages/" + roomId).push(msgData);
-      } else {
-        alert("تعذر الوصول لقاعدة البيانات: تأكد من تحميل إعدادات Firebase في script.js");
-      }
-    } catch (err) {
-      pubInput.value = text;
-      alert("فشل إرسال الرسالة: " + (err && err.message ? err.message : err));
-    }
-  }
-
-  // دالة الإرسال في الشات الخاص
-  async function sendPrivateMessage() {
-    if (!privInput) return;
-    const text = privInput.value.trim();
-    if (!text) return;
-
-    const targetUid = window.currentPrivateUid || window.activeChatUid;
-    if (!targetUid) {
-      alert("اختر عضواً للمراسلة الخاصة أولاً");
-      return;
-    }
-
-    const sender = getSenderData();
-    const chatId = [sender.uid, targetUid].sort().join("_");
-    const msgData = {
-      uid: sender.uid,
-      to: targetUid,
-      name: sender.name,
-      avatar: sender.avatar,
-      text: text,
-      ts: Date.now()
-    };
-
-    try {
-      privInput.value = "";
-      if (typeof window.push === "function" && typeof window.ref === "function" && window.db) {
-        await window.push(window.ref(window.db, "private/" + chatId), msgData);
-      } else if (window.firebase && firebase.database) {
-        await firebase.database().ref("private/" + chatId).push(msgData);
-      } else {
-        alert("تعذر الوصول لقاعدة البيانات");
-      }
-    } catch (err) {
-      privInput.value = text;
-      alert("فشل إرسال الرسالة الخاصة: " + (err && err.message ? err.message : err));
-    }
-  }
-
-  if (pubSend) {
-    pubSend.onclick = function (e) {
-      e.preventDefault();
-      sendPublicMessage();
-    };
-  }
-  if (pubInput) {
-    pubInput.addEventListener("keydown", function (e) {
-      if (e.key === "Enter" && !e.shiftKey) {
-        e.preventDefault();
-        sendPublicMessage();
-      }
-    });
-  }
-
-  if (privSend) {
-    privSend.onclick = function (e) {
-      e.preventDefault();
-      sendPrivateMessage();
-    };
-  }
-  if (privInput) {
-    privInput.addEventListener("keydown", function (e) {
-      if (e.key === "Enter" && !e.shiftKey) {
-        e.preventDefault();
-        sendPrivateMessage();
-      }
-    });
-  }
-})();
+      if (w.otherUid) delete unreadCountBySender[w.
