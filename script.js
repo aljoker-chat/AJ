@@ -3076,3 +3076,138 @@ window.__jokerCtx = () => ({
   getOtherUnread: () => Object.keys(unreadCountBySender).reduce((n, u) => (u === currentPrivateOtherUid ? n : n + (Number(unreadCountBySender[u]) || 0)), 0),
   privateReplyTo, buildMessageElement, isMutedNow, canSendPrivateMessage, canSendPrivateMedia, showPrivateStatus, clearReply, getChatId
 });
+// ===== تفعيل زر الإرسال العام والخاص =====
+(function attachSendHandlers() {
+  const pubInput = document.getElementById("pubInput");
+  const pubSend = document.getElementById("pubSend");
+  const privInput = document.getElementById("privInput");
+  const privSend = document.getElementById("privSend");
+
+  // دالة استخراج بيانات المستخدم الحالي
+  function getSenderData() {
+    const user = window.auth && window.auth.currentUser;
+    const savedName =
+      localStorage.getItem("joker_username") ||
+      localStorage.getItem("username") ||
+      (document.getElementById("meName") && document.getElementById("meName").textContent.trim()) ||
+      "عضو";
+    const savedAvatar =
+      (document.getElementById("meAvatar") && document.getElementById("meAvatar").src) ||
+      "";
+    return {
+      uid: user ? user.uid : ("guest_" + savedName),
+      name: savedName,
+      avatar: savedAvatar
+    };
+  }
+
+  // دالة الإرسال في الشات العام
+  async function sendPublicMessage() {
+    if (!pubInput) return;
+    const text = pubInput.value.trim();
+    if (!text) return;
+
+    // فحص فلتر الكلمات إذا كان مفعلاً
+    if (typeof window.__jokerCheckText === "function") {
+      const check = window.__jokerCheckText(text);
+      if (check && check.blocked) {
+        alert(check.reason || "الرسالة تحتوي على كلمات غير مسموحة");
+        return;
+      }
+    }
+
+    const sender = getSenderData();
+    const roomId = window.currentRoom || "public";
+    const msgData = {
+      uid: sender.uid,
+      name: sender.name,
+      avatar: sender.avatar,
+      text: text,
+      ts: Date.now()
+    };
+
+    try {
+      pubInput.value = "";
+      if (typeof window.push === "function" && typeof window.ref === "function" && window.db) {
+        // Firebase Modular SDK (v9+)
+        await window.push(window.ref(window.db, "messages/" + roomId), msgData);
+      } else if (window.firebase && firebase.database) {
+        // Firebase Namespaced SDK (v8)
+        await firebase.database().ref("messages/" + roomId).push(msgData);
+      } else {
+        alert("تعذر الوصول لقاعدة البيانات: تأكد من تحميل إعدادات Firebase في script.js");
+      }
+    } catch (err) {
+      pubInput.value = text;
+      alert("فشل إرسال الرسالة: " + (err && err.message ? err.message : err));
+    }
+  }
+
+  // دالة الإرسال في الشات الخاص
+  async function sendPrivateMessage() {
+    if (!privInput) return;
+    const text = privInput.value.trim();
+    if (!text) return;
+
+    const targetUid = window.currentPrivateUid || window.activeChatUid;
+    if (!targetUid) {
+      alert("اختر عضواً للمراسلة الخاصة أولاً");
+      return;
+    }
+
+    const sender = getSenderData();
+    const chatId = [sender.uid, targetUid].sort().join("_");
+    const msgData = {
+      uid: sender.uid,
+      to: targetUid,
+      name: sender.name,
+      avatar: sender.avatar,
+      text: text,
+      ts: Date.now()
+    };
+
+    try {
+      privInput.value = "";
+      if (typeof window.push === "function" && typeof window.ref === "function" && window.db) {
+        await window.push(window.ref(window.db, "private/" + chatId), msgData);
+      } else if (window.firebase && firebase.database) {
+        await firebase.database().ref("private/" + chatId).push(msgData);
+      } else {
+        alert("تعذر الوصول لقاعدة البيانات");
+      }
+    } catch (err) {
+      privInput.value = text;
+      alert("فشل إرسال الرسالة الخاصة: " + (err && err.message ? err.message : err));
+    }
+  }
+
+  if (pubSend) {
+    pubSend.onclick = function (e) {
+      e.preventDefault();
+      sendPublicMessage();
+    };
+  }
+  if (pubInput) {
+    pubInput.addEventListener("keydown", function (e) {
+      if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault();
+        sendPublicMessage();
+      }
+    });
+  }
+
+  if (privSend) {
+    privSend.onclick = function (e) {
+      e.preventDefault();
+      sendPrivateMessage();
+    };
+  }
+  if (privInput) {
+    privInput.addEventListener("keydown", function (e) {
+      if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault();
+        sendPrivateMessage();
+      }
+    });
+  }
+})();
