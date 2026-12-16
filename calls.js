@@ -1,0 +1,145 @@
+import { getApp } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-app.js";
+import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-auth.js";
+import { getDatabase, ref, get, set, push, update, remove, onValue, onChildAdded, onDisconnect } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-database.js";
+
+const app = getApp(), db = getDatabase(app);
+const ctx = () => (window.__jokerCtx ? window.__jokerCtx() : {});
+const ICE = { iceServers: [{ urls: ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302"] }] };
+let me = null, call = null, callsOff = false, unsubs = [];
+
+const box = document.createElement("div");
+box.style.cssText = "position:fixed;inset:0;z-index:99999;background:#0b1224f2;color:#fff;display:none;flex-direction:column;align-items:center;justify-content:center;gap:18px;direction:rtl";
+box.innerHTML = '<div style="font-size:56px">📞</div><h2></h2><p></p><div style="display:flex;gap:12px"></div><audio autoplay playsinline></audio>';
+document.body.appendChild(box);
+const [title, status, btns, audio] = [box.querySelector("h2"), box.querySelector("p"), box.querySelector("div+p+div"), box.querySelector("audio")];
+
+function screen(name, text, list) {
+  box.style.display = "flex"; title.textContent = name; status.textContent = text; btns.innerHTML = "";
+  list.forEach(([label, color, fn]) => {
+    const b = document.createElement("button");
+    b.textContent = label; b.onclick = () => fn(b);
+    b.style.cssText = `padding:14px 22px;border:0;border-radius:30px;color:#fff;font-size:17px;background:${color}`;
+    btns.appendChild(b);
+  });
+}
+const inCall = name => screen(name, status.textContent, [
+  ["🎙️ كتم", "#475569", b => { const t = call?.stream?.getAudioTracks()[0]; if (t) { t.enabled = !t.enabled; b.textContent = t.enabled ? "🎙️ كتم" : "🔇 مكتوم"; } }],
+  ["إنهاء", "#dc2626", () => end()]
+]);
+
+function end(msg) {
+  const c = call; if (!c) return;
+  call = null;
+  clearTimeout(c.timeout); clearInterval(c.clock); clearInterval(c.ring);
+  c.subs.forEach(f => f());
+  c.pc?.close(); c.stream?.getTracks().forEach(t => t.stop());
+  audio.srcObject = null; navigator.vibrate?.(0);
+  if (c.path) { onDisconnect(ref(db, c.path)).cancel().catch(() => {}); remove(ref(db, c.path)).catch(() => {}); }
+  screen(c.name, msg || "انتهت المكالمة", []);
+  setTimeout(() => { if (!call) box.style.display = "none"; }, 1500);
+}
+
+async function connect(c, mine, theirs) {
+  c.stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  if (call !== c) { c.stream.getTracks().forEach(t => t.stop()); throw new Error("ended"); }
+  const pc = c.pc = new RTCPeerConnection(ICE);
+  c.stream.getTracks().forEach(t => pc.addTrack(t, c.stream));
+  pc.ontrack = e => { audio.srcObject = e.streams[0]; };
+  pc.onicecandidate = e => { if (e.candidate && call === c) push(ref(db, c.path + "/ice/" + mine), e.candidate.toJSON()).catch(() => {}); };
+  pc.onconnectionstatechange = () => {
+    if (call !== c) return;
+    if (pc.connectionState === "failed") end("الشبكة منعت الاتصال");
+    if (pc.connectionState === "connected" && !c.clock) {
+      clearTimeout(c.timeout);
+      let s = 0;
+      c.clock = setInterval(() => { s++; status.textContent = Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); }, 1000);
+    }
+  };
+  c.listenIce = () => c.subs.push(onChildAdded(ref(db, c.path + "/ice/" + theirs), s => pc.addIceCandidate(s.val()).catch(() => {}), () => {}));
+}
+
+async function start() {
+  const x = ctx(), other = x.currentPrivateOtherUid, name = x.currentPrivateOtherName || "عضو";
+  if (!me || !other || call) return;
+  if (callsOff) return alert("المكالمات مقفولة من الإدارة");
+  if (x.isMutedNow?.() || (x.canSendPrivateMessage && !(await x.canSendPrivateMessage(me.uid, other)))) return alert("مش مسموح لك تتصل بالعضو ده");
+  const c = call = { name, subs: [] };
+  screen(name, "جاري الاتصال...", [["إنهاء", "#dc2626", () => end()]]);
+  try {
+    await connect(c, "caller", "callee");
+    const offer = await c.pc.createOffer();
+    const path = "calls/" + other;
+    await set(ref(db, path), { from: me.uid, name: x.currentName || "عضو", offer: offer.sdp, at: Date.now() });
+    c.path = path;
+    if (call !== c) return void remove(ref(db, path)).catch(() => {});
+    onDisconnect(ref(db, path)).remove();
+    await c.pc.setLocalDescription(offer);
+    c.subs.push(onValue(ref(db, path), async s => {
+      const v = s.val();
+      if (!v || v.from !== me.uid) return end();
+      if (v.answer && !c.pc.remoteDescription) {
+        await c.pc.setRemoteDescription({ type: "answer", sdp: v.answer });
+        status.textContent = "بيتم التوصيل..."; inCall(name); c.listenIce();
+      }
+    }, () => end()));
+    c.timeout = setTimeout(() => end("مفيش رد"), 40000);
+  } catch (e) {
+    if (call === c) end(e.name === "NotAllowedError" ? "لازم تسمح باستخدام المايك" : "العضو مشغول أو المكالمة مش متاحة");
+  }
+}
+
+function incoming(v) {
+  const c = call = { name: v.name, subs: [], path: "calls/" + me.uid };
+  onDisconnect(ref(db, c.path)).remove();
+  navigator.vibrate?.([500, 300, 500, 300, 500]);
+  c.ring = setInterval(() => navigator.vibrate?.([500, 300, 500]), 2500);
+  c.timeout = setTimeout(() => end("مكالمة فائتة"), 40000);
+  screen(v.name, "مكالمة صوت واردة", [
+    ["✅ رد", "#16a34a", async () => {
+      clearInterval(c.ring); navigator.vibrate?.(0);
+      screen(v.name, "بيتم التوصيل...", []);
+      try {
+        await connect(c, "callee", "caller");
+        await c.pc.setRemoteDescription({ type: "offer", sdp: v.offer });
+        const answer = await c.pc.createAnswer();
+        await c.pc.setLocalDescription(answer);
+        await update(ref(db, c.path), { answer: answer.sdp });
+        inCall(v.name); c.listenIce();
+      } catch (e) { end("تعذر الرد، اتأكد من إذن المايك"); }
+    }],
+    ["❌ رفض", "#dc2626", () => end("تم الرفض")]
+  ]);
+}
+
+function addButtons() {
+  const head = document.querySelector("#privateChatPage .private-header-actions");
+  const menu = document.getElementById("privateMenu");
+  if (head && !document.getElementById("callBtn")) {
+    const b = document.createElement("button");
+    b.id = "callBtn"; b.type = "button"; b.textContent = "📞"; b.title = "مكالمة صوت"; b.onclick = start;
+    head.prepend(b);
+  }
+  if (menu && !document.getElementById("callsToggle") && (ctx().ownerUids || []).includes?.(me?.uid)) {
+    const t = document.createElement("button");
+    t.id = "callsToggle"; t.type = "button";
+    t.textContent = callsOff ? "📞 فتح المكالمات للكل" : "📵 قفل المكالمات للكل";
+    t.onclick = () => set(ref(db, "settings/callsOff"), !callsOff).catch(() => alert("تعذر الحفظ"));
+    menu.appendChild(t);
+  }
+}
+
+onAuthStateChanged(getAuth(app), user => {
+  unsubs.forEach(f => f()); unsubs = []; end(); me = user;
+  document.getElementById("callsToggle")?.remove();
+  if (!user) return;
+  unsubs.push(onValue(ref(db, "settings/callsOff"), s => {
+    callsOff = s.val() === true;
+    document.getElementById("callsToggle")?.remove(); addButtons();
+  }, () => {}));
+  unsubs.push(onValue(ref(db, "calls/" + user.uid), s => {
+    const v = s.val();
+    if (v?.offer && !v.answer && !call && Date.now() - v.at < 60000) incoming(v);
+    else if (!v && call?.path === "calls/" + user.uid) end();
+  }, () => {}));
+});
+document.addEventListener("click", () => addButtons(), true);
