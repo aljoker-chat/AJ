@@ -27,18 +27,16 @@ import {
   query,
   limitToLast
 } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-database.js";
-
 const firebaseConfig = {
-  apiKey: "AIzaSyBd-4B6V-fo9ANff3yQygJbpoHoVsnkndA",
-  authDomain: "aljoker-120d2.firebaseapp.com",
-  databaseURL: "https://aljoker-120d2-default-rtdb.europe-west1.firebasedatabase.app",
-  projectId: "aljoker-120d2",
-  storageBucket: "aljoker-120d2.firebasestorage.app",
-  messagingSenderId: "322911105440",
-  appId: "1:322911105440:web:282756b26ba0fc684eb4c5",
-  measurementId: "G-R99G696P7M"
+apiKey: "AIzaSyCyJlqb6J32DSQZyX9cdXDHO-GVUVieOG4",
+authDomain: "aljoker-e05e9.firebaseapp.com",
+databaseURL: "https://aljoker-e05e9-default-rtdb.europe-west1.firebasedatabase.app",
+projectId: "aljoker-e05e9",
+storageBucket: "aljoker-e05e9.firebasestorage.app",
+messagingSenderId: "1029352341023",
+appId: "1:1029352341023:web:31a79e371afd95092e1f2a",
+measurementId: "G-6MVEBT9QRL"
 };
-
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getDatabase(app);
