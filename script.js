@@ -28,16 +28,28 @@ import {
   limitToLast
 } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-database.js";
 
+// Import the functions you need from the SDKs you need
+import { initializeApp } from "firebase/app";
+import { getAnalytics } from "firebase/analytics";
+// TODO: Add SDKs for Firebase products that you want to use
+// https://firebase.google.com/docs/web/setup#available-libraries
+
+// Your web app's Firebase configuration
+// For Firebase JS SDK v7.20.0 and later, measurementId is optional
 const firebaseConfig = {
-  apiKey: "AIzaSyBd-4B6V-fo9ANff3yQygJbpoHoVsnkndA",
-  authDomain: "aljoker-120d2.firebaseapp.com",
-  databaseURL: "https://aljoker-120d2-default-rtdb.europe-west1.firebasedatabase.app",
-  projectId: "aljoker-120d2",
-  storageBucket: "aljoker-120d2.firebasestorage.app",
-  messagingSenderId: "322911105440",
-  appId: "1:322911105440:web:282756b26ba0fc684eb4c5",
-  measurementId: "G-R99G696P7M"
+  apiKey: "AIzaSyCyJlqb6J32DSQZyX9cdXDHO-GVUVieOG4",
+  authDomain: "aljoker-e05e9.firebaseapp.com",
+  databaseURL: "https://aljoker-e05e9-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId: "aljoker-e05e9",
+  storageBucket: "aljoker-e05e9.firebasestorage.app",
+  messagingSenderId: "1029352341023",
+  appId: "1:1029352341023:web:1230a01d0ae32c7c2e1f2a",
+  measurementId: "G-BQLMRGW4M0"
 };
+
+// Initialize Firebase
+const app = initializeApp(firebaseConfig);
+const analytics = getAnalytics(app);
 
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
