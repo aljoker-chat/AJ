@@ -1,4 +1,6 @@
-import { initializeApp } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-app.js";
+import { initializeApp } from 
+  "https://www.gstatic.com/firebasejs/12.6.0
+  /firebase-app.js";
 
 import {
   getAuth,
@@ -26,19 +28,24 @@ import {
   serverTimestamp,
   query,
   limitToLast
+  
 } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-database.js";
 const firebaseConfig = {
-apiKey: "AIzaSyCyJlqb6J32DSQZyX9cdXDHO-GVUVieOG4",
-authDomain: "aljoker-e05e9.firebaseapp.com",
-databaseURL: "https://aljoker-e05e9-default-rtdb.europe-west1.firebasedatabase.app",
-projectId: "aljoker-e05e9",
-storageBucket: "aljoker-e05e9.firebasestorage.app",
-messagingSenderId: "1029352341023",
-appId: "1:1029352341023:web:31a79e371afd95092e1f2a",
-measurementId: "G-6MVEBT9QRL"
+  apiKey: "AIzaSyCyJlqb6J32DSQZyX9cdXDHO-GVUVieOG4",
+  authDomain: "aljoker-e05e9.firebaseapp.com",
+  databaseURL: "https://aljoker-e05e9-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId: "aljoker-e05e9",
+  storageBucket: "aljoker-e05e9.firebasestorage.app",
+  messagingSenderId: "1029352341023",
+  appId: "1:1029352341023:web:31a79e371afd95092e1f2a",
+  measurementId: "G-6MVEBT9QRL"
 };
+
+const app = getApps().find(a => a.name === "[DEFAULT]")
+  || initializeApp(firebaseConfig);
+
 const auth = getAuth(app);
-const $ = id => document.getElementById(id);
+const db = getDatabase(app);
 
 function safeGetStorage(key) {
   try {
