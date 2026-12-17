@@ -37,7 +37,7 @@ messagingSenderId: "1029352341023",
 appId: "1:1029352341023:web:31a79e371afd95092e1f2a",
 measurementId: "G-6MVEBT9QRL"
 };
-
+const auth = getAuth(app);
 const $ = id => document.getElementById(id);
 
 function safeGetStorage(key) {
