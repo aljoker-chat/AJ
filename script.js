@@ -38,10 +38,6 @@ appId: "1:1029352341023:web:31a79e371afd95092e1f2a",
 measurementId: "G-6MVEBT9QRL"
 };
 
-const app = getApps().length
-  ? getApps()[0]
-  : initializeApp(firebaseConfig);
-
 const $ = id => document.getElementById(id);
 
 function safeGetStorage(key) {
