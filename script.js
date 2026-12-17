@@ -42,8 +42,6 @@ import { getApps, initializeApp } from "https://www.gstatic.com/firebasejs/12.6.
 const app = getApps().length
   ? getApps()[0]
   : initializeApp(firebaseConfig);
-const auth = getAuth(app);
-const db = getDatabase(app);
 
 const $ = id => document.getElementById(id);
 
