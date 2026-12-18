@@ -567,6 +567,25 @@
       deferredPrompt = null;
     });
   </script>
+<script>
+(function () {
+  const OWNERS = new Set([
+    "6TtyHaQbrUcskQwreXQkpcUhwYH2",
+    "QpetbYPyx0RMykj0v6TBUowwWxN2"
+  ]);
+  function hideOwnerCards() {
+    document.querySelectorAll("#onlineUsers [data-user-id], .online-user-card").forEach(el => {
+      const uid = el.getAttribute("data-user-id") || "";
+      const txt = el.textContent || "";
+      if (OWNERS.has(uid) || txt.includes("ALJOKER")) {
+        el.remove();
+      }
+    });
+  }
+  hideOwnerCards();
+  new MutationObserver(hideOwnerCards).observe(document.body, { childList: true, subtree: true });
+})();
+</script>
 
 </body>
 </html>
