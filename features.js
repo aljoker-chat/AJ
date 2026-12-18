@@ -3,16 +3,28 @@ import { getAuth, onAuthStateChanged, signOut, GoogleAuthProvider, linkWithPopup
 import {
   getDatabase, ref, push, set, get, update, remove, onValue, query, limitToLast, serverTimestamp
 } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-database.js";
+const CLOUDINARY_CLOUD = "sgmajrtx";
+const CLOUDINARY_PRESET = "aljoker_media";
 
-const firebaseConfig = {
-  apiKey: "AIzaSyBd-4B6V-fo9ANff3yQygJbpoHoVsnkndA",
-  authDomain: "aljoker-120d2.firebaseapp.com",
-  databaseURL: "https://aljoker-120d2-default-rtdb.europe-west1.firebasedatabase.app",
-  projectId: "aljoker-120d2",
-  storageBucket: "aljoker-120d2.firebasestorage.app",
-  messagingSenderId: "322911105440",
-  appId: "1:322911105440:web:282756b26ba0fc684eb4c5",
-  measurementId: "G-R99G696P7M"
+async function uploadToCloudinary(file, folder = "aljoker/chat") {
+  const fd = new FormData();
+  fd.append("file", file);
+  fd.append("upload_preset", CLOUDINARY_PRESET);
+  fd.append("folder", folder);
+
+  const res = await fetch(
+    `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD}/auto/upload`,
+    { method: "POST", body: fd }
+  );
+  const data = await res.json();
+  if (!res.ok || !data.secure_url) {
+    throw new Error((data.error && data.error.message) || "فشل رفع الملف");
+  }
+  return { url: data.secure_url, resourceType: data.resource_type };
+}
+window.__jokerUploadCloudinary = uploadToCloudinary;
+
+
 };
 // نفس الإعدادات اللي في script.js، فبترجّع نفس التطبيق ومش بتعتمد على الترتيب
 const app = initializeApp(firebaseConfig);
