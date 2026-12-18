@@ -43,8 +43,6 @@ const firebaseConfig = {
 
 const app = getApps().find(a => a.name === "[DEFAULT]")
   || initializeApp(firebaseConfig);
-
-const auth = getAuth(app);
 const db = getDatabase(app);
 
 function safeGetStorage(key) {
