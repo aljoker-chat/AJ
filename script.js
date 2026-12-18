@@ -39,7 +39,6 @@ const firebaseConfig = {
   measurementId: "G-6MVEBT9QRL"
 };
 
-const app = getApps().find(a => a.name === "[DEFAULT]")
   || initializeApp(firebaseConfig);
 const app = getApps().find(a => a.name === "[DEFAULT]")
   || initializeApp(firebaseConfig);
