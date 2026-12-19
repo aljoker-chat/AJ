@@ -8,7 +8,9 @@ import {
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
   EmailAuthProvider,
-  linkWithCredential
+  linkWithCredential,
+  reauthenticateWithCredential,
+  updatePassword
 } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-auth.js";
 
 import {
@@ -71,8 +73,9 @@ let currentPrivateOtherName = "";
 let activeChatUid = null;
 
 const OWNER_UIDS = [
-  "6TtyHaQbrUcskQwreXQkpcUhwYH2",
-  "HttZeRrp3AgIvIjP6u5vfDEmjQw2"
+  "lvaVSWtvi7Sde1zunqIEoKgo0s52",
+  "HttZeRrp3AgIvIjP6u5vfDEmjQw2",
+  "6TtyHaQbrUcskQwreXQkpcUhwYH2"
 ];
 const ONLINE_TIMEOUT_MS = 600000;
 // اسم "ALJOKER" بيظهر لصاحب الموقع الأساسي بس (أول UID في القايمة)، وأي أدمن تاني بيظهر باسمه
@@ -1056,6 +1059,7 @@ function normalizeTimestamp(value) {
 
 function isUserActuallyOnline(profile) {
   if (!profile || profile.online !== true) return false;
+  if (profile.hiddenOnline === true) return false;   // المخفي بيبان أوفلاين للكل (والأدمن مخفي دايمًا)
   const ts = normalizeTimestamp(profile.lastSeen);
   if (!ts) return true;
   return (Date.now() - ts) <= ONLINE_TIMEOUT_MS;
@@ -3127,9 +3131,4 @@ window.__jokerRefreshChats = () => {
   if (currentUser) syncUnreadListeners(currentUser.uid, latestPrivateChatsMap);
 };
 
-window.__jokerCtx = () => ({
-  currentUser, currentName, currentPrivateChat, currentPrivateOtherUid,
-  currentPrivateOtherName, latestUsersMap, moderatorsMap, ownerUids: OWNER_UIDS,
-  getOtherUnread: () => Object.keys(unreadCountBySender).reduce((n, u) => (u === currentPrivateOtherUid ? n : n + (Number(unreadCountBySender[u]) || 0)), 0),
-  privateReplyTo, buildMessageElement, isMutedNow, canSendPrivateMessage, canSendPrivateMedia, showPrivateStatus, clearReply, getChatId
-});
+// تغيير كلمة السر: بيتأكد من الكلمة القديمة الأول،
