@@ -984,7 +984,7 @@ window.__jokerMaskSeen = users => {
     const p = users[id];
     if (!p || typeof p !== "object") return;
     if (!("__rls" in p)) p.__rls = p.lastSeen === undefined ? null : p.lastSeen;
-    p.lastSeen = (id !== uid && p.hideLastSeen === true) ? null : p.__rls;
+    p.lastSeen = (id !== uid && p.hideLastSeen === true && !isStaff(id)) ? null : p.__rls;
   });
 };
 // إيصالات القراءة: لو أي طرف أوقفها، مفيش علامات زرقا في الطرفين
