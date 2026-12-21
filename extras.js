@@ -2400,25 +2400,31 @@ function buildRoomsAdminCard() {
 (function ownerCss() {
   const st = document.createElement("style");
   st.textContent =
-    ".x-owner-royal{background:linear-gradient(90deg,#8a6d1a,#ffe27a,#fff6c2,#ffe27a,#8a6d1a)!important;" +
+    ".x-owner-royal{background-image:linear-gradient(90deg,#8a6d1a,#ffe27a,#fff6c2,#ffe27a,#8a6d1a)!important;" +
     "background-size:300% 100%!important;-webkit-background-clip:text!important;background-clip:text!important;" +
-    "color:transparent!important;animation:xshine 4s linear infinite;font-weight:900!important;text-shadow:none!important}" +
+    "color:transparent!important;animation:xshine 4s linear infinite;font-weight:900!important;text-shadow:none!important;" +
+    "filter:drop-shadow(0 0 7px #ffcc33);font-size:1.12em}" +
+    ".x-owner-royal::before{content:'꧁♛ ';-webkit-text-fill-color:#ffd54a}" +
+    ".x-owner-royal::after{content:' ♛꧂';-webkit-text-fill-color:#ffd54a}" +
     "";
   document.head.appendChild(st);
 })();
 function decorateOwner() {
   const on = (node, flag) => {
     if (!node) return;
-    node.classList.toggle("x-owner-royal", Boolean(flag));
-    if (flag) { setPrefixClass(node, "x-nm-", ""); setPrefixClass(node, "x-ncol-", ""); }
+    // لو المالك اختار زخرفة من الإعدادات تظهر هي، وإلا الزخرفة الملكية
+    const royal = Boolean(flag) && !equipped(node.__ownerUid, "name");
+    node.classList.toggle("x-owner-royal", royal);
+    if (royal) { setPrefixClass(node, "x-nm-", ""); setPrefixClass(node, "x-ncol-", ""); }
   };
+  const own = (node, u) => { if (!node) return; node.__ownerUid = u; on(node, isOwner(u)); };
   document.querySelectorAll("#messages .message-row[data-uid], #privateMessages .message-row[data-uid]").forEach(row => {
-    on(row.querySelector(".message strong"), isOwner(row.getAttribute("data-uid")));
+    own(row.querySelector(".message strong"), row.getAttribute("data-uid"));
   });
   document.querySelectorAll("#onlineUsers [data-user-id]").forEach(row => {
-    on(row.querySelector(".online-name"), isOwner(row.getAttribute("data-user-id")));
+    own(row.querySelector(".online-name"), row.getAttribute("data-user-id"));
   });
-  on($("accName"), isOwner(uid));
+  own($("accName"), uid);
 }
 
 /* ---------- الإطارات الضخمة (ملكي / أسطوري / ذهبي) ---------- */
