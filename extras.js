@@ -1128,15 +1128,15 @@ const CAT = {
   emoji: { title: "😀 باقات الإيموجي", cost: 50 }
 };
 const OPTS = [
-  { id: "nm_sunrise", cat: "name", label: "شروق الذهب", c: "#ffb347", g: "linear-gradient(90deg,#ffb347,#ff5e62,#ffd3a5)" },
-  { id: "nm_mint", cat: "name", label: "نعناع بارد", c: "#00c9a7", g: "linear-gradient(90deg,#00c9a7,#92fe9d,#00b09b)" },
-  { id: "nm_ocean", cat: "name", label: "محيط عميق", c: "#00f2fe", g: "linear-gradient(90deg,#0575e6,#00f2fe,#021b79)" },
-  { id: "nm_lava", cat: "name", label: "حمم", c: "#f5af19", g: "linear-gradient(90deg,#f12711,#f5af19,#c0392b)" },
-  { id: "nm_lilac", cat: "name", label: "ليلكي", c: "#c471f5", g: "linear-gradient(90deg,#c471f5,#fa71cd,#7f53ac)" },
-  { id: "nm_steel", cat: "name", label: "فولاذ", c: "#bdc3c7", g: "linear-gradient(90deg,#bdc3c7,#2c3e50,#95a5a6)" },
-  { id: "nm_candy", cat: "name", label: "حلوى", c: "#ff9a9e", g: "linear-gradient(90deg,#ff9a9e,#fad0c4,#fecfef)" },
-  { id: "nm_forest", cat: "name", label: "غابة", c: "#71b280", g: "linear-gradient(90deg,#134e5e,#71b280,#0f9b0f)" },
-  { id: "nm_sand", cat: "name", label: "رمل", c: "#ffd200", g: "linear-gradient(90deg,#f7971e,#ffd200,#e5b15b)" },
+  { id: "nm_sunrise", cat: "name", label: "شروق الذهب", c: "#ffb020", g: "linear-gradient(90deg,#ffb020,#ff2d6f,#ffb020)" },
+  { id: "nm_mint", cat: "name", label: "نعناع بارد", c: "#00ffc6", g: "linear-gradient(90deg,#00ffc6,#b6ff3b,#00ffc6)" },
+  { id: "nm_ocean", cat: "name", label: "محيط عميق", c: "#00e5ff", g: "linear-gradient(90deg,#00e5ff,#4d7cff,#00e5ff)" },
+  { id: "nm_lava", cat: "name", label: "حمم", c: "#ff3b1f", g: "linear-gradient(90deg,#ff3b1f,#ffd000,#ff3b1f)" },
+  { id: "nm_lilac", cat: "name", label: "ليلكي", c: "#e055ff", g: "linear-gradient(90deg,#e055ff,#ff5fb0,#e055ff)" },
+  { id: "nm_steel", cat: "name", label: "فولاذ", c: "#ffffff", g: "linear-gradient(90deg,#ffffff,#8fd3ff,#ffffff)" },
+  { id: "nm_candy", cat: "name", label: "حلوى", c: "#ff6ec7", g: "linear-gradient(90deg,#ff6ec7,#ffe66d,#ff6ec7)" },
+  { id: "nm_forest", cat: "name", label: "غابة", c: "#39ff14", g: "linear-gradient(90deg,#39ff14,#00e08f,#39ff14)" },
+  { id: "nm_sand", cat: "name", label: "رمل", c: "#ffe600", g: "linear-gradient(90deg,#ffe600,#ff9500,#ffe600)" },
   { id: "orn_sparkle", cat: "name", orn: true, label: "نجوم متلألئة", c: "#ffd76a", g: "linear-gradient(90deg,#7ee8fa,#ffd76a,#c471f5,#7ee8fa)", pre: "✦", post: "✦", sym: "#ffd76a", glow: "#c471f5" },
   { id: "orn_crown", cat: "name", orn: true, label: "تاج ملكي", c: "#ffd76a", g: "linear-gradient(90deg,#8a6d1a,#ffe27a,#fff6c2,#ffe27a,#8a6d1a)", pre: "♛", post: "♛", sym: "#ffd76a", glow: "#ffb700" },
   { id: "orn_flower", cat: "name", orn: true, label: "زهرة الكرز", c: "#ff9ad5", g: "linear-gradient(90deg,#ff9ad5,#fff0f7,#ff6fb5,#ff9ad5)", pre: "❀", post: "❀", sym: "#ff9ad5", glow: "#ff6fb5" },
@@ -1177,6 +1177,7 @@ const BASE_REACT = ["👍", "❤️", "😂", "😮", "😢", "🔥"];
     if (o.cat === "name") {
       css += ".x-nm-" + o.id + "{background:" + o.g + ";-webkit-background-clip:text;background-clip:text;color:transparent!important}";
       css += ".x-ncol-" + o.id + "{color:" + o.c + "!important}";
+      css += ".x-nm-" + o.id + "{background-size:300% 100%;animation:xshine 4s linear infinite;font-weight:900;filter:drop-shadow(0 0 5px " + o.c + ")}";
       if (o.orn) {
         css += ".x-nm-" + o.id + "{background-size:300% 100%;animation:xshine 5s linear infinite;filter:drop-shadow(0 0 6px " + o.glow + ")}";
         css += ".x-nm-" + o.id + "::before{content:'" + o.pre + " ';color:" + o.sym + "!important;-webkit-text-fill-color:" + o.sym + ";background:none}";
@@ -1270,7 +1271,7 @@ function optRow(o, pts, me) {
   const row = el("div", "set-item");
   row.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap";
   const prev = el("span", "", "");
-  if (o.cat === "name") { prev.textContent = "حمودي"; prev.className = "x-nm-" + o.id; prev.style.fontWeight = "700"; }
+  if (o.cat === "name") { prev.textContent = me.name || "اسمك"; prev.className = "x-nm-" + o.id; prev.style.fontWeight = "700"; }
   else if (o.cat === "frame") { prev.className = "x-prev x-fr-" + o.id; }
   else { prev.textContent = o.list.join(" "); }
   row.append(prev, el("span", "", o.label));
@@ -1330,7 +1331,23 @@ function paintWallet() {
   if (bal.textContent !== balTxt) bal.textContent = balTxt;
 
   const me = profiles()[uid] || {};
-  const sig = shopTab + "|" + pts + JSON.stringify(me.perks || {}) + JSON.stringify(me.equip || {});
+  // معاينة اسمك تحت الرصيد بتتغير أول ما تختار
+  let mine = $("xMyName");
+  if (!mine) {
+    const box = el("div", "");
+    box.style.cssText = "text-align:center;margin:10px 0;font-size:20px";
+    mine = el("span", "", "");
+    mine.id = "xMyName";
+    mine.style.cssText = "display:inline-block;font-weight:900";
+    box.appendChild(mine);
+    bal.insertAdjacentElement("afterend", box);
+  }
+  if (mine.textContent !== (me.name || "")) mine.textContent = me.name || "";
+  const style = equipped(uid, "name");
+  const cls = style ? "x-nm-" + style : (isOwner(uid) ? "x-owner-royal" : "");
+  if (mine.className !== cls) mine.className = cls;
+
+  const sig = shopTab + "|" + (me.name || "") + "|" + pts + JSON.stringify(me.perks || {}) + JSON.stringify(me.equip || {});
   if (sig === shopSig) return;
   shopSig = sig;
   const shop = $("xShop");
