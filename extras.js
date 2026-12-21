@@ -1144,16 +1144,16 @@ const OPTS = [
   { id: "nm_candy", cat: "name", label: "وردي فاخر", c: "#ff4fa3", g: "linear-gradient(90deg,#e0006c,#ff5fae,#ffd1e8,#ff5fae,#e0006c)" },
   { id: "nm_forest", cat: "name", label: "غروب", c: "#ff7a45", g: "linear-gradient(90deg,#ff3d77,#ff7a45,#ffd166,#ff7a45,#ff3d77)" },
   { id: "nm_sand", cat: "name", label: "شفق قطبي", c: "#43f0d0", g: "linear-gradient(90deg,#00ffa3,#00d4ff,#9d7bff,#00d4ff,#00ffa3)" },
-  { id: "orn_sparkle", cat: "name", orn: true, ff: "Lemonada", label: "نجوم متلألئة", c: "#ffd76a", g: "linear-gradient(90deg,#7ee8fa,#ffd76a,#c471f5,#7ee8fa)", pre: "✦", post: "✦", sym: "#ffd76a", glow: "#c471f5" },
-  { id: "orn_crown", cat: "name", orn: true, ff: "Aref Ruqaa", label: "تاج ملكي", c: "#ffd76a", g: "linear-gradient(90deg,#8a6d1a,#ffe27a,#fff6c2,#ffe27a,#8a6d1a)", pre: "♛", post: "♛", sym: "#ffd76a", glow: "#ffb700" },
-  { id: "orn_flower", cat: "name", orn: true, ff: "Marhey", label: "زهرة الكرز", c: "#ff9ad5", g: "linear-gradient(90deg,#ff9ad5,#fff0f7,#ff6fb5,#ff9ad5)", pre: "❀", post: "❀", sym: "#ff9ad5", glow: "#ff6fb5" },
-  { id: "orn_wing", cat: "name", orn: true, ff: "El Messiri", label: "أجنحة فضية", c: "#dfe6ee", g: "linear-gradient(90deg,#e0e6ee,#ffffff,#9aa7b8,#e0e6ee)", pre: "꧁", post: "꧂", sym: "#dfe6ee", glow: "#9aa7b8" },
-  { id: "orn_neon", cat: "name", orn: true, ff: "Changa", label: "نيون سماوي", c: "#00f5ff", g: "linear-gradient(90deg,#00f5ff,#7df9ff,#00b3ff,#00f5ff)", pre: "⟡", post: "⟡", sym: "#00f5ff", glow: "#00f5ff" },
-  { id: "orn_fire", cat: "name", orn: true, ff: "Lalezar", label: "لهيب", c: "#ff7a18", g: "linear-gradient(90deg,#ff7a18,#ffb347,#ff3d00,#ff7a18)", pre: "🔥", post: "🔥", sym: "#ff7a18", glow: "#ff3d00" },
-  { id: "orn_diamond", cat: "name", orn: true, ff: "Reem Kufi", label: "ماس", c: "#7fc8ff", g: "linear-gradient(90deg,#c9ecff,#ffffff,#7fc8ff,#c9ecff)", pre: "◆", post: "◆", sym: "#7fc8ff", glow: "#7fc8ff" },
-  { id: "orn_emerald", cat: "name", orn: true, ff: "Rakkas", label: "زمرد ملكي", c: "#2ecc71", g: "linear-gradient(90deg,#2ecc71,#a8ffcf,#14a05a,#2ecc71)", pre: "❖", post: "❖", sym: "#2ecc71", glow: "#2ecc71" },
-  { id: "orn_violet", cat: "name", orn: true, ff: "Mirza", label: "بنفسجي سحري", c: "#b388ff", g: "linear-gradient(90deg,#7b2ff7,#f107a3,#b388ff,#7b2ff7)", pre: "✧", post: "✧", sym: "#c9a8ff", glow: "#b388ff" },
-  { id: "orn_stars", cat: "name", orn: true, ff: "Baloo Bhaijaan 2", label: "نجوم ذهبية", c: "#ffe27a", g: "linear-gradient(90deg,#ffe27a,#ffffff,#ffb347,#ffe27a)", pre: "★", post: "★", sym: "#ffe27a", glow: "#ffd76a" },
+  { id: "orn_sparkle", cat: "name", orn: true, ls: "script", ar: 1, ff: "Lemonada", label: "نجوم متلألئة", c: "#ffd76a", g: "linear-gradient(90deg,#7ee8fa,#ffd76a,#c471f5,#7ee8fa)", pre: "✦", post: "✦", sym: "#ffd76a", glow: "#c471f5" },
+  { id: "orn_crown", cat: "name", orn: true, ls: "fraktur", ar: 2, ff: "Aref Ruqaa", label: "تاج ملكي", c: "#ffd76a", g: "linear-gradient(90deg,#8a6d1a,#ffe27a,#fff6c2,#ffe27a,#8a6d1a)", pre: "♛", post: "♛", sym: "#ffd76a", glow: "#ffb700" },
+  { id: "orn_flower", cat: "name", orn: true, ls: "circled", ar: 3, ff: "Marhey", label: "زهرة الكرز", c: "#ff9ad5", g: "linear-gradient(90deg,#ff9ad5,#fff0f7,#ff6fb5,#ff9ad5)", pre: "❀", post: "❀", sym: "#ff9ad5", glow: "#ff6fb5" },
+  { id: "orn_wing", cat: "name", orn: true, ls: "serif", ar: 1, ff: "El Messiri", label: "أجنحة فضية", c: "#dfe6ee", g: "linear-gradient(90deg,#e0e6ee,#ffffff,#9aa7b8,#e0e6ee)", pre: "꧁", post: "꧂", sym: "#dfe6ee", glow: "#9aa7b8" },
+  { id: "orn_neon", cat: "name", orn: true, ls: "wide", ar: 2, ff: "Changa", label: "نيون سماوي", c: "#00f5ff", g: "linear-gradient(90deg,#00f5ff,#7df9ff,#00b3ff,#00f5ff)", pre: "⟡", post: "⟡", sym: "#00f5ff", glow: "#00f5ff" },
+  { id: "orn_fire", cat: "name", orn: true, ls: "bolditalic", ar: 3, ff: "Lalezar", label: "لهيب", c: "#ff7a18", g: "linear-gradient(90deg,#ff7a18,#ffb347,#ff3d00,#ff7a18)", pre: "🔥", post: "🔥", sym: "#ff7a18", glow: "#ff3d00" },
+  { id: "orn_diamond", cat: "name", orn: true, ls: "mono", ar: 1, ff: "Reem Kufi", label: "ماس", c: "#7fc8ff", g: "linear-gradient(90deg,#c9ecff,#ffffff,#7fc8ff,#c9ecff)", pre: "◆", post: "◆", sym: "#7fc8ff", glow: "#7fc8ff" },
+  { id: "orn_emerald", cat: "name", orn: true, ls: "smallcaps", ar: 2, ff: "Rakkas", label: "زمرد ملكي", c: "#2ecc71", g: "linear-gradient(90deg,#2ecc71,#a8ffcf,#14a05a,#2ecc71)", pre: "❖", post: "❖", sym: "#2ecc71", glow: "#2ecc71" },
+  { id: "orn_violet", cat: "name", orn: true, ls: "sans", ar: 3, ff: "Mirza", label: "بنفسجي سحري", c: "#b388ff", g: "linear-gradient(90deg,#7b2ff7,#f107a3,#b388ff,#7b2ff7)", pre: "✧", post: "✧", sym: "#c9a8ff", glow: "#b388ff" },
+  { id: "orn_stars", cat: "name", orn: true, ls: "spaced", ar: 1, ff: "Baloo Bhaijaan 2", label: "نجوم ذهبية", c: "#ffe27a", g: "linear-gradient(90deg,#ffe27a,#ffffff,#ffb347,#ffe27a)", pre: "★", post: "★", sym: "#ffe27a", glow: "#ffd76a" },
   { id: "fr_aurora", cat: "frame", label: "شفق قطبي", c: "#00ffa3" },
   { id: "fr_sakura", cat: "frame", label: "ساكورا", c: "#ffb7c5" },
   { id: "fr_volcano", cat: "frame", label: "بركان", c: "#ff3b3b" },
@@ -1227,9 +1227,54 @@ function joinName(id, orn) {
   const deco = orn ? id : namePart(uid, true);
   return [color, deco].filter(Boolean).join("+");
 }
+// شكل الحروف نفسها حسب الزخرفة (حروف يونيكود للإنجليزي، وتطويل وتشكيل للعربي)
+const LS = {
+  script: [0x1D4D0, 0x1D4EA], fraktur: [0x1D56C, 0x1D586], serif: [0x1D400, 0x1D41A], bolditalic: [0x1D468, 0x1D482],
+  mono: [0x1D670, 0x1D68A], wide: [0xFF21, 0xFF41], circled: [0x24B6, 0x24D0], sans: [0x1D5D4, 0x1D5EE]
+};
+const SMALLCAPS = "ᴀʙᴄᴅᴇꜰɢʜɪᴊᴋʟᴍɴᴏᴘǫʀsᴛᴜᴠᴡxʏᴢ";
+const NOJOIN = "ادذرزوؤأإآءة";
+function arabicStyle(t, mode) {
+  const ch = Array.from(t);
+  let out = "";
+  ch.forEach((c, i) => {
+    out += c;
+    if (!/[\u0621-\u064A]/.test(c)) return;
+    if (mode >= 2) out += "\u064E";
+    const next = ch[i + 1];
+    if (next && /[\u0621-\u064A]/.test(next) && !NOJOIN.includes(c)) out += "ـ".repeat(mode === 3 ? 3 : mode === 2 ? 2 : 1);
+  });
+  return out;
+}
+function styleName(name, ornId) {
+  const o = ornId && OPTS.find(x => x.id === ornId);
+  if (!o || !o.ls || !name) return name;
+  const base = LS[o.ls];
+  const latin = Array.from(name).map(c => {
+    if (o.ls === "smallcaps") return /[a-z]/i.test(c) ? SMALLCAPS[c.toLowerCase().charCodeAt(0) - 97] : c;
+    if (o.ls === "spaced") return c;
+    if (!base) return c;
+    if (/[A-Z]/.test(c)) return String.fromCodePoint(base[0] + c.charCodeAt(0) - 65);
+    if (/[a-z]/.test(c)) return String.fromCodePoint(base[1] + c.charCodeAt(0) - 97);
+    return c;
+  }).join("");
+  let out = arabicStyle(latin, o.ar || 1);
+  if (o.ls === "spaced") out = out.replace(/[A-Za-z](?=[A-Za-z])/g, "$& ");
+  return out;
+}
+function styleText(node, ornId) {
+  if (!node) return;
+  const tn = Array.from(node.childNodes).find(n => n.nodeType === 3 && n.nodeValue.trim());
+  if (!tn) return;
+  if (tn.__orig === undefined || tn.nodeValue !== tn.__out) tn.__orig = tn.nodeValue;
+  const out = styleName(tn.__orig, ornId);
+  if (tn.nodeValue !== out) tn.nodeValue = out;
+  tn.__out = out;
+}
 function setNameStyle(node, u) {
   setPrefixClass(node, "x-nm-", namePart(u, false));
   setPrefixClass(node, "x-orn-", namePart(u, true));
+  styleText(node, namePart(u, true));
 }
 // المميز اللي متلبس حالياً (name أو frame) لو لسه فعّال
 function equipped(u, cat) {
@@ -1300,7 +1345,7 @@ function optRow(o, pts, me) {
   if (o.cat === "name") {
     const color = o.orn ? namePart(uid, false) : o.id;
     const deco = o.orn ? o.id : namePart(uid, true);
-    prev.textContent = me.name || "اسمك";
+    prev.textContent = styleName(me.name || "اسمك", deco);
     prev.className = [color && "x-nm-" + color, deco && "x-orn-" + deco].filter(Boolean).join(" ");
     prev.style.fontWeight = "900";
   }
@@ -1374,7 +1419,8 @@ function paintWallet() {
     box.appendChild(mine);
     bal.insertAdjacentElement("afterend", box);
   }
-  if (mine.textContent !== (me.name || "")) mine.textContent = me.name || "";
+  const shown = styleName(me.name || "", namePart(uid, true));
+  if (mine.textContent !== shown) mine.textContent = shown;
   const color = namePart(uid, false), deco = namePart(uid, true);
   const cls = [color && "x-nm-" + color, deco && "x-orn-" + deco].filter(Boolean).join(" ") || (isOwner(uid) ? "x-owner-royal" : "");
   if (mine.className !== cls) mine.className = cls;
@@ -1411,7 +1457,7 @@ function decoratePerks() {
     const u = row.getAttribute("data-user-id");
     setPrefixClass(row, "x-ncol-", namePart(u, false));
     const on = row.querySelector(".online-name");
-    if (on) setPrefixClass(on, "x-orn-", namePart(u, true));
+    if (on) { setPrefixClass(on, "x-orn-", namePart(u, true)); styleText(on, namePart(u, true)); }
     const av = row.querySelector(".x-av");
     if (av) syncAvFrame(av, equipped(u, "frame"));
   });
