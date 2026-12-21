@@ -3897,17 +3897,17 @@ function renderMemberSearch() {
 })();
 
 const SET_GROUPS = {
-  acc: ["setAccount", "xPwdCard", "setModApply", "setSuggest", "setGeneral"],
+  acc: ["setAccount", "xPwdCard", "setModApply", "setSuggest", "setSuggestions", "setGeneral"],
   shop: ["xPointsCard", "xPtsAdmin"],
   priv: ["xPrivCard", "xSoundCard", "setPrivacy", "setSafety"],
-  adm: ["xMemberSearch", "xModLog", "xChatViewer", "xDataCard", "xBgAdmin", "xAdAdmin", "xRole", "xGuide", "xRenameCard", "xStoryAdmin", "xRoomsAdmin", "setReports", "setModeration", "xMuteCard", "xPinCard", "setBans", "setLog", "setModApps", "setSuggestions", "setWords", "setBroadcast", "xAdminCtl"]
+  adm: ["xMemberSearch", "xModLog", "xChatViewer", "xDataCard", "xBgAdmin", "xAdAdmin", "xRole", "xGuide", "xRenameCard", "xStoryAdmin", "xRoomsAdmin", "setReports", "setModeration", "xMuteCard", "xPinCard", "setBans", "setLog", "setModApps", "setWords", "setBroadcast", "xAdminCtl"]
 };
 const SET_TITLES = { acc: "👤 حسابي", shop: "🪙 المتجر", priv: "🔐 الخصوصية", adm: "🛡️ الإدارة" };
 let curTab = "acc";
 // تبويبات فرعية جوه الإدارة عشان الصفحة ماتبقاش طويلة
 const ADM_SUBS = [
   ["gen", "📋 عام", ["xRole", "xGuide", "setReports", "setLog"]],
-  ["mem", "👥 الأعضاء", ["xMemberSearch", "xRenameCard", "setBans", "xMuteCard", "setModApps", "setSuggestions"]],
+  ["mem", "👥 الأعضاء", ["xMemberSearch", "xRenameCard", "setBans", "xMuteCard", "setModApps"]],
   ["cnt", "💬 المحتوى", ["xModLog", "xChatViewer", "setModeration", "setWords", "xPinCard", "setBroadcast", "xStoryAdmin", "xRoomsAdmin"]],
   ["look", "🎨 المظهر والإعلانات", ["xBgAdmin", "xAdAdmin"]],
   ["sys", "⚙️ النظام", ["xAdminCtl", "xDataCard"]]
@@ -4157,3 +4157,18 @@ function tick() {
 }
 tick();
 setInterval(tick, 400);
+
+/* ---------- الصورة على الشمال والاسم كله جنب بعضه ---------- */
+(function avatarLeftCss() {
+  const rule = (tail, body) => "#messages .message strong" + tail + ",#privateMessages .message strong" + tail + "{" + body + "}";
+  const st = document.createElement("style");
+  st.textContent =
+    rule("", "display:block!important;position:relative;direction:rtl;text-align:right;min-height:44px;line-height:44px;padding-left:52px!important") +
+    rule(":has(>.x-fw)", "min-height:56px;line-height:56px;padding-left:66px!important") +
+    rule(">.x-av", "position:absolute;left:8px;top:50%;translate:0 -50%;margin:0!important;width:32px;height:32px") +
+    rule(">.x-fw", "position:absolute;left:8px;top:50%;translate:0 -50%;margin:0!important") +
+    rule("[class*=x-orn-]", "font-size:1.1em!important") +
+    rule(".x-owner-royal", "font-size:1em!important") +
+    rule("[class*=x-orn-]:not([class*=x-nm-])", "color:#ffe9a3!important;-webkit-text-fill-color:#ffe9a3");
+  document.head.appendChild(st);
+})();

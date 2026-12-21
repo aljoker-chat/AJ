@@ -307,7 +307,7 @@ function buildSettings() {
     <div class="set-card"><h4>عام</h4><div id="setGeneralBtns" class="set-row"></div></div>
     <div class="set-card" id="setSuggest">
       <h4>💡 اقترح فكرة</h4>
-      <p style="margin:0 0 6px;font-size:12px;opacity:.8">عندك فكرة تخلي شات الجوكر أحسن؟ اكتبها هنا وهتوصل للإدارة.</p>
+      <p style="margin:0 0 6px;font-size:12px;opacity:.8">عندك فكرة تخلي شات الجوكر أحسن؟ اكتبها هنا وهتظهر لكل الأعضاء يقولوا رأيهم فيها.</p>
       <textarea id="suggestInput" rows="3" maxlength="300" style="width:100%" placeholder="اكتب فكرتك هنا..."></textarea>
       <div class="set-row">
         <button type="button" class="set-btn" id="sendSuggestBtn">📨 إرسال الفكرة</button>
@@ -556,12 +556,12 @@ function buildSettings() {
       sugBtn.disabled = true;
       try {
         await push(ref(db, "suggestions"), {
-          uid: u.uid, name: myName(), text, createdAt: Date.now()
+          uid: u.uid, name: myName(), text, createdAt: Date.now(), public: true
         });
         try { localStorage.setItem("aljoker_last_suggest", String(Date.now())); } catch (_) {}
         sugInput.value = "";
         if ($("suggestCount")) $("suggestCount").textContent = "0/300";
-        say("وصلت فكرتك للإدارة 🙏 شكراً ليك!");
+        say("فكرتك اتنشرت 🙏 شكراً ليك!");
       } catch (e) {
         say("تعذر الإرسال: " + e.message);
       } finally {
@@ -744,15 +744,18 @@ function renderLog() {
   });
 }
 
-/* ---------- اقتراحات الأعضاء (للأدمن فقط) ---------- */
+/* ---------- اقتراحات الأعضاء (ظاهرة للكل بالتصويت) ---------- */
 function renderSuggestions() {
   const list = $("suggestionsList");
   if (!list) return;
+  const me = auth.currentUser ? auth.currentUser.uid : "";
+  const owner = isOwner(me);
+  // الأفكار القديمة (قبل التصويت) كانت للإدارة بس، فبتفضل ظاهرة للأدمن فقط
   const arr = Object.entries(suggestionsMap)
-    .filter(([, x]) => x && x.text)
+    .filter(([, x]) => x && x.text && (owner || x.public === true))
     .sort((a, b) => ((b[1].createdAt) || 0) - ((a[1].createdAt) || 0));
   const badge = $("sugCount");
-  if (badge) { badge.textContent = String(arr.length); badge.hidden = !arr.length; }
+  if (badge) { badge.textContent = String(arr.length); badge.hidden = !owner || !arr.length; }
   list.innerHTML = "";
   if (!arr.length) {
     list.appendChild(el("p", "empty-search-notice", "لسه مفيش أفكار من الأعضاء."));
@@ -771,7 +774,18 @@ function renderSuggestions() {
     body.style.whiteSpace = "pre-wrap";
     body.style.wordBreak = "break-word";
     const acts = el("div", "rep-acts");
-    acts.append(
+    const votes = x.votes || {};
+    const mine = votes[me] || 0;
+    const count = v => Object.values(votes).filter(n => n === v).length;
+    const vote = v => {
+      const r = ref(db, "suggestions/" + id + "/votes/" + me);
+      (mine === v ? remove(r) : set(r, v)).catch(e => alert("تعذر التصويت: " + e.message));
+    };
+    if (x.public === true) acts.append(
+      mkBtn((mine === 1 ? "✅ " : "") + "👍 عجبتني " + count(1), "", () => vote(1)),
+      mkBtn((mine === -1 ? "✅ " : "") + "👎 لأ " + count(-1), "", () => vote(-1))
+    );
+    if (owner) acts.append(
       mkBtn(x.liked ? "⭐ شيل التمييز" : "⭐ أعجبتني", "", () =>
         update(ref(db, "suggestions/" + id), { liked: !x.liked }).catch(e => alert(e.message))),
       mkBtn("🗑️", "danger", async () => {
@@ -796,17 +810,14 @@ function syncStaff(force) {
   if ($("clearLogBtn")) $("clearLogBtn").hidden = !(staff && isOwner(u.uid));
   if ($("nsfwTestBtn")) $("nsfwTestBtn").hidden = !(staff && isOwner(u.uid));
   if ($("setWords")) $("setWords").hidden = !(staff && isOwner(u.uid));
-  if ($("setSuggestions")) $("setSuggestions").hidden = !(staff && isOwner(u.uid));
-  if (!staff) { reportsMap = {}; adminReportsMap = {}; suggestionsMap = {}; setBadge(0); return; }
+    if (!staff) { reportsMap = {}; adminReportsMap = {}; setBadge(0); return; }
   unsubs.push(onValue(ref(db, "reports"), s => { reportsMap = s.val() || {}; renderReports(); },
     e => { if ($("reportsList")) $("reportsList").textContent = "تعذر تحميل البلاغات: " + e.message; }));
   // بلاغات المشرفين: للأدمن فقط
   if (isOwner(u.uid)) {
     unsubs.push(onValue(ref(db, "reportsAdmin"), s => { adminReportsMap = s.val() || {}; renderReports(); }, () => {}));
-    unsubs.push(onValue(query(ref(db, "suggestions"), limitToLast(100)), s => { suggestionsMap = s.val() || {}; renderSuggestions(); }, () => {}));
   } else {
     adminReportsMap = {};
-    suggestionsMap = {};
   }
   unsubs.push(onValue(ref(db, "nameBans"), s => { bansMap = s.val() || {}; renderBans(); }, () => {}));
   unsubs.push(onValue(query(ref(db, "modLog"), limitToLast(30)), s => { logMap = s.val() || {}; renderLog(); }, () => {}));
@@ -1606,4 +1617,15 @@ if ($("onlineUsers")) new MutationObserver(colorUsers).observe($("onlineUsers"),
 
 /* ---------- تشغيل ---------- */
 buildSettings();
+let stopIdeas = null;
+onAuthStateChanged(auth, u => {
+  if (stopIdeas) { stopIdeas(); stopIdeas = null; }
+  suggestionsMap = {};
+  renderSuggestions();
+  if ($("setSuggestions")) $("setSuggestions").hidden = !u;
+  if (!u) return;
+  stopIdeas = onValue(query(ref(db, "suggestions"), limitToLast(50)),
+    s => { suggestionsMap = s.val() || {}; renderSuggestions(); },
+    e => { if ($("suggestionsList")) $("suggestionsList").textContent = "تعذر تحميل الأفكار: " + e.message; });
+});
 setInterval(() => { syncStaff(false); paintAccount(); }, 1500);
