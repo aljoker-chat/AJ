@@ -236,13 +236,13 @@ function paintAccount() {
   const photo = typeof prof.photo === "string" && prof.photo.startsWith("data:image/") ? prof.photo : "";
   const name = prof.name || myName();
   const av = $("accAvatar");
-  const sig = photo ? "p" + photo.length : "n" + name;
+  const sig = photo ? "p" + photo.length : "default";
   if (av && av.dataset.sig !== sig) {
     av.dataset.sig = sig;
     av.textContent = "";
-    if (photo) {
+    if (true) {
       const i = document.createElement("img");
-      i.src = photo;
+      i.src = photo || "joker.jpg";
       i.alt = "";
       i.style.cssText = "width:100%;height:100%;object-fit:cover";
       av.appendChild(i);
@@ -1115,7 +1115,8 @@ async function sendMedia(scope, fields) {
     if (typeof u !== "string" || !/^https:\/\//.test(u)) return;
     push(ref(db, "userMedia/" + c.currentUser.uid), { type: kind, url: u, time: base.time, dur: fields.duration || 0 }).catch(() => {});
   };
-  if (fields.type === "image" || fields.type === "audio") indexMedia(fields.type);
+  // ميديا الخاص ما تتسجلش في userMedia لأن أي عضو يقدر يقراها
+  if (scope !== "private" && (fields.type === "image" || fields.type === "audio")) indexMedia(fields.type);
   if (scope === "private") {
     const other = c.currentPrivateOtherUid;
     if (c.privateReplyTo) base.replyTo = c.privateReplyTo;

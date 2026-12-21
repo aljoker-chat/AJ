@@ -1425,9 +1425,18 @@ function openMessageMenu(x, y, scope, messageId, data, doReply) {
     }]);
   }
 
+  items.push(["🙈 مسح من عندي", () => {
+    const h = hiddenStore();
+    h.ids[messageId] = 1;
+    if (!saveHidden(h)) return;
+    const box = $(isPrivate ? "privateMessages" : "messages");
+    const row = box && box.querySelector('.message-row[data-msg-id="' + CSS.escape(messageId) + '"]');
+    if (row) row.style.display = "none";
+  }]);
+
   if (mine || (staff && !isPrivate)) {
-    items.push(["🗑 مسح", async () => {
-      if (!confirm("مسح الرسالة؟")) return;
+    items.push(["🗑 مسح للكل", async () => {
+      if (!confirm("الرسالة هتتمسح عند الكل. متأكد؟")) return;
       try { await deleteMessageById(scope, messageId); }
       catch (err) { alert("❌ تعذر المسح: " + err.message); }
     }, "danger"]);
@@ -1732,7 +1741,23 @@ function attachReactionTap(bubble, row, scope, messageId) {
   });
 }
 
+// "مسح من عندي": بيتحفظ على الجهاز ده بس ومفيش حاجة بتتمسح من قاعدة البيانات
+function hiddenStore() {
+  try { return JSON.parse(localStorage.getItem("hidden_" + currentUser.uid)) || { ids: {}, cleared: {} }; }
+  catch (_) { return { ids: {}, cleared: {} }; }
+}
+function saveHidden(h) {
+  try { localStorage.setItem("hidden_" + currentUser.uid, JSON.stringify(h)); return true; }
+  catch (_) { alert("❌ المتصفح مش قادر يحفظ المسح"); return false; }
+}
 function buildMessageElement(messageId, data, scope) {
+  const row = buildMessageElementRaw(messageId, data, scope);
+  const h = hiddenStore();
+  const upTo = scope === "private" ? h.cleared[currentPrivateChat] : null;
+  if (h.ids[messageId] || (upTo && messageId <= upTo)) row.style.display = "none";
+  return row;
+}
+function buildMessageElementRaw(messageId, data, scope) {
   const isSent = currentUser && data.uid === currentUser.uid;
 
   const row = document.createElement("div");
@@ -2276,6 +2301,62 @@ if ($("saveProfileBtn")) {
   };
 }
 
+// الدخول بالجيميل: للحسابات اللي ربطت جيميل قبل كده
+let googleChecking = false;
+let googleLib = null;
+import("https://www.gstatic.com/firebasejs/12.6.0/firebase-auth.js").then(m => { googleLib = m; }).catch(() => {});
+
+if ($("loginBtn")) {
+  const gBtn = document.createElement("button");
+  gBtn.type = "button";
+  gBtn.textContent = "دخول بحساب جيميل المربوط";
+  $("loginBtn").insertAdjacentElement("afterend", gBtn);
+
+  gBtn.onclick = async () => {
+    if (!googleLib) { showMessage("استنى ثانية وجرّب تاني"); return; }
+    googleChecking = true;
+    gBtn.disabled = true;
+    try {
+      const provider = new googleLib.GoogleAuthProvider();
+      provider.setCustomParameters({ prompt: "select_account" });
+      const result = await googleLib.signInWithPopup(auth, provider);
+      const user = result.user;
+      const snap = await get(ref(db, "publicProfiles/" + user.uid + "/name"));
+      if (!snap.exists()) {
+        // الجيميل ده مش مربوط بحساب في الشات: ما نسيبش حساب فاضي
+        if (googleLib.getAdditionalUserInfo(result).isNewUser) await user.delete();
+        else await signOut(auth);
+        showMessage("الجيميل ده مش مربوط بأي حساب في الشات");
+        return;
+      }
+      const ban = await get(ref(db, "siteBans/" + user.uid));
+      if (ban.exists() && !isOwner(user.uid)) {
+        await signOut(auth);
+        showMessage("حسابك محظور من دخول الشات.");
+        return;
+      }
+      currentUser = user;
+      currentName = snap.val();
+      setViewMode("chat");
+      await startChat(user);
+      showMessage("");
+      const pw = prompt("اسم حسابك: " + currentName + "\nلو ناسي كلمة السر اكتب واحدة جديدة (6 أحرف على الأقل)، أو اضغط إلغاء");
+      if (pw) {
+        if (pw.length < 6) alert("كلمة السر قصيرة، ما اتغيرتش");
+        else {
+          try { await googleLib.updatePassword(user, pw); alert("✅ كلمة السر اتغيرت"); }
+          catch (err) { alert("❌ تعذر تغيير كلمة السر: " + err.message); }
+        }
+      }
+    } catch (err) {
+      showMessage("تعذر الدخول بجيميل: " + err.message);
+    } finally {
+      googleChecking = false;
+      gBtn.disabled = false;
+    }
+  };
+}
+
 if ($("loginBtn")) {
   $("loginBtn").onclick = async () => {
     showMessage("جاري تسجيل الدخول...");
@@ -2334,6 +2415,7 @@ if ($("loginBtn")) {
 }
 
 onAuthStateChanged(auth, async user => {
+  if (googleChecking) return;
   currentUser = user;
 
   stopAllListeners();
@@ -2693,10 +2775,13 @@ async function openPrivateChat(otherUid, otherName) {
     }
   });
 
-  const stopPrivRemoved = onChildRemoved(ref(db, "privateChats/" + chatId + "/messages"), snap => {
+  const stopPrivRemoved = onChildRemoved(msgsRef, async snap => {
     if (!msgsContainer || openToken !== privateOpenToken) return;
     const row = msgsContainer.querySelector('.message-row[data-msg-id="' + CSS.escape(snap.key) + '"]');
-    if (row) row.remove();
+    if (!row) return;
+    // لو الرسالة لسه موجودة (خرجت بس من آخر 30) ما تتمسحش من الشاشة
+    const still = await get(ref(db, "privateChats/" + chatId + "/messages/" + snap.key)).catch(() => null);
+    if (still && !still.exists()) row.remove();
   });
   const stopPrivChanged = onChildChanged(msgsRef, snap => {
     if (!msgsContainer || openToken !== privateOpenToken) return;
@@ -2938,21 +3023,16 @@ if ($("sendBroadcastBtn")) {
 }
 
 if ($("deleteCurrentPrivateBtn")) {
-  $("deleteCurrentPrivateBtn").onclick = async () => {
+  $("deleteCurrentPrivateBtn").onclick = () => {
     if (!currentUser || !currentPrivateChat) return;
-    if (!confirm("هل تريد مسح هذه المحادثة الخاصة بالكامل؟")) return;
-    try {
-      await remove(ref(db, "privateChats/" + currentPrivateChat + "/messages"));
-      await removeUserFromPrivateListIfEmpty(currentPrivateChat, currentPrivateOtherUid, currentUser.uid);
-      if ($("privateMenu")) $("privateMenu").hidden = true;
-      if ($("backToPrivateBtn")) {
-        $("backToPrivateBtn").click();
-      } else {
-        showPage("private");
-      }
-    } catch (err) {
-      showPrivateStatus("تعذر مسح المحادثة: " + err.message);
-    }
+    if (!confirm("مسح المحادثة من عندك إنت بس؟")) return;
+    const h = hiddenStore();
+    // كل الرسائل لحد آخر رسالة ظاهرة دلوقتي تتخفي عندك، والجديد يظهر عادي
+    if (lastPrivateMsgKey) h.cleared[currentPrivateChat] = lastPrivateMsgKey;
+    if (!saveHidden(h)) return;
+    if ($("privateMenu")) $("privateMenu").hidden = true;
+    if ($("backToPrivateBtn")) $("backToPrivateBtn").click();
+    else showPage("private");
   };
 }
 
@@ -3064,10 +3144,12 @@ async function startChat(user) {
     if (row && d) renderReactions(row, d.reactions);
   });
 
-  onChildRemoved(publicRef, snap => {
+  onChildRemoved(query(publicRef, limitToLast(40)), async snap => {
     if (!publicContainer) return;
     const row = publicContainer.querySelector(`.message-row[data-msg-id="${CSS.escape(snap.key)}"]`);
-    if (row) row.remove();
+    if (!row) return;
+    const still = await get(ref(db, "messages/" + snap.key)).catch(() => null);
+    if (still && !still.exists()) row.remove();
   });
 
   showPage("online");

@@ -925,7 +925,7 @@ function syncStaffUi() {
 })();
 function photoOf(u) {
   const p = profiles()[u];
-  return p && typeof p.photo === "string" && p.photo.startsWith("data:image/") ? p.photo : "";
+  return p && typeof p.photo === "string" && p.photo.startsWith("data:image/") ? p.photo : "joker.jpg";
 }
 function putAvatar(host, photo, big) {
   const cur = host.querySelector(":scope > .x-fw, :scope > .x-av, :scope > strong > .x-av");
@@ -1584,16 +1584,25 @@ document.addEventListener("click", e => {
   lb.hidden = false;
 }, true);
 
-// ضغطة طويلة على محادثة في القايمة = شيلها من قايمتك (الرسايل بتفضل عند الطرف التاني)
+// ضغطة طويلة على محادثة في القايمة = مسح من عندك بس (الرسايل بتفضل عند الطرف التاني)
 async function deleteChatFrom(btn) {
   const chatId = btn.getAttribute("data-chat-id") || "";
   const other = chatId.split("_").filter(p => p && p !== uid)[0];
   if (!uid || !chatId || !other) return;
-  if (!confirm("تمسح المحادثة دي نهائياً؟ الرسايل هتتمسح عند الاتنين ومش هترجع.")) return;
+  if (!confirm("تمسح المحادثة دي من عندك إنت بس؟")) return;
   try {
-    await remove(ref(db, "privateChats/" + chatId));
+    const last = await get(query(ref(db, "privateChats/" + chatId + "/messages"), orderByKey(), limitToLast(1)));
+    let lastKey = "";
+    last.forEach(c => { lastKey = c.key; });
+    if (lastKey) {
+      // نفس مكان حفظ "مسح من عندي" اللي في script.js
+      let h;
+      try { h = JSON.parse(localStorage.getItem("hidden_" + uid)); } catch (_) {}
+      h = h || { ids: {}, cleared: {} };
+      h.cleared[chatId] = lastKey;
+      localStorage.setItem("hidden_" + uid, JSON.stringify(h));
+    }
     await remove(ref(db, "userChats/" + uid + "/" + chatId));
-    await remove(ref(db, "userChats/" + other + "/" + chatId));
     toast("اتمسحت المحادثة ✅");
   } catch (err) { toast("تعذر: " + err.message); }
 }
@@ -2212,7 +2221,7 @@ function openRoomPath(path, title, canMod) {
     if (curRoom !== path || !box) return;
     addRoomMsg(box, path, canMod, s.key, s.val());
   }, () => {}));
-  roomOff.push(onChildRemoved(ref(db, path), s => {
+  roomOff.push(onChildRemoved(q, s => {
     const row = box && box.querySelector('[data-mid="' + CSS.escape(s.key) + '"]');
     if (row) row.remove();
   }));
@@ -3208,7 +3217,7 @@ function openMemberProfile(targetUid) {
   const online = p.online === true && (Date.now() - Number(p.lastSeen || 0) < 600000);
   const sh = el("div", "");
   sh.id = "xProfSheet";
-  const photo = p.photo && String(p.photo).indexOf("data:image/") === 0 ? p.photo : "";
+  const photo = p.photo && String(p.photo).indexOf("data:image/") === 0 ? p.photo : "joker.jpg";
   const seen = p.hideLastSeen === true && !isOwner(uid) && !isStaff(targetUid) ? "مخفي" : (p.lastSeen ? fmtAgo(p.lastSeen) : "—");
   const country = p.country ? (typeof flagOf === "function" ? flagOf(p.country) + " " : "") + p.country : "—";
   sh.innerHTML =
