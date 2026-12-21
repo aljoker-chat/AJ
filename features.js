@@ -1468,32 +1468,29 @@ function rebuildBadWords() {
     const w = normText(raw);
     if (!w || w.length < 2 || seen.has(w)) return;
     seen.add(w);
-    const compact = w.replace(WORD_SPLIT, "");
-    const entry = { w, compact, phrase: w.includes(" "), re: null };
-    if (!entry.phrase && w.length < 4) {
-      entry.re = new RegExp("^(?:[وفبل]|يا)?" + escRe(w) + "(?:ك|ي|ه|ها|هم|نا|كم)?$");
-    }
-    badEntries.push(entry);
+    // الكلمة لازم تكون كاملة: مسموح بس بحرف زيادة في الأول أو ضمير في الآخر
+    const body = w.split(WORD_SPLIT).filter(Boolean).map(escRe).join(" ?");
+    if (!body) return;
+    badEntries.push({ w, re: new RegExp("(?:^| )(?:وال|ال|يا|[وفبل])?" + body + "(?:كم|ها|هم|نا|ني|ين|ات|ك|ي|ه)?(?= |$)") });
   });
 }
 rebuildBadWords();
 
 function findBadWord(text) {
-  const t = normText(text);
-  if (!t) return null;
-  const tokens = t.split(WORD_SPLIT).filter(Boolean);
-  const compact = t.replace(WORD_SPLIT, "");
-  for (const e of badEntries) {
-    if (e.phrase) {
-      if (e.compact && compact.includes(e.compact)) return e.w;
-    } else if (e.re) {
-      if (tokens.some(tk => e.re.test(tk))) return e.w;
-    } else {
-      if (tokens.some(tk => tk.includes(e.w))) return e.w;
-      if (e.compact.length >= 5 && compact.includes(e.compact)) return e.w;
-    }
-  }
-  return null;
+  const tokens = normText(text).split(WORD_SPLIT).filter(Boolean);
+  if (!tokens.length) return null;
+  // الحروف المتفرقة (ك س م) بتتجمع عشان محدش يلف على الفلتر
+  const words = [];
+  let run = "";
+  tokens.forEach(tk => {
+    if (tk.length === 1) { run += tk; return; }
+    if (run) { words.push(run); run = ""; }
+    words.push(tk);
+  });
+  if (run) words.push(run);
+  const t = words.join(" ").replace(/(^| )يابن(?= |$)/g, "$1يا ابن");
+  const hit = badEntries.find(e => e.re.test(t));
+  return hit ? hit.w : null;
 }
 
 let wordStrikes = [];   // [{ t, text, word }]

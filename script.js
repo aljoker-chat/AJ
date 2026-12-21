@@ -73,7 +73,7 @@ let currentPrivateOtherName = "";
 let activeChatUid = null;
 
 const OWNER_UIDS = [
-  "6TtyHaQbrUcskQwreXQkpcUhwYH2"
+  "lvaVSWtvi7Sde1zunqIEoKgo0s52"
 ];
 const ONLINE_TIMEOUT_MS = 600000;
 // اسم "ALJOKER" بيظهر لصاحب الموقع الأساسي بس (أول UID في القايمة)، وأي أدمن تاني بيظهر باسمه
