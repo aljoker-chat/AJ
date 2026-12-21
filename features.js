@@ -967,7 +967,7 @@ async function toCloud(input) {
 window.__toCloud = toCloud;
 
 /* ---------- الصور المتحركة (GIF) ---------- */
-const MAX_GIF = 3 * 1024 * 1024; // 3 ميجا
+const MAX_GIF = 10 * 1024 * 1024; // 10 ميجا
 function readFileAsDataURL(file) {
   return new Promise((res, rej) => {
     const r = new FileReader();
@@ -977,7 +977,7 @@ function readFileAsDataURL(file) {
   });
 }
 async function readGif(file) {
-  if (file.size > MAX_GIF) throw new Error("الـ GIF كبير، الحد الأقصى 3 ميجا.");
+  if (file.size > MAX_GIF) throw new Error("الـ GIF كبير، الحد الأقصى 10 ميجا.");
   return toCloud(file);
 }
 function compressJpeg(file, maxWidth = 700, quality = 0.6) {
