@@ -73,7 +73,6 @@ let currentPrivateOtherName = "";
 let activeChatUid = null;
 
 const OWNER_UIDS = [
-  "lvaVSWtvi7Sde1zunqIEoKgo0s52",
   "6TtyHaQbrUcskQwreXQkpcUhwYH2"
 ];
 const ONLINE_TIMEOUT_MS = 600000;
