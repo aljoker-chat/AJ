@@ -74,7 +74,6 @@ let activeChatUid = null;
 
 const OWNER_UIDS = [
   "lvaVSWtvi7Sde1zunqIEoKgo0s52",
-  "HttZeRrp3AgIvIjP6u5vfDEmjQw2",
   "6TtyHaQbrUcskQwreXQkpcUhwYH2"
 ];
 const ONLINE_TIMEOUT_MS = 600000;
@@ -1064,6 +1063,11 @@ function isUserActuallyOnline(profile) {
   if (!ts) return true;
   // بنقارن بوقت السيرفر، عشان لو ساعة الموبايل متقدمة أو متأخرة ما يتلخبطش الظهور
   return (Date.now() + (window.__srvOff || 0) - ts) <= ONLINE_TIMEOUT_MS;
+}
+
+// جوه الخاص: الأدمن المخفي يظهر "متصل" عادي (قايمة المتصلين زي ما هي)
+function isOnlineInChat(profile) {
+  return isUserActuallyOnline(profile && { ...profile, adminHidden: false });
 }
 
 function hasRealMessageContent(msg) {
@@ -2503,7 +2507,7 @@ function renderPrivateChatsList() {
   const renderEntry = ([chatId, data]) => {
     const otherUid = data.otherUid;
     const otherProfile = otherUid ? latestUsersMap[otherUid] : null;
-    const isOnline = isUserActuallyOnline(otherProfile);
+    const isOnline = isOnlineInChat(otherProfile);
     const lastSeenText = formatLastSeen(
       otherProfile && otherProfile.lastSeen,
       isOnline
@@ -2597,7 +2601,7 @@ function renderOnlineUsers(currentUid) {
     if (targetProfile) {
       $("privateChatStatus").textContent = formatLastSeen(
         targetProfile.lastSeen,
-        isUserActuallyOnline(targetProfile)
+        isOnlineInChat(targetProfile)
       );
     }
   }
@@ -2734,7 +2738,7 @@ async function openPrivateChat(otherUid, otherName) {
     if (targetProfile) {
       $("privateChatStatus").textContent = formatLastSeen(
         targetProfile.lastSeen,
-        isUserActuallyOnline(targetProfile)
+        isOnlineInChat(targetProfile)
       );
     }
   }
