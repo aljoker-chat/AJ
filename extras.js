@@ -1144,16 +1144,16 @@ const OPTS = [
   { id: "nm_candy", cat: "name", label: "وردي فاخر", c: "#ff4fa3", g: "linear-gradient(90deg,#e0006c,#ff5fae,#ffd1e8,#ff5fae,#e0006c)" },
   { id: "nm_forest", cat: "name", label: "غروب", c: "#ff7a45", g: "linear-gradient(90deg,#ff3d77,#ff7a45,#ffd166,#ff7a45,#ff3d77)" },
   { id: "nm_sand", cat: "name", label: "شفق قطبي", c: "#43f0d0", g: "linear-gradient(90deg,#00ffa3,#00d4ff,#9d7bff,#00d4ff,#00ffa3)" },
-  { id: "orn_sparkle", cat: "name", orn: true, label: "نجوم متلألئة", c: "#ffd76a", g: "linear-gradient(90deg,#7ee8fa,#ffd76a,#c471f5,#7ee8fa)", pre: "✦", post: "✦", sym: "#ffd76a", glow: "#c471f5" },
-  { id: "orn_crown", cat: "name", orn: true, label: "تاج ملكي", c: "#ffd76a", g: "linear-gradient(90deg,#8a6d1a,#ffe27a,#fff6c2,#ffe27a,#8a6d1a)", pre: "♛", post: "♛", sym: "#ffd76a", glow: "#ffb700" },
-  { id: "orn_flower", cat: "name", orn: true, label: "زهرة الكرز", c: "#ff9ad5", g: "linear-gradient(90deg,#ff9ad5,#fff0f7,#ff6fb5,#ff9ad5)", pre: "❀", post: "❀", sym: "#ff9ad5", glow: "#ff6fb5" },
-  { id: "orn_wing", cat: "name", orn: true, label: "أجنحة فضية", c: "#dfe6ee", g: "linear-gradient(90deg,#e0e6ee,#ffffff,#9aa7b8,#e0e6ee)", pre: "꧁", post: "꧂", sym: "#dfe6ee", glow: "#9aa7b8" },
-  { id: "orn_neon", cat: "name", orn: true, label: "نيون سماوي", c: "#00f5ff", g: "linear-gradient(90deg,#00f5ff,#7df9ff,#00b3ff,#00f5ff)", pre: "⟡", post: "⟡", sym: "#00f5ff", glow: "#00f5ff" },
-  { id: "orn_fire", cat: "name", orn: true, label: "لهيب", c: "#ff7a18", g: "linear-gradient(90deg,#ff7a18,#ffb347,#ff3d00,#ff7a18)", pre: "🔥", post: "🔥", sym: "#ff7a18", glow: "#ff3d00" },
-  { id: "orn_diamond", cat: "name", orn: true, label: "ماس", c: "#7fc8ff", g: "linear-gradient(90deg,#c9ecff,#ffffff,#7fc8ff,#c9ecff)", pre: "◆", post: "◆", sym: "#7fc8ff", glow: "#7fc8ff" },
-  { id: "orn_emerald", cat: "name", orn: true, label: "زمرد ملكي", c: "#2ecc71", g: "linear-gradient(90deg,#2ecc71,#a8ffcf,#14a05a,#2ecc71)", pre: "❖", post: "❖", sym: "#2ecc71", glow: "#2ecc71" },
-  { id: "orn_violet", cat: "name", orn: true, label: "بنفسجي سحري", c: "#b388ff", g: "linear-gradient(90deg,#7b2ff7,#f107a3,#b388ff,#7b2ff7)", pre: "✧", post: "✧", sym: "#c9a8ff", glow: "#b388ff" },
-  { id: "orn_stars", cat: "name", orn: true, label: "نجوم ذهبية", c: "#ffe27a", g: "linear-gradient(90deg,#ffe27a,#ffffff,#ffb347,#ffe27a)", pre: "★", post: "★", sym: "#ffe27a", glow: "#ffd76a" },
+  { id: "orn_sparkle", cat: "name", orn: true, ff: "Lemonada", label: "نجوم متلألئة", c: "#ffd76a", g: "linear-gradient(90deg,#7ee8fa,#ffd76a,#c471f5,#7ee8fa)", pre: "✦", post: "✦", sym: "#ffd76a", glow: "#c471f5" },
+  { id: "orn_crown", cat: "name", orn: true, ff: "Aref Ruqaa", label: "تاج ملكي", c: "#ffd76a", g: "linear-gradient(90deg,#8a6d1a,#ffe27a,#fff6c2,#ffe27a,#8a6d1a)", pre: "♛", post: "♛", sym: "#ffd76a", glow: "#ffb700" },
+  { id: "orn_flower", cat: "name", orn: true, ff: "Marhey", label: "زهرة الكرز", c: "#ff9ad5", g: "linear-gradient(90deg,#ff9ad5,#fff0f7,#ff6fb5,#ff9ad5)", pre: "❀", post: "❀", sym: "#ff9ad5", glow: "#ff6fb5" },
+  { id: "orn_wing", cat: "name", orn: true, ff: "El Messiri", label: "أجنحة فضية", c: "#dfe6ee", g: "linear-gradient(90deg,#e0e6ee,#ffffff,#9aa7b8,#e0e6ee)", pre: "꧁", post: "꧂", sym: "#dfe6ee", glow: "#9aa7b8" },
+  { id: "orn_neon", cat: "name", orn: true, ff: "Changa", label: "نيون سماوي", c: "#00f5ff", g: "linear-gradient(90deg,#00f5ff,#7df9ff,#00b3ff,#00f5ff)", pre: "⟡", post: "⟡", sym: "#00f5ff", glow: "#00f5ff" },
+  { id: "orn_fire", cat: "name", orn: true, ff: "Lalezar", label: "لهيب", c: "#ff7a18", g: "linear-gradient(90deg,#ff7a18,#ffb347,#ff3d00,#ff7a18)", pre: "🔥", post: "🔥", sym: "#ff7a18", glow: "#ff3d00" },
+  { id: "orn_diamond", cat: "name", orn: true, ff: "Reem Kufi", label: "ماس", c: "#7fc8ff", g: "linear-gradient(90deg,#c9ecff,#ffffff,#7fc8ff,#c9ecff)", pre: "◆", post: "◆", sym: "#7fc8ff", glow: "#7fc8ff" },
+  { id: "orn_emerald", cat: "name", orn: true, ff: "Rakkas", label: "زمرد ملكي", c: "#2ecc71", g: "linear-gradient(90deg,#2ecc71,#a8ffcf,#14a05a,#2ecc71)", pre: "❖", post: "❖", sym: "#2ecc71", glow: "#2ecc71" },
+  { id: "orn_violet", cat: "name", orn: true, ff: "Mirza", label: "بنفسجي سحري", c: "#b388ff", g: "linear-gradient(90deg,#7b2ff7,#f107a3,#b388ff,#7b2ff7)", pre: "✧", post: "✧", sym: "#c9a8ff", glow: "#b388ff" },
+  { id: "orn_stars", cat: "name", orn: true, ff: "Baloo Bhaijaan 2", label: "نجوم ذهبية", c: "#ffe27a", g: "linear-gradient(90deg,#ffe27a,#ffffff,#ffb347,#ffe27a)", pre: "★", post: "★", sym: "#ffe27a", glow: "#ffd76a" },
   { id: "fr_aurora", cat: "frame", label: "شفق قطبي", c: "#00ffa3" },
   { id: "fr_sakura", cat: "frame", label: "ساكورا", c: "#ffb7c5" },
   { id: "fr_volcano", cat: "frame", label: "بركان", c: "#ff3b3b" },
@@ -1184,7 +1184,7 @@ const BASE_REACT = ["👍", "❤️", "😂", "😮", "😢", "🔥"];
     if (o.cat === "name") {
       if (o.orn) {
         const d = ".x-orn-" + o.id;
-        css += d + "{display:inline-block!important;font-size:1.4em!important;font-weight:900!important;line-height:1.7;padding:0 8px;margin:2px 0;border:2px solid " + o.sym + ";border-radius:12px;box-shadow:0 0 10px " + o.glow + ",inset 0 0 8px " + o.glow + "}";
+        css += d + "{display:inline-block!important;font-size:1.4em!important;font-weight:900!important;line-height:1.7;padding:0 8px;margin:2px 0;font-family:'" + o.ff + "',system-ui,sans-serif!important;border:2px solid " + o.sym + ";border-radius:12px;box-shadow:0 0 10px " + o.glow + ",inset 0 0 8px " + o.glow + "}";
         css += d + "::before{content:'" + o.pre + " ';color:" + o.sym + ";-webkit-text-fill-color:" + o.sym + "}";
         css += d + "::after{content:' " + o.post + "';color:" + o.sym + ";-webkit-text-fill-color:" + o.sym + "}";
       } else {
@@ -4170,18 +4170,24 @@ setInterval(tick, 400);
   const rule = (tail, body) => "#messages .message strong" + tail + ",#privateMessages .message strong" + tail + "{" + body + "}";
   const st = document.createElement("style");
   st.textContent =
-    rule("", "display:block!important;position:relative;direction:rtl;text-align:right;min-height:44px;line-height:44px;padding-left:52px!important") +
-    rule(":has(>.x-fw)", "min-height:56px;line-height:56px;padding-left:66px!important") +
+    rule("", "display:block!important;position:relative;direction:rtl;text-align:right;min-height:40px;line-height:1.55;padding-left:46px!important;padding-top:2px;padding-bottom:2px") +
+    rule(":has(>.x-fw)", "min-height:46px;padding-left:56px!important") +
     rule(">.x-av", "position:absolute;left:8px;top:50%;translate:0 -50%;margin:0!important;width:32px;height:32px") +
-    rule(">.x-fw", "position:absolute;left:8px;top:50%;translate:0 -50%;margin:0!important") +
-    rule("", "font-size:19px!important;font-weight:900!important") +
-    rule("[class*=x-orn-]", "font-size:23px!important") +
-    rule(".x-owner-royal", "font-size:23px!important") +
+    rule(">.x-fw", "position:absolute;left:4px;top:50%;translate:0 -50%;scale:.62;transform-origin:left center;margin:0!important") +
+    rule("", "font-size:17px!important;font-weight:900!important") +
+    rule("[class*=x-orn-]", "font-size:19px!important;padding:0 6px!important") +
+    rule(".x-owner-royal", "font-size:19px!important") +
     rule("[class*=x-orn-]:not([class*=x-nm-])", "color:#ffe9a3!important;-webkit-text-fill-color:#ffe9a3");
   // تخفيف التهنيج: من غير حركة ولا توهج تقيل على الأسماء جوه القوايم والشات
   const lists = ["#messages", "#privateMessages", ".online-name"];
   st.textContent +=
     lists.map(x => x + " *," + x + " *::before," + x + " *::after").join(",") + "{animation:none!important;transition:none!important}" +
     lists.map(x => (x === ".online-name" ? x + "[class*=x-orn-]," : "") + x + " [class*=x-nm-]," + x + " [class*=x-orn-]," + x + " .x-owner-royal").join(",") + "{animation:none!important;filter:none!important;text-shadow:none!important;box-shadow:none!important}";
+  st.textContent += "#messages .message,#privateMessages .message{font-size:1.1rem!important;font-weight:500;color:#fff!important;line-height:1.55}";
+  st.textContent += "#messages [class*=x-orn-],#privateMessages [class*=x-orn-]{font-weight:400!important}";
+  const fl = document.createElement("link");
+  fl.rel = "stylesheet";
+  fl.href = "https://fonts.googleapis.com/css2?family=Lemonada&family=Aref+Ruqaa&family=Marhey&family=El+Messiri&family=Changa&family=Lalezar&family=Reem+Kufi&family=Rakkas&family=Mirza&family=Baloo+Bhaijaan+2&display=swap";
+  document.head.appendChild(fl);
   document.head.appendChild(st);
 })();
