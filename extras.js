@@ -991,7 +991,7 @@ window.__jokerMaskSeen = users => {
 window.__jokerReceiptsOff = otherUid => {
   const m = profiles()[uid] || {};
   const t = profiles()[otherUid] || {};
-  return m.noReceipts === true || t.noReceipts === true;
+  return false; // إيصالات القراءة شغالة للكل
 };
 // الوسائط: لو الشخص قافل استقبال الوسائط، مفيش تسجيل ولا صور ولا GIF ليه
 window.__jokerMediaBlock = otherUid => {
@@ -1101,6 +1101,7 @@ function paintPrivacyCards() {
   const setc = (id, v) => { const e = $(id); if (e && e.checked !== v) e.checked = v; };
   setc("swMediaIn", me.noMedia !== true);
   setc("swReceipts", me.noReceipts !== true);
+  { const r = $("swReceipts"); const row = r && (r.closest("label") || r.parentElement); if (row) row.style.display = "none"; }
   setc("swSeen", me.hideLastSeen !== true);
   setc("swNotifOff", localStorage.getItem("aljoker_notif_off") === "1");
   setc("swHideOnline", isOwner(uid) || (isMod(uid) && (me.adminHidden === true)));
