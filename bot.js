@@ -1,6 +1,31 @@
 // مساعد الجوكر: بوت محادثة بردود جاهزة، على جهاز العضو بس
 (() => {
   const KEY = "aljoker_bot_v3";
+  // حط هنا لينك الـ Worker. لو فاضي البوت يرد بالردود الجاهزة
+  const AI_URL = "https://joker-bot.mohamedsayed201452.workers.dev";
+  const history = [];
+  async function smart(t) {
+    if (!AI_URL) return reply(t);
+    history.push({ text: t, bot: false });
+    try {
+      const stop = new AbortController();
+      const timer = setTimeout(() => stop.abort(), 12000);
+      const r = await fetch(AI_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ history: history.slice(-7) }),
+        signal: stop.signal
+      });
+      clearTimeout(timer);
+      const data = await r.json();
+      if (!r.ok || !data.text) throw new Error("ai");
+      history.push({ text: data.text, bot: true });
+      return data.text;
+    } catch (_) {
+      history.pop();
+      return reply(t);
+    }
+  }
   const R = [
     [/فاضي|مفيش حد|فين الناس/, "فاضي علشان لسه جديد، وبيكون فيه الناس المحترمين اللي زيك 🌹 وتقدر تعزم صحابك."],
     [/بوت|انت مين|إنت مين|حقيقي|انسان|إنسان/, "أنا بوت مساعد مش شخص حقيقي 🤖 بس صاحب الشات ALJOKER موجود، ولو عايزه ابعتله في الخاص."],
@@ -91,7 +116,8 @@
       if (!t) return;
       say(t, true);
       input.value = "";
-      setTimeout(() => (waiting ? afterMood(t) : say(reply(t))), 600);
+      if (waiting) setTimeout(() => afterMood(t), 600);
+      else smart(t).then(answer => say(answer));
     };
     send.onclick = submit;
     input.onkeydown = e => { if (e.key === "Enter") submit(); };
@@ -111,6 +137,7 @@
     try { seen = Boolean(localStorage.getItem(KEY)); } catch (_) {}
     if (seen) say("أهلاً بيك تاني 🌹 اسألني عن أي حاجة في الشات.");
     else welcome();
+    if (AI_URL) say("ملحوظة: كلامك معايا بيتبعت لخدمة ذكاء اصطناعي من جوجل وممكن يستخدموه في تحسينها، فما تكتبش حاجات شخصية.");
     open(!seen);
   }
   // يستنى لحد ما العضو يدخل الشات
