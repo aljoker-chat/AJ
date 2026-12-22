@@ -1440,6 +1440,15 @@ async function checkImageAllowed(source, scope) {
   } finally { if (objUrl) URL.revokeObjectURL(objUrl); }
 }
 window.__jokerCheckImage = (file, scope) => checkImageAllowed(file, scope || "private");
+// إرسال ملصق للغرفة العامة: نفس فحوصات الصور (كتم + منع الصور المخلة)
+window.__jokerSticker = async (dataUrl, blob) => {
+  const c = ctx();
+  if (!c.currentUser) return "سجّل دخول الأول.";
+  if (c.isMutedNow && (await c.isMutedNow(c.currentUser.uid))) return "أنت مكتوم حالياً.";
+  if (!(await checkImageAllowed(blob, "public"))) return "الصورة دي مش مسموحة.";
+  await sendMedia("public", { type: "image", imageData: dataUrl, text: "" });
+  return "";
+};
 
 // تحميل مسبق للنموذج في الخلفية عشان أول فحص يبقى سريع
 setTimeout(() => { loadNsfwModel().catch(() => {}); }, 6000);

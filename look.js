@@ -8,7 +8,7 @@
 #lkRoom{display:block;width:100%;margin:4px 0 8px;padding:12px;border:0;border-radius:999px;background:#2563eb;color:#fff;font-size:16px;font-weight:700}
 #onlineUsers .online-user-card{display:flex!important;width:auto!important;margin:0!important;padding:11px 10px!important;border:0!important;border-bottom:1px solid rgba(255,255,255,.08)!important;border-radius:0!important;background:rgba(30,39,58,.92)!important;box-shadow:none!important;min-height:0!important}
 #onlineUsers .online-dot{display:none!important}
-#onlineUsers .online-name{display:flex!important;flex:1;align-items:center;gap:8px;min-width:0;white-space:nowrap;overflow:hidden;border:0!important;background:none!important;box-shadow:none!important;padding:0!important;font-size:15px!important}
+#onlineUsers .online-name{display:flex!important;flex:1;align-items:center;gap:8px;min-width:0;white-space:nowrap;overflow:hidden;border:0!important;box-shadow:none!important;padding:0!important;font-size:15px!important}
 #onlineUsers .online-name .x-flag{order:9;margin-inline-start:auto!important;font-size:20px!important}
 #onlineUsers .x-bio{display:none!important}
 body #chatSection #publicPage#publicPage:not([hidden]){position:fixed!important;inset:0;z-index:61;display:flex!important;flex-direction:column;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;max-width:none!important;background:#070d20!important}
@@ -34,7 +34,7 @@ body #imageLightbox img{max-width:100%;max-height:100%;object-fit:contain}
 ${M}{gap:8px!important}
 ${M} .message-row{flex:0 0 auto!important;height:auto!important}
 ${M} .message{max-width:82%!important;padding:8px 12px!important;font-size:15px!important;line-height:1.6!important;border-radius:18px!important;box-shadow:none!important;overflow:hidden}
-${M} .message strong{display:flex!important;flex-wrap:wrap;align-items:center;gap:5px;direction:rtl;min-height:0!important;padding:0!important;margin:0 0 3px!important;border:0!important;background:none!important;box-shadow:none!important;font-size:14px!important;line-height:1.5!important}
+${M} .message strong{display:flex!important;flex-wrap:wrap;align-items:center;gap:5px;direction:rtl;min-height:0!important;padding:0!important;margin:0 0 3px!important;border:0!important;box-shadow:none!important;font-size:14px!important;line-height:1.5!important}
 ${M} .message strong *{font-size:13px!important;line-height:1.4!important}
 ${M} .message strong::before,${M} .message strong::after{font-size:12px!important}
 ${M} .message strong>.x-av{position:static!important;translate:none!important;order:-1;width:28px!important;height:28px!important;margin:0!important}
