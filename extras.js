@@ -1305,8 +1305,12 @@ async function buyOpt(o) {
   const pts = Number(wallet.points || 0);
   if (pts < cost) { toast("نقاطك مش كفاية (محتاج " + cost + " نقطة)."); return; }
   try {
-    await update(ref(db, "wallet/" + uid), { points: pts - cost });
-    await set(ref(db, "publicProfiles/" + uid + "/perks/" + o.id), Date.now() + PERK_DAYS * 86400000);
+    // الخصم والميزة في عملية واحدة عشان القواعد تتأكد من الدفع
+    await update(ref(db), {
+      ["wallet/" + uid + "/points"]: pts - cost,
+      ["wallet/" + uid + "/buy"]: o.id,
+      ["publicProfiles/" + uid + "/perks/" + o.id]: Date.now() + PERK_DAYS * 86400000
+    });
     if (o.cat !== "emoji") await set(ref(db, "publicProfiles/" + uid + "/equip/" + o.cat), o.cat === "name" ? joinName(o.id, !!o.orn) : o.id);
     toast("اتفعّل " + o.label + " لمدة شهر ✅");
   } catch (err) { toast("تعذر الشراء: " + err.message); }
@@ -1800,13 +1804,23 @@ function renderStories() {
   add.onclick = openStoryComposer;
   bar.appendChild(add);
   const now = Date.now();
-  Object.entries(storiesMap)
-    .filter(([, s]) => s && Number(s.createdAt) + STORY_MS > now)
-    .sort((a, b) => (b[1].createdAt || 0) - (a[1].createdAt || 0))
-    .forEach(([sid, s]) => {
-      const b = el("button", "", (s.type === "text" ? "📝 " : s.type === "video" ? "🎬 " : "🖼️ ") + (s.name || "عضو"));
+  // مربع واحد لكل شخص، وقصصه بتتعرض ورا بعض من الأقدم للأحدث
+  const groups = new Map();
+  activeStoryList().forEach(([sid, s]) => {
+    const key = storyKey(s) || sid;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push([sid, s]);
+  });
+  Array.from(groups.values())
+    .sort((a, b) => (b[b.length - 1][1].createdAt || 0) - (a[a.length - 1][1].createdAt || 0))
+    .forEach(items => {
+      const [firstId, first] = items[0];
+      const last = items[items.length - 1][1];
+      const icon = last.type === "text" ? "📝 " : last.type === "video" ? "🎬 " : "🖼️ ";
+      const count = items.length > 1 ? " (" + items.length + ")" : "";
+      const b = el("button", "", icon + (last.name || "عضو") + count);
       b.type = "button";
-      b.onclick = () => openStory(s, sid);
+      b.onclick = () => openStory(first, firstId);
       bar.appendChild(b);
     });
 }
@@ -1817,6 +1831,10 @@ let playerTick = null;
 function closePlayer() {
   if (playerTick) { clearInterval(playerTick); playerTick = null; }
   if (playerOv) { playerOv.remove(); playerOv = null; }
+}
+// مفتاح التجميع: اسم صاحب القصة (ولو مفيش اسم يبقى الحساب)
+function storyKey(s) {
+  return String(s.name || "").normalize("NFKC").trim() || s.uid || "";
 }
 function activeStoryList() {
   const now = Date.now();
@@ -1832,8 +1850,8 @@ function openStory(s, id) { openStoryPlayer(id); }
 
 function openStoryPlayer(startId) {
   closePlayer();
-  const startUid = (storiesMap[startId] || {}).uid;
-  const list = activeStoryList().filter(p => p[1].uid === startUid);
+  const startKey = storyKey(storiesMap[startId] || {});
+  const list = activeStoryList().filter(p => storyKey(p[1]) === startKey);
   if (!list.length) return;
   let idx = Math.max(0, list.findIndex(p => p[0] === startId));
   let paused = false, elapsed = 0, dur = 6000, curVideo = null;

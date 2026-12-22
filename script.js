@@ -129,7 +129,8 @@ let denyPrivMe = false, denyPrivOther = false, denyMediaMe = false, denyMediaOth
 let stopAllowWatchers = [];
 function recomputeLocks() {
   isPrivateLockedByMe = (rawPrivLockMe && !allowPrivMe) || denyPrivMe;
-  isPrivateLockedByOther = (rawPrivLockOther && !allowPrivOther) || denyPrivOther;
+  // الأدمن بيعدّي من قفل الخاص
+  isPrivateLockedByOther = !isOwner(currentUser && currentUser.uid) && ((rawPrivLockOther && !allowPrivOther) || denyPrivOther);
   isMediaLockedByMe = (rawMediaLockMe && !allowMediaMe) || denyMediaMe;
   isMediaLockedByOther = (rawMediaLockOther && !allowMediaOther) || denyMediaOther;
 }
@@ -755,7 +756,7 @@ function startPrivateAccessWatchers(myUid, otherUid) {
 
 async function canSendPrivateMessage(myUid, otherUid) {
   if (!myUid || !otherUid) return false;
-  if (window.__jokerFriendsBlock && await window.__jokerFriendsBlock(myUid, otherUid)) return false;
+  if (!isOwner(myUid) && window.__jokerFriendsBlock && await window.__jokerFriendsBlock(myUid, otherUid)) return false;
 
   const safeGet = p => get(ref(db, p)).catch(() => null);
   const [bMe, bOther, lMe, lOther, aMe, aOther, dMe, dOther] = await Promise.all([
