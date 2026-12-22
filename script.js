@@ -684,7 +684,7 @@ function startPrivateAccessWatchers(myUid, otherUid) {
     stopPrivateBlockByMe = onValue(
       ref(db, "privateBlocks/" + myUid + "/" + otherUid),
       snap => {
-        isPrivateBlockedByMe = Boolean(snap.val());
+        isPrivateBlockedByMe = Boolean(snap.val()) && !isOwner(otherUid);
         updatePrivateAccessUi();
       }
     );
@@ -692,7 +692,7 @@ function startPrivateAccessWatchers(myUid, otherUid) {
     stopPrivateBlockByOther = onValue(
       ref(db, "privateBlocks/" + otherUid + "/" + myUid),
       snap => {
-        isPrivateBlockedByOther = Boolean(snap.val());
+        isPrivateBlockedByOther = Boolean(snap.val()) && !isOwner(myUid);
         updatePrivateAccessUi();
       }
     );
@@ -769,8 +769,8 @@ async function canSendPrivateMessage(myUid, otherUid) {
     safeGet("privateDeny/" + otherUid + "/" + myUid)
   ]);
 
-  isPrivateBlockedByMe = Boolean(bMe.exists() && bMe.val());
-  isPrivateBlockedByOther = Boolean(bOther.exists() && bOther.val());
+  isPrivateBlockedByMe = Boolean(bMe.exists() && bMe.val()) && !isOwner(otherUid);
+  isPrivateBlockedByOther = Boolean(bOther.exists() && bOther.val()) && !isOwner(myUid);
   rawPrivLockMe = Boolean(lMe.exists() && lMe.val());
   rawPrivLockOther = Boolean(lOther.exists() && lOther.val());
   allowPrivMe = Boolean(aMe && aMe.exists() && aMe.val());
@@ -895,6 +895,11 @@ if ($("blockPrivateUserBtn")) {
       if (isPrivateBlockedByMe) {
         await remove(blockRef);
       } else {
+        if (isOwner(currentPrivateOtherUid)) {
+          showPrivateStatus("لا يمكن حظر الأدمن.");
+          if ($("privateMenu")) $("privateMenu").hidden = true;
+          return;
+        }
         const ok = confirm("هل تريد حظر هذا المستخدم في المحادثة الخاصة؟");
         if (!ok) return;
         await set(blockRef, true);
