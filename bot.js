@@ -44,33 +44,56 @@
   ];
   const UNKNOWN = "دي مش عارف أرد عليها 😅 ابعت لـALJOKER في الخاص وهو يساعدك.";
   const reply = t => (R.find(([re]) => re.test(t)) || [0, UNKNOWN])[1];
-  const css = (e, s) => { e.style.cssText = s; return e; };
-  const make = (tag, style, text) => {
-    const e = css(document.createElement(tag), style);
+  const make = (tag, cls, text) => {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
     if (text) e.textContent = text;
     return e;
   };
+  const CSS = `
+#jbBox{position:fixed;left:0;right:0;bottom:0;height:78vh;height:78dvh;z-index:9999;display:flex;flex-direction:column;direction:rtl;color:#fff;background:linear-gradient(180deg,#171d3a,#0d1122);border-radius:24px 24px 0 0;box-shadow:0 -10px 40px rgba(0,0,0,.6);overflow:hidden}
+#jbBox[hidden],#jbFab[hidden],body.x-in-conv #jbFab{display:none!important}
+.jb-head{display:flex;align-items:center;gap:10px;padding:14px;background:linear-gradient(90deg,#6a4cff,#9b6bff)}
+.jb-ava{width:42px;height:42px;border-radius:50%;background:rgba(255,255,255,.2);display:flex;align-items:center;justify-content:center;font-size:22px}
+.jb-title{flex:1;line-height:1.4}.jb-title small{display:block;opacity:.85;font-size:12px}
+.jb-x{width:36px;height:36px;border-radius:50%;border:0;background:rgba(0,0,0,.2);color:#fff;font-size:16px}
+.jb-log{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:10px;padding:14px}
+.jb-msg{max-width:82%;padding:10px 14px;line-height:1.7;font-size:15px;border-radius:18px;white-space:pre-wrap;overflow-wrap:anywhere}
+.jb-bot{align-self:flex-start;background:#252d52;border-top-right-radius:6px}
+.jb-me{align-self:flex-end;background:#6a4cff;border-top-left-radius:6px}
+.jb-row{display:flex;flex-wrap:wrap;gap:8px}
+.jb-chip{padding:9px 18px;border-radius:999px;border:1px solid #9b6bff;background:rgba(155,107,255,.12);color:#fff;font-size:14px}
+.jb-line{display:flex;gap:8px;padding:10px 12px calc(12px + env(safe-area-inset-bottom,0px));background:#11162c}
+.jb-input{flex:1;min-width:0;padding:12px 16px;border-radius:999px;border:1px solid #333c66;background:#1b2240;color:#fff;font-size:15px}
+.jb-send{width:46px;height:46px;border-radius:50%;border:0;background:#6a4cff;color:#fff;font-size:18px}
+#jbFab{position:fixed;left:12px;bottom:calc(130px + env(safe-area-inset-bottom,0px));z-index:60;width:48px;height:48px;border-radius:50%;border:2px solid rgba(255,255,255,.35);background:linear-gradient(135deg,#6a4cff,#9b6bff);font-size:23px;box-shadow:0 6px 18px rgba(0,0,0,.45)}
+`;
 
   function build() {
-    const box = make("div", "position:fixed;left:10px;right:10px;bottom:90px;z-index:9999;background:#1b2236;color:#fff;border:1px solid #7c6cff;border-radius:16px;padding:12px;box-shadow:0 8px 30px rgba(0,0,0,.5)");
-    box.dir = "rtl";
-    const head = make("div", "display:flex;justify-content:space-between;margin-bottom:8px");
-    const close = make("button", "background:none;border:0;color:#fff;font-size:18px", "✖");
-    head.append(make("strong", "", "🤖 مساعد الجوكر (بوت)"), close);
-    const log = make("div", "max-height:35vh;overflow-y:auto;display:flex;flex-direction:column;gap:6px");
+    document.head.appendChild(make("style", "", CSS));
+    const box = make("div");
+    box.id = "jbBox";
+    const head = make("div", "jb-head");
+    const title = make("div", "jb-title");
+    title.append(make("strong", "", "مساعد الجوكر ♠"), make("small", "", "بوت · بيرد في أي وقت"));
+    const close = make("button", "jb-x", "✖");
+    head.append(make("div", "jb-ava", "🤖"), title, close);
+    const log = make("div", "jb-log");
     const say = (text, mine) => {
-      log.appendChild(make("div", "padding:8px 11px;border-radius:12px;max-width:85%;background:" + (mine ? "#7c6cff;align-self:flex-start" : "#2b3656;align-self:flex-end"), text));
+      log.appendChild(make("div", "jb-msg " + (mine ? "jb-me" : "jb-bot"), text));
       log.scrollTop = log.scrollHeight;
     };
-    const line = make("div", "display:flex;gap:6px;margin-top:8px");
-    const input = make("input", "flex:1;min-width:0;padding:10px;border-radius:10px;border:0;background:#fff;color:#000");
-    input.placeholder = "اكتب هنا...";
-    const send = make("button", "padding:0 14px;border-radius:10px;border:0;background:#7c6cff;color:#fff", "إرسال");
+    const line = make("div", "jb-line");
+    const input = make("input", "jb-input");
+    input.placeholder = "اكتب رسالتك...";
+    const send = make("button", "jb-send", "➤");
+    send.setAttribute("aria-label", "إرسال");
+    send.style.transform = "scaleX(-1)";
     let waiting = false;
     const choices = list => {
-      const row = make("div", "display:flex;flex-wrap:wrap;gap:6px");
+      const row = make("div", "jb-row");
       list.forEach(([label, fn]) => {
-        const b = make("button", "padding:8px 12px;border-radius:999px;border:1px solid #7c6cff;background:none;color:#fff", label);
+        const b = make("button", "jb-chip", label);
         b.type = "button";
         b.onclick = () => { row.remove(); say(label, true); setTimeout(fn, 500); };
         row.appendChild(b);
@@ -125,7 +148,8 @@
     box.append(head, log, line);
     box.hidden = true;
 
-    const fab = make("button", "position:fixed;left:12px;bottom:90px;z-index:9998;width:48px;height:48px;border-radius:50%;border:0;background:#7c6cff;font-size:22px", "🤖");
+    const fab = make("button", "", "🤖");
+    fab.id = "jbFab";
     const open = on => { box.hidden = !on; fab.hidden = on; };
     fab.onclick = () => open(true);
     close.onclick = () => {

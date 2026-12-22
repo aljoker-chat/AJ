@@ -20,18 +20,6 @@ export default {
       "Access-Control-Allow-Headers": "Content-Type"
     };
     const out = (data, status = 200) => Response.json(data, { status, headers: cors });
-    // صفحة فحص مؤقتة: بتظهر لما تدوس Visit ومش بتعرض المفتاح
-    if (req.method === "GET") {
-      if (!env.GEMINI_KEY) return new Response("المفتاح GEMINI_KEY مش موجود", { headers: { "Content-Type": "text/plain; charset=utf-8" } });
-      const t = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + MODEL + ":generateContent", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_KEY.trim() },
-        body: JSON.stringify({ contents: [{ parts: [{ text: "hi" }] }] })
-      });
-      const d = await t.json().catch(() => ({}));
-      return new Response(t.ok ? "OK: الذكاء الاصطناعي شغال" : "ERROR " + t.status + ": " + (d.error?.message || ""),
-        { headers: { "Content-Type": "text/plain; charset=utf-8" } });
-    }
     if (req.method === "OPTIONS") return new Response(null, { headers: cors });
     if (req.method !== "POST" || req.headers.get("Origin") !== SITE) return out({ error: "forbidden" }, 403);
     try {
