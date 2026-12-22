@@ -2663,7 +2663,7 @@ function renderOnlineUsers(currentUid) {
         ? "♠ ALJOKER"
         : data.name || "عضو") +
       getUserRoleBadge(uid) +
-      (data.age ? " (" + data.age + " سنة)" : " (السن غير محدد)");
+      (data.age ? " (" + data.age + ")" : "");
 
     row.append(dot, username);
 
