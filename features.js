@@ -1445,7 +1445,7 @@ window.__jokerSticker = async (dataUrl, blob) => {
   const c = ctx();
   if (!c.currentUser) return "سجّل دخول الأول.";
   if (c.isMutedNow && (await c.isMutedNow(c.currentUser.uid))) return "أنت مكتوم حالياً.";
-  if (!(await checkImageAllowed(blob, "public"))) return "الصورة دي مش مسموحة.";
+  if (!(await checkImageAllowed(blob || { url: dataUrl }, "public"))) return "الصورة دي مش مسموحة.";
   await sendMedia("public", { type: "image", imageData: dataUrl, text: "" });
   return "";
 };
