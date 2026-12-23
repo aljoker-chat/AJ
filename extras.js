@@ -1,7 +1,7 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-app.js";
 import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-auth.js";
 import {
-  getDatabase, ref, push, set, get, update, remove, onValue,
+  getDatabase, ref, push, set, get, update, remove, onValue, runTransaction,
   query, limitToLast, orderByKey, orderByChild, endBefore, startAt, serverTimestamp, increment, onChildAdded, onChildRemoved
 } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-database.js";
 
@@ -1951,10 +1951,16 @@ function openStoryPlayer(startId) {
     repB.onclick = async () => {
       const u = auth.currentUser;
       if (!u) return;
+      const reasons = ["محتوى غير لائق", "إساءة أو تنمر", "سب أو شتيمة", "سبب آخر"];
+      const reason = prompt("اختار رقم سبب البلاغ\n" + reasons.map((r,i) => (i+1)+" - "+r).join("\n"));
+      if (!reason) return;
+      const selected = reasons[Number(reason)-1];
+      if (!selected) { toast("اختار رقم صحيح"); return; }
+      const details = prompt("تفاصيل إضافية (اختياري)") || "";
       try {
         await push(ref(db, "reports"), {
           reporterUid: u.uid, reporterName: myName(), reportedUid: s.uid, reportedName: s.name || "",
-          reason: "قصة مخالفة", status: "pending", createdAt: Date.now(), scope: "public",
+          reason: selected, details: details.slice(0,500), status: "pending", createdAt: Date.now(), scope: "public",
           messageText: (s.text || "").slice(0, 300) || ("قصة (" + s.type + ")")
         });
         toast("اتبعت البلاغ للإدارة ✅");
@@ -1964,6 +1970,16 @@ function openStoryPlayer(startId) {
     closeB.type = "button"; closeB.style.cssText = btnCss;
     closeB.onclick = closePlayer;
     head.append(av, info, pauseB, repB, closeB);
+    if (uid && s.uid === uid) {
+      const del = el("button", "", "🗑");
+      del.type = "button"; del.style.cssText = btnCss;
+      del.onclick = async () => {
+        if (!confirm("تحذف الاستوري بتاعتك؟")) return;
+        try { await remove(ref(db, "stories/" + sid)); closePlayer(); toast("اتحذفت الاستوري"); }
+        catch (err) { toast("تعذر الحذف: " + err.message); }
+      };
+      head.append(del);
+    }
 
     // الميديا بتتحمّل وقت فتح القصة بس (مش مع قايمة القصص)
     if (s.type !== "text" && !s.media) {
@@ -2005,9 +2021,10 @@ function openStoryPlayer(startId) {
       cap.style.cssText = "position:absolute;bottom:12px;left:12px;right:12px;text-align:center;background:rgba(0,0,0,.45);padding:8px;border-radius:10px";
       stage.appendChild(cap);
     }
-    stage.onclick = e => {
-      const r = stage.getBoundingClientRect();
-      if (e.clientX < r.left + r.width / 2) next(); else prev();
+    stage.onclick = () => {
+      paused = !paused;
+      pauseB.textContent = paused ? "▶" : "⏸";
+      if (curVideo) { if (paused) curVideo.pause(); else curVideo.play().catch(() => {}); }
     };
 
     // الأسفل
@@ -2108,6 +2125,20 @@ function openStoryPlayer(startId) {
   }, 100);
 }
 
+async function reserveStory(uid) {
+  const day = dayKey();
+  const r = ref(db, "wallet/" + uid);
+  const result = await runTransaction(r, w => {
+    if (!w) return; // wait for an existing wallet
+    const count = w.storyDay === day ? Number(w.storyCount || 0) : 0;
+    const cost = count < 2 ? 0 : 5;
+    const points = Number(w.points || 0);
+    if (points < cost) return;
+    return { ...w, points: points - cost, storyDay: day, storyCount: count + 1 };
+  });
+  if (!result.committed) throw new Error("نقاطك مش كفاية أو المحفظة لسه مش جاهزة");
+}
+
 function openStoryComposer() {
   if (!uid) return;
   const ov = el("div", "cv-overlay");
@@ -2123,7 +2154,7 @@ function openStoryComposer() {
   ta.style.width = "100%";
   const file = document.createElement("input");
   file.type = "file"; file.accept = "image/*,video/*";
-  const note = el("p", "", "الكلام بيظهر على طول. الصور والفيديوهات بتتراجع من الأدمن الأول.");
+  const note = el("p", "", "أول استوريين كل يوم مجانًا، وبعدهم كل استوري بـ5 نقاط. الصور والفيديوهات بتتراجع من الأدمن الأول.");
   note.style.cssText = "font-size:12px;opacity:.8";
   const st = el("p", "");
   st.style.cssText = "font-size:12px";
@@ -2140,6 +2171,7 @@ function openStoryComposer() {
       if (!f) {
         if (!text) { say("اكتب حاجة الأول."); return; }
         if (window.__jokerCheckText && !window.__jokerCheckText(text, "public")) { say("الكلام ده فيه ألفاظ ممنوعة."); return; }
+        await reserveStory(u.uid);
         await push(ref(db, "stories"), { uid: u.uid, name: myName(), type: "text", text, createdAt: Date.now() });
         ov.remove();
         toast("اتنشرت القصة ✅");
@@ -2159,6 +2191,7 @@ function openStoryComposer() {
         say("جاري رفع الصورة...");
         media = await window.__toCloud(await shrinkImage(f));
       }
+      await reserveStory(u.uid);
       await push(ref(db, "storyReview"), {
         uid: u.uid, name: myName(), type: isVideo ? "video" : "image", media, text, createdAt: Date.now()
       });
