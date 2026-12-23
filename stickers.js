@@ -21,11 +21,11 @@
 #skPanel .sk-wide{grid-column:1/-1;display:flex;gap:8px;align-items:center;color:#9aa6c5;font-size:12px}
 #skPanel .sk-wide input{flex:1;min-width:0;padding:9px 14px;border-radius:999px;border:1px solid #333c66;background:#1b2240;color:#fff}
 body #chatSection #messages .message:has(>img[src$="#sk"]){background:transparent!important;box-shadow:none!important}
-body #chatSection #messages .message>img[src$="#sk"]{width:150px!important;height:150px!important;max-width:150px!important;object-fit:contain!important;background:transparent!important}
+body #chatSection #messages .message>img[src$="#sk"]{width:96px!important;height:96px!important;max-width:96px!important;object-fit:contain!important;background:transparent!important}
 #skPanel button{width:auto!important;min-width:0!important;height:auto!important;margin:0;aspect-ratio:1;padding:4px;border:0;border-radius:14px;background:rgba(255,255,255,.07);color:#fff;font-size:30px}
 #skPanel img{width:100%;height:100%;object-fit:contain;pointer-events:none}
 body #chatSection #messages .message:has(>img[src^="data:image/webp"]){background:transparent!important;box-shadow:none!important}
-body #chatSection #messages .message>img[src^="data:image/webp"]{width:150px!important;height:150px!important;max-width:150px!important;object-fit:contain!important;background:transparent!important}
+body #chatSection #messages .message>img[src^="data:image/webp"]{width:96px!important;height:96px!important;max-width:96px!important;object-fit:contain!important;background:transparent!important}
 body #chatSection #messages .message .sk{display:block;font-size:40px}
 `;
   document.head.appendChild(css);
@@ -170,9 +170,9 @@ body #chatSection #messages .message .sk{display:block;font-size:40px}
   toggle.onclick = () => { panel.hidden = !panel.hidden; if (!panel.hidden && !loaded) giphy(""); };
   bar.insertBefore(toggle, input);
 
-  const paint = () => list.querySelectorAll(".message > span:not([class])").forEach(s => {
-    if (OLD.test(s.textContent)) s.className = "sk";
-  });
-  new MutationObserver(paint).observe(list, { childList: true, subtree: true });
-  paint();
+  // بنفحص بس الرسايل الجديدة، مش كل الرسايل في كل تغيير
+  const fix = s => { if (OLD.test(s.textContent)) s.className = "sk"; };
+  new MutationObserver(recs => recs.forEach(r => r.addedNodes.forEach(n => {
+    if (n.nodeType === 1) n.querySelectorAll(".message > span:not([class])").forEach(fix);
+  }))).observe(list, { childList: true, subtree: true });
 })();
