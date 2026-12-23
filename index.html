@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, interactive-widget=resizes-content">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 
   <title>شات الجوكر | دردشة عربية فورية وغرف شات - ALJOKER CHAT</title>
   <meta name="description" content="ALJOKER CHAT (شات الجوكر): شات عربي مجاني، غرف دردشة مباشرة، رسائل خاصة، ومشاركة الصور والتسجيلات الصوتية. ادخل وتكلم الناس دلوقتي.">
@@ -10,8 +10,9 @@
   <meta name="robots" content="index, follow, max-image-preview:large">
 
   <link rel="manifest" href="manifest.json">
+
   <script>
-  /* عدّاد استهلاك بيانات قاعدة البيانات (بيتعرض في الإعدادات ← حسابي) */
+  /* عدّاد استهلاك بيانات قاعدة البيانات */
   (function () {
     var NativeWS = window.WebSocket;
     if (!NativeWS) return;
@@ -30,6 +31,7 @@
             pending--;
             if (pendingPath === null) pendingPath = pathOf(d);
             add(d.length, pendingPath);
+            if (pending === 0) pendingPath = null;
             return;
           }
           if (/^\d+$/.test(d)) { pending = parseInt(d, 10); pendingPath = null; add(d.length, "(أخرى)"); return; }
@@ -48,8 +50,8 @@
     window.WebSocket = W;
   })();
   </script>
-  <meta name="theme-color" content="#0f0f13">
 
+  <meta name="theme-color" content="#0f0f13">
   <link rel="canonical" href="https://aljoker-chat.github.io/AJ/">
   <link rel="icon" type="image/jpeg" href="joker.jpg">
   <link rel="apple-touch-icon" href="joker.jpg">
@@ -79,8 +81,8 @@
     "inLanguage": "ar"
   }
   </script>
-  <script type="module" src="features.js?v=29"></script>
-  <link rel="stylesheet" href="style.css?v=30">
+
+  <link rel="stylesheet" href="style.css?v=31">
   <meta name="google-site-verification" content="2vhWb3YUkI3L4FQrl-l_XXsPX8RcApIrdKZ4MIaNNPo" />
 
   <style>
@@ -335,10 +337,20 @@
       line-height: 1.4;
       word-break: break-word;
     }
+
+    /* حاوية غرف الأعضاء اللي كانت ناقصة */
+    #roomsList {
+      margin: 0 0 12px;
+    }
   </style>
   <link rel="stylesheet" href="theme.css?v=1">
+
+  <!-- features.js و extras.js مستقلين -->
+  <script type="module" src="features.js?v=29"></script>
   <script type="module" src="extras.js?v=90"></script>
-  <script type="module" src="rooms_user.js?v=4"></script>
+
+  <!-- rooms_user.js بيتحمّل defer عشان يستنى script.js يظبط __jokerCtx -->
+  <script type="module" src="rooms_user.js?v=4" defer></script>
 
 </head>
 <body>
@@ -356,7 +368,7 @@
 
     <header>
       <h1>شات الجوكر | ♠ ALJOKER 👑</h1>
-<p>شات عربي مجاني للدردشة والتعارف والتواصل المباشر، محادثات عامة وخاصة في عالم الجوكر ALJOKER.</p>
+      <p>شات عربي مجاني للدردشة والتعارف والتواصل المباشر، محادثات عامة وخاصة في عالم الجوكر ALJOKER.</p>
     </header>
 
     <section id="authSection">
@@ -503,6 +515,9 @@
           </div>
         </div>
       </div>
+
+      <!-- ✅ حاوية غرف الأعضاء (كانت ناقصة) -->
+      <div id="roomsList"></div>
 
       <p id="chatNotice"></p>
 
