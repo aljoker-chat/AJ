@@ -67,12 +67,19 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       n.textContent = "تحديك مستني حد يقبله...";
       body.appendChild(n);
       body.appendChild(btn("❌ الغي التحدي", "gm-g", () => remove(ref(db, `rpsGames/${myOpen}`))));
-    } else {
-      body.appendChild(btn("⚔️ اعمل تحدي", "", async () => {
-        const k = push(ref(db, "rpsGames")).key;
-        await set(ref(db, `rpsGames/${k}`), { p1: me, p1n: myName(), createdAt: Date.now() });
-      }));
-    }
+    body.appendChild(btn("⚔️ اعمل تحدي", "", async () => {
+  try {
+    const k = push(ref(db, "rpsGames")).key;
+    await set(ref(db, `rpsGames/${k}`), {
+      p1: me,
+      p1n: myName(),
+      createdAt: Date.now()
+    });
+    alert("تم إنشاء التحدي بنجاح");
+  } catch (e) {
+    alert("فشل إنشاء التحدي: " + e.message);
+  }
+}));
 
     const sec = document.createElement("div"); sec.className = "gm-sec"; sec.textContent = "تحديات مفتوحة";
     body.appendChild(sec);
@@ -142,7 +149,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   }
 
   // المباراة الجارية بتتحدث كل ثانيتين عشان تشوف اختيار الخصم
-  setInterval(() => { if (!box.hidden) paint(); }, 2000);
+  setInterval(() => {
+  if (!box.hidden && matchOf()) paint();
+}, 2000);
 
   const open = document.createElement("button");
   open.type = "button";
