@@ -1,5 +1,8 @@
 // شكل صفحة المتصلين والغرفة العامة
 (() => {
+  const theme = document.createElement("style");
+  theme.textContent = "body #chatSection{background:linear-gradient(180deg,#0b2a3a,#1d1442)!important}";
+  document.head.appendChild(theme);
   const $ = id => document.getElementById(id);
   const css = document.createElement("style");
   css.textContent = `
@@ -115,5 +118,5 @@ ${P} #sendBtn::after{content:"➤";display:inline-block;font-size:19px;transform
     const bar = $("xSenders");
     const found = bar && bar.textContent.match(/\((\d+)\)/);
     small.textContent = found ? "🟢 " + found[1] + " هنا الآن" : "";
-  }, 2000);
+  }, 6000);
 })();
