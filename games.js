@@ -66,11 +66,16 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       const n = document.createElement("div"); n.className = "gm-note";
       n.textContent = "تحديك مستني حد يقبله...";
       body.appendChild(n);
-      body.appendChild(btn("❌ الغي التحدي", "gm-g", () => remove(ref(db, `rpsGames/${myOpen}`))));
-    body.appendChild(btn("⚔️ اعمل تحدي", "", async () => {
-  try {
-    const k = push(ref(db, "rpsGames")).key;
-    await set(ref(db, `rpsGames/${k}`), {
+      try {
+  await set(ref(db, `rpsGames/${k}`), {
+    p1: me,
+    p1n: myName(),
+    createdAt: Date.now()
+  });
+  alert("تم إنشاء التحدي");
+} catch (e) {
+  alert("خطأ: " + e.code + " - " + e.message);
+}
       p1: me,
       p1n: myName(),
       createdAt: Date.now()
