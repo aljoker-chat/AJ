@@ -1,7 +1,7 @@
 // حجر ورقة مقص بين الأعضاء: عضو بيعمل تحدي، وعضو تاني بيقبل، وكل واحد يختار من غير ما يشوف اختيار التاني
 import { getApp, getApps } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-app.js";
 import { getAuth } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-auth.js";
-import { getDatabase, ref, get, set, update, remove, push, onValue } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-database.js";
+import { getDatabase, ref, get, set, remove, push, onValue, runTransaction } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-database.js";
 
 const CH = { rock: { icon: "🪨", name: "حجر" }, paper: { icon: "📄", name: "ورقة" }, scissors: { icon: "✂️", name: "مقص" } };
 const BEATS = { rock: "scissors", paper: "rock", scissors: "paper" };
@@ -14,14 +14,12 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const auth = getAuth(app);
   while (!auth.currentUser) await sleep(300);
   const me = auth.currentUser.uid;
-  const myName = () => (window.__jokerCtx && window.__jokerCtx().currentName) || "عضو";
+  const getCtx = () => (typeof window.__jokerCtx === "function" ? window.__jokerCtx() : null);
+  const myName = () => (getCtx() && getCtx().currentName) || "عضو";
   const input = document.getElementById("messageInput");
   const send = document.getElementById("sendBtn");
   const bar = document.querySelector("#publicPage .send");
   if (!bar || !input || !send) return;
-
-  let games = {};
-  onValue(ref(db, "rpsGames"), s => { games = s.val() || {}; if (box && !box.hidden) paint(); }, () => {});
 
   const css = document.createElement("style");
   css.textContent = `
@@ -52,14 +50,59 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   box.querySelector("#gmClose").onclick = () => { box.hidden = true; };
   box.onclick = e => { if (e.target === box) box.hidden = true; };
 
+  let games = {};
+  let movesByGame = {};
+  let watchedMatchId = null;
+  let unsubMoves = null;
+  let paintSeq = 0;
+
+  const syncMovesListener = gid => {
+    if (watchedMatchId === gid) return;
+    if (unsubMoves) { unsubMoves(); unsubMoves = null; }
+    watchedMatchId = gid;
+    if (!gid) return;
+    unsubMoves = onValue(ref(db, `rpsMoves/${gid}`), s => {
+      movesByGame[gid] = s.val() || {};
+      if (!box.hidden) paint();
+    }, () => {});
+  };
+
+  onValue(ref(db, "rpsGames"), s => {
+    games = s.val() || {};
+    const gid = matchOf();
+    syncMovesListener(gid);
+    if (!box.hidden) paint();
+  }, () => {});
+
   const btn = (t, cls, fn) => { const b = document.createElement("button"); b.type = "button"; b.className = "gm-b" + (cls ? " " + cls : ""); b.textContent = t; b.onclick = fn; return b; };
   const mine = () => Object.keys(games).find(k => games[k] && games[k].p1 === me) || null;
   const matchOf = () => Object.keys(games).find(k => games[k] && (games[k].p1 === me || games[k].p2 === me) && games[k].p2) || null;
 
-  function paint() {
-    body.textContent = "";
+  async function sendResultToRoom(text) {
+    const msg = "🎮 " + text;
+    const ctx = getCtx();
+    if (ctx && typeof ctx.sendMessage === "function") {
+      await ctx.sendMessage(msg);
+      return;
+    }
+    input.value = msg;
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    send.click();
+    setTimeout(() => { if (input.value === msg) input.value = ""; }, 50);
+  }
+
+  async function paint() {
+    const seq = ++paintSeq;
     const gid = matchOf();
-    if (gid) return paintMatch(gid);
+    syncMovesListener(gid);
+
+    if (gid) {
+      await paintMatch(gid, seq);
+      return;
+    }
+
+    if (seq !== paintSeq) return;
+    body.textContent = "";
 
     const myOpen = mine();
     if (myOpen && !games[myOpen].p2) {
@@ -82,30 +125,47 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       const r = document.createElement("div"); r.className = "gm-item";
       const s = document.createElement("span"); s.textContent = games[k].p1n || "عضو";
       r.append(s, btn("✅ اقبل", "", async () => {
-        try { await update(ref(db, `rpsGames/${k}`), { p2: me, p2n: myName() }); }
-        catch (e) { alert("التحدي ده مش متاح دلوقتي."); }
+        const res = await runTransaction(ref(db, `rpsGames/${k}`), cur => {
+          if (!cur || cur.p2 || cur.p1 === me) return;
+          return { ...cur, p2: me, p2n: myName() };
+        });
+        if (!res.committed) alert("التحدي ده مش متاح دلوقتي.");
       }));
       body.appendChild(r);
     });
   }
 
-  async function paintMatch(gid) {
+  async function paintMatch(gid, seq) {
     const g = games[gid];
+    if (!g) return;
     const other = g.p1 === me ? g.p2 : g.p1;
     const otherName = g.p1 === me ? (g.p2n || "الخصم") : (g.p1n || "الخصم");
+
+    let moves = movesByGame[gid];
+    if (!moves) {
+      moves = (await get(ref(db, `rpsMoves/${gid}`))).val() || {};
+      movesByGame[gid] = moves;
+    }
+    if (seq !== paintSeq || matchOf() !== gid) return;
+
+    body.textContent = "";
     const h = document.createElement("div"); h.className = "gm-note";
     h.textContent = `المباراة ضد ${otherName}`;
     body.appendChild(h);
 
-    const my = (await get(ref(db, `rpsMoves/${gid}/${me}`))).val();
+    const my = moves[me] || null;
     if (!my) {
       const row = document.createElement("div"); row.className = "gm-row";
       Object.keys(CH).forEach(c => {
         const b = document.createElement("button"); b.type = "button";
         b.innerHTML = `${CH[c].icon}<small>${CH[c].name}</small>`;
         b.onclick = async () => {
-          try { await set(ref(db, `rpsMoves/${gid}/${me}`), c); paint(); }
-          catch (e) { alert("ماتقدرش تختار دلوقتي."); }
+          try {
+            const tx = await runTransaction(ref(db, `rpsMoves/${gid}/${me}`), cur => cur || c);
+            if (!tx.committed) return;
+            movesByGame[gid] = { ...(movesByGame[gid] || {}), [me]: c };
+            paint();
+          } catch (e) { alert("ماتقدرش تختار دلوقتي."); }
         };
         row.appendChild(b);
       });
@@ -114,8 +174,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       n.textContent = "اختار، والخصم ما يشوفش اختيارك إلا لما يختار هو كمان.";
       body.appendChild(n);
     } else {
-      let theirs = null;
-      try { theirs = (await get(ref(db, `rpsMoves/${gid}/${other}`))).val(); } catch (_) {}
+      const theirs = other ? (moves[other] || null) : null;
       if (!theirs) {
         const n = document.createElement("div"); n.className = "gm-note";
         n.textContent = `اخترت ${CH[my].icon} ${CH[my].name}. مستنيين ${otherName} يختار...`;
@@ -127,22 +186,20 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
         if (a === b) who = "تعادل 🤝";
         else if (BEATS[a] === b) who = `${g.p1n || "اللاعب الأول"} فاز 🎉`;
         else who = `${g.p2n || "اللاعب التاني"} فاز 🎉`;
+        const resultText = `${CH[a].icon} ${g.p1n || "اللاعب الأول"} ضد ${CH[b].icon} ${g.p2n || "اللاعب التاني"}: ${who}`;
         const r = document.createElement("div"); r.className = "gm-note";
-        r.textContent = `${CH[g.p1 === me ? my : theirs].icon} ${g.p1n} ضد ${CH[g.p1 === me ? theirs : my].icon} ${g.p2n}: ${who}`;
+        r.textContent = resultText;
         body.appendChild(r);
-        body.appendChild(btn("📣 ابعت النتيجة للغرفة", "", () => {
-          const draft = input.value;
-          input.value = "🎮 " + r.textContent;
-          send.click();
-          input.value = draft;
-        }));
+        body.appendChild(btn("📣 ابعت النتيجة للغرفة", "", () => sendResultToRoom(resultText)));
       }
     }
-    body.appendChild(btn("🏁 خلّص المباراة", "gm-g", () => remove(ref(db, `rpsGames/${gid}`))));
+    body.appendChild(btn("🏁 خلّص المباراة", "gm-g", async () => {
+      await remove(ref(db, `rpsGames/${gid}`));
+      await remove(ref(db, `rpsMoves/${gid}`)).catch(() => {});
+    }));
   }
 
-  // المباراة الجارية بتتحدث كل ثانيتين عشان تشوف اختيار الخصم
-  setInterval(() => { if (!box.hidden) paint(); }, 2000);
+  setInterval(() => { if (!box.hidden && matchOf()) paint(); }, 3000);
 
   const open = document.createElement("button");
   open.type = "button";
