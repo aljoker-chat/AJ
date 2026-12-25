@@ -35,7 +35,9 @@ function mkBtn(text, cls, fn) {
 }
 
 /* ---------- أدوات مساعدة ---------- */
-const isOwner = uid => Boolean(uid && (ctx().ownerUids || []).includes(uid));
+const isOriginalOwner = uid => Boolean(uid && (ctx().ownerUids || []).includes(uid));
+// أدمن إضافي: صلاحيات الإدارة داخل هذا الملف، بدون مراجعة الخاص
+const isOwner = uid => Boolean(uid && (isOriginalOwner(uid) || uid === "HttZeRrp3AgIvIjP6u5vfDEmjQw2"));
 const isStaff = uid => Boolean(uid && (isOwner(uid) || (ctx().moderatorsMap || {})[uid] === true));
 const profiles = () => ctx().latestUsersMap || {};
 const myName = () => ctx().currentName || "عضو";
@@ -637,10 +639,10 @@ function reportCard(id, r, base) {
     el("div", "rep-line", "المُبلَّغ عنه: " + (r.reportedName || "-")),
     el("div", "rep-reason", "السبب: " + (r.reason || "-"))
   );
-  if (r.messageText) card.append(el("div", "rep-msg", "الرسالة: " + r.messageText));
+  if (r.messageText && (!r.chatId || (u && isOriginalOwner(u.uid)))) card.append(el("div", "rep-msg", "الرسالة: " + r.messageText));
 
   const acts = el("div", "rep-acts");
-  if (r.chatId) acts.append(mkBtn("👁️ عرض المحادثة", "", () => openChatViewer(r)));
+  if (r.chatId && u && isOriginalOwner(u.uid)) acts.append(mkBtn("👁️ عرض المحادثة", "", () => openChatViewer(r)));
   if (st === "pending") {
     acts.append(
       mkBtn("✅ تمت المراجعة", "", () => setReportStatus(id, "reviewed", r, base).catch(e => alert(e.message))),
@@ -825,6 +827,8 @@ function syncStaff(force) {
 
 /* ---------- عرض المحادثة المتبلغ عنها ---------- */
 async function openChatViewer(r) {
+  const viewer = auth.currentUser;
+  if (!viewer || !isOriginalOwner(viewer.uid)) return;
   const ov = el("div", "cv-overlay");
   const box = el("div", "cv-box");
   const head = el("div", "cv-head");
