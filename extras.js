@@ -3263,20 +3263,21 @@ function openMemberMedia(targetUid, name) {
   sh.querySelector("b").textContent = "🖼️ صور وتسجيلات " + (name || "العضو");
   document.body.appendChild(sh);
   sh.querySelector("#xmClose").onclick = () => sh.remove();
-  get(ref(db, "userMedia/" + targetUid)).then(snap => {
+  const mine = auth.currentUser.uid;
+  get(query(ref(db, "privateChats/" + [mine, targetUid].sort().join("_") + "/messages"), limitToLast(300))).then(snap => {
     const body = sh.querySelector(".xm-body");
     if (!body) return;
     const imgs = [], auds = [];
     snap.forEach(c => {
       const v = c.val() || {};
-      if (v.type === "image" && v.url) imgs.push(v);
-      if (v.type === "audio" && v.url) auds.push(v);
+      if (v.type === "image" && v.imageData) imgs.push({ url: v.imageData, time: v.time });
+      if (v.type === "audio" && v.audioData) auds.push({ url: v.audioData, time: v.time, dur: v.duration });
     });
     imgs.sort((a, b) => (b.time || 0) - (a.time || 0));
     auds.sort((a, b) => (b.time || 0) - (a.time || 0));
     body.innerHTML = "";
     if (!imgs.length && !auds.length) {
-      body.appendChild(el("div", "xm-msg", "مفيش صور ولا تسجيلات جديدة لسه."));
+      body.appendChild(el("div", "xm-msg", "مفيش صور ولا تسجيلات بينكم في الخاص."));
       return;
     }
     if (imgs.length) {
@@ -3284,7 +3285,7 @@ function openMemberMedia(targetUid, name) {
       imgs.forEach(v => {
         const im = document.createElement("img");
         im.src = v.url; im.loading = "lazy"; im.alt = "صورة";
-        im.onclick = () => window.open(v.url, "_blank", "noopener");
+        im.onclick = () => { const b = $("imageLightbox"), p = $("lightboxImg"); if (b && p) { p.src = v.url; b.style.zIndex = "100000"; b.hidden = false; } };
         g.appendChild(im);
       });
       body.appendChild(g);
@@ -3432,6 +3433,8 @@ document.addEventListener("click", e => {
 document.addEventListener("click", e => {
   const t = e.target && e.target.closest && e.target.closest(".message-row[data-uid] strong, .message-row[data-uid] img");
   if (!t) return;
+  // الصور المبعوتة والملصقات مش بتفتح البروفايل، دي بتتكبر
+  if (t.tagName === "IMG" && (t.matches(".chat-image, .sticker, [class*=sticker]") || t.clientWidth > 90)) return;
   const row = t.closest(".message-row[data-uid]");
   const u = row && row.getAttribute("data-uid");
   if (!u) return;

@@ -153,6 +153,11 @@ function panel() {
   }));
   box.appendChild(btn(ctl.quiz ? "⏹ وقف المسابقة" : "❓ مسابقة", quiz));
   box.appendChild(btn("🎁 وزّع جوايز الأسبوع اللي فات", prizes));
+  box.appendChild(btn("⛔ شيل كل مشرفين الشات", async () => {
+    if (!confirm("تشيل الإشراف من كل مشرفين الشات؟ (مشرفين العام هيفضلوا)")) return;
+    await remove(ref(db, "moderators"));
+    alert("✅ مبقاش فيه مشرفين للشات.");
+  }));
   Object.entries(bans).filter(([, b]) => b.until > Date.now()).forEach(([u, b]) =>
     box.appendChild(btn(`↩ فك ${b.kind === "mute" ? "كتم" : b.kind === "kick" ? "طرد" : "حظر"} ${b.name}`, () => remove(ref(db, "publicBans/" + u)))));
   return box;
@@ -200,6 +205,7 @@ onAuthStateChanged(auth, u => {
   watch("publicMods", v => pubMods = v || {});
   watch("publicProfiles/" + me + "/name", v => myName = v || "عضو");
   past = {}; current = {};
+  remove(ref(db, "userMedia/" + me)).catch(() => {});
   offs.push(onValue(ref(db, "publicWeek/" + week()), snap => {
     current = snap.val() || {};
     leader = Object.entries(current).filter(([u]) => u !== ADMIN).sort((x, y) => y[1].n - x[1].n)[0] || null;
