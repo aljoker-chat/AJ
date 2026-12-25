@@ -1418,7 +1418,7 @@ function openMessageMenu(x, y, scope, messageId, data, doReply) {
   items.push(["↩ رد", doReply]);
   if (data.text) items.push(["📋 نسخ", () => navigator.clipboard && navigator.clipboard.writeText(data.text)]);
 
-  if (!mine && !isPrivate && data.uid) {
+  if (!mine && !isPrivate && data.uid && !window.__noDm) {
     items.push(["💬 مراسلة خاصة", () => openPrivateChat(data.uid, data.name || "عضو")]);
   }
   if (!mine && data.uid && !targetIsOwner) {
@@ -1497,6 +1497,8 @@ function openMessageMenu(x, y, scope, messageId, data, doReply) {
       }, "danger"]);
     }
   }
+
+  if (!isPrivate && window.__pubItems) items.push(...window.__pubItems(data));
 
   msgMenuEl.innerHTML = "";
   items.forEach(([label, fn, cls]) => {
