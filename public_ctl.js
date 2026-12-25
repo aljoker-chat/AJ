@@ -44,11 +44,29 @@ window.__pubItems = d => {
   if (me !== ADMIN && pubMods[d.uid]) return [];
   const n = d.name || "عضو";
   const items = [["🔇 كتم من العام", () => punish(d.uid, n, "mute")], ["👢 طرد من العام", () => punish(d.uid, n, "kick")]];
+  if (me === ADMIN) items.push(["✏️ اطلب منه يغير اسمه", async () => {
+    const old = (await get(ref(db, `publicProfiles/${d.uid}/name`))).val() || "";
+    await set(ref(db, "publicCtl/rename/" + d.uid), { old });
+    alert("✅ اتبعتله طلب تغيير الاسم.");
+  }]);
   if (me === ADMIN) items.push(["🚫 حظر من العام", () => punish(d.uid, n, "ban"), "danger"],
     pubMods[d.uid] ? ["➖ شيل إشراف العام", () => remove(ref(db, "publicMods/" + d.uid))]
       : ["⭐ خليه مشرف للعام", () => set(ref(db, "publicMods/" + d.uid), n)]);
   return items;
 };
+
+let asked = false;
+async function checkRename() {
+  const req = me && ctl.rename && ctl.rename[me];
+  if (!req || asked) return;
+  asked = true;
+  const old = (await get(ref(db, `publicProfiles/${me}/name`))).val() || "";
+  if (old !== (req.old || "")) return;
+  const name = (prompt("✏️ الإدارة طالبة منك تغير اسمك. اكتب الاسم الجديد:") || "").trim().slice(0, 20);
+  if (!name || name === old || /[اأإ]دمن|admin|joker|الجوكر|العبيط/i.test(name)) return alert("الاسم ما اتغيرش، هنفكرك تاني.");
+  await update(ref(db, "publicProfiles/" + me), { name });
+  location.reload();
+}
 
 async function quiz() {
   if (ctl.quiz) { localStorage.removeItem("pubAnswer"); return remove(ref(db, "publicCtl/quiz")); }
@@ -78,7 +96,7 @@ async function onMessage(m) {
 }
 
 const top = async (w, n) => Object.entries((await get(query(ref(db, "publicWeek/" + w), orderByChild("n"), limitToLast(n)))).val() || {}).sort((a, b) => b[1].n - a[1].n);
-const rank = n => n >= 300 ? "💎 أسطورة العام" : n >= 150 ? "🔥 نشيط جداً" : n >= 50 ? "⭐ متفاعل" : "💬 عضو";
+const rank = n => n >= 300 ? "💎 أسطورة العام" : n >= 150 ? "🔥 نشيط جداً" : n >= 20 ? "⭐ متفاعل" : "💬 عضو";
 
 async function board() {
   const list = await top(week(), 10);
@@ -100,11 +118,28 @@ async function prizes() {
   alert("✅ الجوايز اتوزعت.");
 }
 
+let past = {}, current = {};
 function badges() {
   let st = $("pubBadges");
   if (!st) { st = el("style"); st.id = "pubBadges"; document.head.appendChild(st); }
-  const tag = (uid, text) => uid ? `#messages .message-row[data-uid="${CSS.escape(uid)}"] .message>strong::after{content:" ${text}";color:#fbbf24}` : "";
-  st.textContent = tag(leader && leader[0], "🔥 الأكثر كلاماً") + tag(ctl.star && ctl.star.uid, "👑 نجم الأسبوع");
+  const total = { ...past };
+  Object.entries(current).forEach(([u, v]) => total[u] = (total[u] || 0) + v.n);
+  const ids = new Set([...Object.keys(total), ...Object.keys(pubMods)]);
+  if (ctl.star) ids.add(ctl.star.uid);
+  if (leader) ids.add(leader[0]);
+  ids.delete(ADMIN);
+  let css = "";
+  ids.forEach(u => {
+    const tags = [];
+    if (pubMods[u]) tags.push("🛡 مشرف العام");
+    if (ctl.star && ctl.star.uid === u) tags.push("👑 نجم الأسبوع");
+    if (leader && leader[0] === u) tags.push("🏅 الأكثر كلاماً");
+    if ((total[u] || 0) >= 20) tags.push(rank(total[u]));
+    if (!tags.length) return;
+    const id = CSS.escape(u);
+    css += `#messages .message-row[data-uid="${id}"] .message>strong::after,#onlineUsers .online-user-card[data-user-id="${id}"] .online-name::after{content:" ${tags.join(" · ")}";color:#fbbf24;font-size:12px;margin-inline-start:4px}`;
+  });
+  st.textContent = css;
 }
 
 function panel() {
@@ -143,6 +178,7 @@ function render() {
     else if (mode === "staff" && !isMod && !pubMods[me]) { note = "🛡 الكتابة للمشرفين بس دلوقتي."; hideInput = true; }
   }
   if (ctl.topic && !hideMsgs) bar.appendChild(el("div", "📌 " + ctl.topic, "background:#1e3a8a;color:#fff;border-radius:12px;padding:8px;margin:4px"));
+  if (pubMods[me]) bar.appendChild(el("div", "🛡 إنت مشرف للعام: دوس على رسالة العضو عشان تكتمه أو تطرده.", "color:#34d399;padding:4px"));
   if (!hideMsgs) {
     if (ctl.quiz) bar.appendChild(el("div", `❓ ${ctl.quiz.q} (${ctl.quiz.points} نقطة)`, "background:#854d0e;color:#fff;border-radius:12px;padding:8px;margin:4px"));
     if (ctl.star) bar.appendChild(el("div", "👑 نجم الأسبوع: " + ctl.star.name, "color:#fbbf24"));
@@ -157,15 +193,22 @@ function render() {
 
 onAuthStateChanged(auth, u => {
   offs.forEach(f => f()); offs = [];
-  me = u && u.uid; isMod = false; ctl = {}; ban = null; bans = {}; pubMods = {}; leader = null;
+  me = u && u.uid; asked = false; isMod = false; ctl = {}; ban = null; bans = {}; pubMods = {}; leader = null;
   if (!me) return render();
   const watch = (path, fn) => offs.push(onValue(ref(db, path), s => { fn(s.val()); render(); }, () => {}));
-  watch("publicCtl", v => ctl = v || {});
+  watch("publicCtl", v => { ctl = v || {}; checkRename().catch(e => alert("❌ " + e.message)); });
   watch("publicMods", v => pubMods = v || {});
   watch("publicProfiles/" + me + "/name", v => myName = v || "عضو");
-  offs.push(onValue(query(ref(db, "publicWeek/" + week()), orderByChild("n"), limitToLast(1)), s => {
-    leader = Object.entries(s.val() || {})[0] || null; badges();
+  past = {}; current = {};
+  offs.push(onValue(ref(db, "publicWeek/" + week()), snap => {
+    current = snap.val() || {};
+    leader = Object.entries(current).filter(([u]) => u !== ADMIN).sort((x, y) => y[1].n - x[1].n)[0] || null;
+    badges();
   }, () => {}));
+  Promise.all(Array.from({ length: 11 }, (_, i) => get(ref(db, "publicWeek/" + (week() - 1 - i))))).then(list => {
+    list.forEach(snap => Object.entries(snap.val() || {}).forEach(([k, v]) => past[k] = (past[k] || 0) + v.n));
+    badges();
+  }).catch(() => {});
   const since = Date.now();
   offs.push(onChildAdded(query(ref(db, "messages"), limitToLast(1)), s => {
     const m = s.val();
