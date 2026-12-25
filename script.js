@@ -1,4 +1,4 @@
-import { initializeApp } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-app.js";
+import { initializeApp, getApps } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-app.js";
 
 import {
   getAuth,
@@ -39,7 +39,9 @@ const firebaseConfig = {
   measurementId: "G-R99G696P7M"
 };
 
-const app = initializeApp(firebaseConfig);
+// Reuse an existing Firebase app for the same project.
+const existingApp = getApps().find(a => a.options.projectId === firebaseConfig.projectId && a.options.databaseURL === firebaseConfig.databaseURL);
+const app = existingApp || initializeApp(firebaseConfig, getApps().some(a => a.name === "[DEFAULT]") ? "aljoker-chat-main" : "[DEFAULT]");
 const auth = getAuth(app);
 const db = getDatabase(app);
 
