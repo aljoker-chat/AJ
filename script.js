@@ -1626,7 +1626,7 @@ function attachReplyInteractions(bubbleEl, rowEl, iconEl, scope, messageId, data
 }
 
 // ===== تفاعلات الإيموجي على الرسائل =====
-const REACTION_EMOJIS = ["❤️", "😂", "😮", "😢", "🔥", "👏", "👍"];
+const REACTION_EMOJIS = ["❤️","💔", "😂", "😮", "😢", "🔥", "👏", "👍"];
 
 (function injectReactionStyles() {
   const st = document.createElement("style");
@@ -3270,7 +3270,7 @@ window.__jokerRefreshChats = () => {
 // تغيير كلمة السر: بيتأكد من الكلمة القديمة الأول، وبعدين بيغيّرها في Firebase Auth
 window.__jokerChangePwd = async (oldPw, newPw) => {
   if (!auth.currentUser) throw new Error("لازم تكون داخل حسابك");
-  if (!newPw || newPw.length < 6) throw new Error("كلمة السر الجديدة لازم تكون 6 حروف على الأقل");
+  if (!newPw || newPw.length < 6) throw new Error("كلمة السر الجديدة لازم تكون 6 حروف وارقام على الأقل");
   const cred = EmailAuthProvider.credential(auth.currentUser.email, oldPw);
   await reauthenticateWithCredential(auth.currentUser, cred);
   await updatePassword(auth.currentUser, newPw);
