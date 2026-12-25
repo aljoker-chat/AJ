@@ -1368,11 +1368,14 @@ async function removeUserFromPrivateListIfEmpty(chatId, otherUid, myUid) {
   st.textContent = `
     .message { -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
     #msgMenu { position:fixed; z-index:99999; background:#151d3b; border:1px solid #2a3560;
-      border-radius:12px; padding:6px; min-width:170px; display:none; box-shadow:0 8px 24px rgba(0,0,0,.45); }
+      border-radius:18px; padding:8px; width:min(300px, calc(100vw - 16px)); box-sizing:border-box; max-height:calc(100dvh - 16px); overflow-y:auto; direction:rtl; display:none; box-shadow:0 8px 24px rgba(0,0,0,.45); }
     #msgMenu button { display:block; width:100%; padding:10px 12px; background:none; border:0;
       color:#fff; text-align:right; font-size:15px; font-family:inherit; border-radius:8px; }
     #msgMenu button:active { background:#243061; }
     #msgMenu button.danger { color:#ff8a8a; }
+    #msgMenu .mm-reacts { display:flex; justify-content:space-between; border-bottom:1px solid #2a3560; margin-bottom:6px; padding-bottom:6px; }
+    #msgMenu .mm-reacts button { width:auto; padding:4px; font-size:24px; }
+    #msgMenu .mm-reacts button.active { background:#33407a; }
   `;
   document.head.appendChild(st);
 })();
@@ -1381,7 +1384,9 @@ const msgMenuEl = document.createElement("div");
 msgMenuEl.id = "msgMenu";
 document.body.appendChild(msgMenuEl);
 function hideMsgMenu() { msgMenuEl.style.display = "none"; }
-document.addEventListener("click", e => { if (!msgMenuEl.contains(e.target)) hideMsgMenu(); });
+let lastMenuEvent = null;
+document.addEventListener("click", e => { if (e !== lastMenuEvent && !msgMenuEl.contains(e.target)) hideMsgMenu(); });
+document.addEventListener("scroll", e => { if (e.target !== msgMenuEl) hideMsgMenu(); }, true);
 document.addEventListener("touchstart", e => { if (!msgMenuEl.contains(e.target)) hideMsgMenu(); }, { passive: true });
 
 async function isMutedNow(uid) {
@@ -1413,8 +1418,19 @@ function openMessageMenu(x, y, scope, messageId, data, doReply) {
   items.push(["↩ رد", doReply]);
   if (data.text) items.push(["📋 نسخ", () => navigator.clipboard && navigator.clipboard.writeText(data.text)]);
 
+  if (!mine && !isPrivate && data.uid) {
+    items.push(["💬 مراسلة خاصة", () => openPrivateChat(data.uid, data.name || "عضو")]);
+  }
+  if (!mine && data.uid && !targetIsOwner) {
+    items.push(["🚫 حظر " + (data.name || "العضو"), async () => {
+      if (!confirm("تحظر " + (data.name || "العضو") + " من مراسلتك الخاصة؟")) return;
+      try { await set(ref(db, "privateBlocks/" + currentUser.uid + "/" + data.uid), true); alert("✅ تم الحظر."); }
+      catch (err) { alert("❌ تعذر الحظر: " + err.message); }
+    }, "danger"]);
+  }
+
   if (!mine) {
-    items.push(["🚩 بلاغ", async () => {
+    items.push(["🚩 إبلاغ عن الرسالة", async () => {
       const reason = prompt("اكتب سبب الإبلاغ عن (" + (data.name || "عضو") + "):");
       if (!reason || !reason.trim()) return;
       try {
@@ -1473,7 +1489,7 @@ function openMessageMenu(x, y, scope, messageId, data, doReply) {
           alert("✅ تم الكتم " + m + " دقيقة.");
         } catch (err) { alert("❌ تعذر الكتم: " + err.message); }
       }]);
-      items.push(["⛔ حظر", async () => {
+      items.push(["⛔ حظر من الموقع", async () => {
         if (!confirm("حظر " + (data.name || "العضو") + " من الموقع؟")) return;
         const reason = prompt("السبب (اختياري):", "") || "";
         try { await banUserFromSite(data.uid, reason); alert("✅ تم الحظر."); }
@@ -1491,7 +1507,22 @@ function openMessageMenu(x, y, scope, messageId, data, doReply) {
     b.onclick = () => { hideMsgMenu(); fn(); };
     msgMenuEl.appendChild(b);
   });
+  const row = $(isPrivate ? "privateMessages" : "messages")?.querySelector('.message-row[data-msg-id="' + CSS.escape(messageId) + '"]');
+  const myReact = (row && row._reactions || {})[currentUser.uid];
+  const reacts = document.createElement("div");
+  reacts.className = "mm-reacts";
+  (window.__jokerReactList ? window.__jokerReactList() : REACTION_EMOJIS.slice(0, 6)).forEach(emoji => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.textContent = emoji;
+    if (emoji === myReact) b.className = "active";
+    b.onclick = () => { hideMsgMenu(); setMyReaction(scope, messageId, emoji, myReact); };
+    reacts.appendChild(b);
+  });
+  reacts.style.flexWrap = "wrap";
+  msgMenuEl.prepend(reacts);
   msgMenuEl.style.display = "block";
+  msgMenuEl.scrollTop = 0;
   const w = msgMenuEl.offsetWidth || 180, h = msgMenuEl.offsetHeight || 200;
   msgMenuEl.style.left = Math.max(8, Math.min(x, innerWidth - w - 8)) + "px";
   msgMenuEl.style.top = Math.max(8, Math.min(y, innerHeight - h - 8)) + "px";
@@ -1593,7 +1624,7 @@ function attachReplyInteractions(bubbleEl, rowEl, iconEl, scope, messageId, data
 }
 
 // ===== تفاعلات الإيموجي على الرسائل =====
-const REACTION_EMOJIS = ["👍", "❤️", "😂", "😮", "😢", "🔥"];
+const REACTION_EMOJIS = ["❤️", "😂", "😮", "😢", "🔥", "👏", "👍"];
 
 (function injectReactionStyles() {
   const st = document.createElement("style");
@@ -1731,7 +1762,7 @@ function openReactBar(e, bubble, row, scope, messageId) {
   reactBarEl.style.top = top + "px";
 }
 
-function attachReactionTap(bubble, row, scope, messageId) {
+function attachReactionTap(bubble, row, scope, messageId, data) {
   bubble.addEventListener("click", e => {
     if (!currentUser || !messageId) return;
     const mine = (row._reactions || {})[currentUser.uid];
@@ -1744,11 +1775,12 @@ function attachReactionTap(bubble, row, scope, messageId) {
     // الصورة والصوت والاقتباس ليهم تصرفهم الخاص
     if (e.target.closest("img, audio, .quoted-reply-box, a, button")) return;
     // لو قائمة الضغط المطوّل مفتوحة أو فيه نص متحدد، متفتحش الإيموجي
-    if (msgMenuEl.style.display === "block") return;
+    if (msgMenuEl.style.display === "block") { lastMenuEvent = e; return; }
     const sel = window.getSelection && window.getSelection();
     if (sel && String(sel).length > 0) return;
 
-    openReactBar(e, bubble, row, scope, messageId);
+    lastMenuEvent = e;
+    openMessageMenu(e.clientX, e.clientY, scope, messageId, data, () => selectMessageForReply(scope, messageId, data));
   });
 }
 
@@ -1884,7 +1916,7 @@ function buildMessageElementRaw(messageId, data, scope) {
   attachReplyInteractions(bubble, row, swipeIcon, scope, messageId, data);
 
   row.append(swipeIcon, bubble);
-  attachReactionTap(bubble, row, scope, messageId);
+  attachReactionTap(bubble, row, scope, messageId, data);
   renderReactions(row, data.reactions);
   return row;
 }
