@@ -35,9 +35,7 @@ function mkBtn(text, cls, fn) {
 }
 
 /* ---------- أدوات مساعدة ---------- */
-const isOriginalOwner = uid => Boolean(uid && (ctx().ownerUids || []).includes(uid));
-// أدمن إضافي: صلاحيات الإدارة داخل هذا الملف، بدون مراجعة الخاص
-const isOwner = uid => Boolean(uid && (isOriginalOwner(uid) || uid === "HttZeRrp3AgIvIjP6u5vfDEmjQw2"));
+const isOwner = uid => Boolean(uid && (ctx().ownerUids || []).includes(uid));
 const isStaff = uid => Boolean(uid && (isOwner(uid) || (ctx().moderatorsMap || {})[uid] === true));
 const profiles = () => ctx().latestUsersMap || {};
 const myName = () => ctx().currentName || "عضو";
@@ -639,10 +637,10 @@ function reportCard(id, r, base) {
     el("div", "rep-line", "المُبلَّغ عنه: " + (r.reportedName || "-")),
     el("div", "rep-reason", "السبب: " + (r.reason || "-"))
   );
-  if (r.messageText && (!r.chatId || (u && isOriginalOwner(u.uid)))) card.append(el("div", "rep-msg", "الرسالة: " + r.messageText));
+  if (r.messageText) card.append(el("div", "rep-msg", "الرسالة: " + r.messageText));
 
   const acts = el("div", "rep-acts");
-  if (r.chatId && u && isOriginalOwner(u.uid)) acts.append(mkBtn("👁️ عرض المحادثة", "", () => openChatViewer(r)));
+  if (r.chatId) acts.append(mkBtn("👁️ عرض المحادثة", "", () => openChatViewer(r)));
   if (st === "pending") {
     acts.append(
       mkBtn("✅ تمت المراجعة", "", () => setReportStatus(id, "reviewed", r, base).catch(e => alert(e.message))),
@@ -827,8 +825,6 @@ function syncStaff(force) {
 
 /* ---------- عرض المحادثة المتبلغ عنها ---------- */
 async function openChatViewer(r) {
-  const viewer = auth.currentUser;
-  if (!viewer || !isOriginalOwner(viewer.uid)) return;
   const ov = el("div", "cv-overlay");
   const box = el("div", "cv-box");
   const head = el("div", "cv-head");
@@ -1131,7 +1127,7 @@ async function sendMedia(scope, fields) {
     push(ref(db, "userMedia/" + c.currentUser.uid), { type: kind, url: u, time: base.time, dur: fields.duration || 0 }).catch(() => {});
   };
   // ميديا الخاص ما تتسجلش في userMedia لأن أي عضو يقدر يقراها
-  if (scope !== "private" && (fields.type === "image" || fields.type === "audio")) indexMedia(fields.type);
+  // ميديا العام مش بتتسجل في صفحة العضو
   if (scope === "private") {
     const other = c.currentPrivateOtherUid;
     if (c.privateReplyTo) base.replyTo = c.privateReplyTo;
@@ -1501,6 +1497,7 @@ function rebuildBadWords() {
 rebuildBadWords();
 
 function findBadWord(text) {
+  if (/هنيكك/.test(String(text))) return "هنيكك";
   const tokens = normText(text).split(WORD_SPLIT).filter(Boolean);
   if (!tokens.length) return null;
   // الحروف المتفرقة (ك س م) بتتجمع عشان محدش يلف على الفلتر
@@ -1513,10 +1510,7 @@ function findBadWord(text) {
   });
   if (run) words.push(run);
   const t = words.join(" ").replace(/(^| )يابن(?= |$)/g, "$1يا ابن");
-  // كلمات عادية لا تتحسب شتيمة حتى لو موجودة في القائمة الإضافية
-  const safeWords = new Set(["يهنيك", "هناك", "يهنيكي", "يهنيكم", "يهنيهم", "يهنيها", "تهاني", "تهنئة", "تهانيك", "تهنيك"].map(normText));
-  const safeText = t.split(" ").map(w => safeWords.has(w) ? "¤" : w).join(" ");
-  const hit = badEntries.find(e => e.re.test(safeText));
+  const hit = badEntries.find(e => e.re.test(t));
   return hit ? hit.w : null;
 }
 

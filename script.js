@@ -2489,7 +2489,21 @@ onAuthStateChanged(auth, async user => {
     }
 
     const snapshot = await get(ref(db, "publicProfiles/" + user.uid));
-    currentName = (snapshot.exists() && snapshot.val().name) ? snapshot.val().name : "الأدمن";
+    currentName = (snapshot.exists() && snapshot.val().name) ? snapshot.val().name : (isOwner(user.uid) ? "الأدمن" : currentName);
+    // اللي داخل من غير اسم بس
+    if (!isOwner(user.uid) && !(snapshot.exists() && snapshot.val().name)) {
+      const girl = snapshot.exists() && snapshot.val().gender === "female";
+      const nick = girl ? "العبيطه" : "العبيط";
+      if (!currentName || currentName === "العبيط" || currentName === "العبيطه") {
+        currentName = nick;
+        const hello = girl ? "أهلا يا عبيطه، نورتي ونورتي الشات 🙈" : "أهلا يا عبيط، نورت ونورت الشات 🙈";
+        const picked = (prompt(hello + "\nغيّر اسمك واكتب اسم جديد:") || "").trim().slice(0, 20);
+        if (picked && !/[اأإ]دمن|admin|joker|الجوكر|عبيط/i.test(picked)) {
+          try { await update(ref(db, "publicProfiles/" + user.uid), { name: picked }); currentName = picked; }
+          catch (e) { alert("تعذر حفظ الاسم: " + e.message); }
+        }
+      }
+    }
 
     setViewMode("chat");
     await startChat(user);
