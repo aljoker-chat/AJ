@@ -182,6 +182,30 @@ setInterval(() => {
   if (near) box.scrollTop = box.scrollHeight;
 }, 120000);
 
+// علامة ثابتة وإشعار للمشرف نفسه
+let seenRole = {};
+function roleNotice(kind, on) {
+  const key = `modNotice:${me}:${kind}`, first = !(kind in seenRole), was = seenRole[kind];
+  seenRole[kind] = on;
+  if (!on) localStorage.removeItem(key);
+  else if (!localStorage.getItem(key)) {
+    localStorage.setItem(key, "1");
+    alert(kind === "chat" ? "🎉 مبروك، إنت بقيت مشرف في الشات. أدوات الإشراف بتظهر لما تدوس على أي رسالة، وفي صفحة أونلاين." : "🎉 مبروك، إنت بقيت مشرف للعام. دوس على رسالة العضو عشان تكتمه أو تطرده.");
+    if (!first) location.reload();
+  }
+  if (!first && was && !on) location.reload();
+}
+function roleTag() {
+  let t = $("myRoleTag");
+  const text = ADMINS.includes(me) ? "" : isMod ? (window.__modLocked ? "🛡 مشرف (اربط جيميل من العام)" : "🛡 إنت مشرف") : pubMods[me] ? "🛡 إنت مشرف العام" : "";
+  if (!text) { if (t) t.remove(); return; }
+  if (!t) {
+    t = el("div", null, "position:fixed;top:calc(4px + env(safe-area-inset-top,0px));left:8px;z-index:8000;background:#065f46;color:#fff;border-radius:20px;padding:4px 10px;font-size:12px;pointer-events:none");
+    t.id = "myRoleTag"; document.body.appendChild(t);
+  }
+  t.textContent = text;
+}
+
 function render() {
   clearTimeout(timer);
   window.__noDm = !ADMINS.includes(me) && !isMod && !pubMods[me] && !!ctl.noDm;
@@ -190,6 +214,7 @@ function render() {
   const linked = !!auth.currentUser && auth.currentUser.providerData.some(p => p.providerId === "google.com");
   const locked = !!me && isMod && !ADMINS.includes(me) && !!ctl.needGoogle && !linked;
   window.__modLocked = locked ? me : null;
+  roleTag();
   const page = $("publicPage"), msgs = $("messages"), input = $("messageInput");
   if (!page || !msgs || !input) { timer = setTimeout(render, 500); return; }
   let bar = $("pubCtl");
@@ -228,11 +253,11 @@ function render() {
 
 onAuthStateChanged(auth, u => {
   offs.forEach(f => f()); offs = [];
-  me = u && u.uid; asked = false; isMod = false; ctl = {}; ban = null; bans = {}; pubMods = {}; leader = null;
+  me = u && u.uid; seenRole = {}; $("myRoleTag")?.remove(); asked = false; isMod = false; ctl = {}; ban = null; bans = {}; pubMods = {}; leader = null;
   if (!me) return render();
   const watch = (path, fn) => offs.push(onValue(ref(db, path), s => { fn(s.val()); render(); }, () => {}));
   watch("publicCtl", v => { ctl = v || {}; checkRename().catch(e => alert("❌ " + e.message)); });
-  watch("publicMods", v => pubMods = v || {});
+  watch("publicMods", v => { pubMods = v || {}; if (!ADMINS.includes(me)) roleNotice("public", !!pubMods[me]); });
   watch("publicProfiles/" + me + "/name", v => myName = v || "عضو");
   past = {}; current = {};
   remove(ref(db, "userMedia/" + me)).catch(() => {});
@@ -250,7 +275,7 @@ onAuthStateChanged(auth, u => {
     const m = s.val();
     if (m && Number(m.time) >= since) onMessage(m).catch(() => {});
   }, () => {}));
-  watch("moderators/" + me, v => isMod = v === true);
+  watch("moderators/" + me, v => { isMod = v === true; if (!ADMINS.includes(me)) roleNotice("chat", isMod); });
   if (ADMINS.includes(me)) watch("publicBans", v => bans = v || {});
   else watch("publicBans/" + me, v => ban = v);
 });
