@@ -3891,7 +3891,7 @@ function showWelcomeOnce() {
   if (!n) return;   // لسه الأعضاء ما اتحمّلوش
   try { localStorage.setItem(key, "1"); } catch (_) {}
   const me = users[uid] || {};
-  const name = me.name || "يا صديقي";
+  const name = /\p{L}/u.test(me.name || "") ? me.name : (me.gender === "female" ? "عبيطه" : "عبيط");
   const ov = el("div");
   ov.id = "xWelcome";
   ov.innerHTML =
