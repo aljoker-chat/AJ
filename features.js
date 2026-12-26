@@ -190,7 +190,7 @@ async function unbanRecord(rec) {
 }
 
 /* ---------- بناء صفحة الإعدادات ---------- */
-let reportsMap = {}, adminReportsMap = {}, bansMap = {}, logMap = {}, suggestionsMap = {};
+let siteMap = {}, reportsMap = {}, adminReportsMap = {}, bansMap = {}, logMap = {}, suggestionsMap = {};
 let reportFilter = "all";
 let staffKey = null;
 let unsubs = [];
@@ -719,6 +719,11 @@ function renderBans() {
   if (!l) return;
   l.innerHTML = "";
   const arr = Object.values(bansMap).filter(activeBan);
+  // المحظورين من قائمة الرسالة متسجلين في siteBans بس
+  const listed = new Set(arr.map(x => x.uid));
+  Object.entries(siteMap).forEach(([uid, b]) => {
+    if (!listed.has(uid)) arr.push({ uid, name: (profiles()[uid] || {}).name || uid, reason: (b && b.reason) || "", until: 0 });
+  });
   if (!arr.length) { l.appendChild(el("p", "empty-search-notice", "لا يوجد محظورين.")); return; }
   arr.forEach(rec => {
     const row = el("div", "set-item");
@@ -820,6 +825,7 @@ function syncStaff(force) {
     adminReportsMap = {};
   }
   unsubs.push(onValue(ref(db, "nameBans"), s => { bansMap = s.val() || {}; renderBans(); }, () => {}));
+  unsubs.push(onValue(ref(db, "siteBans"), s => { siteMap = s.val() || {}; renderBans(); }, () => {}));
   unsubs.push(onValue(query(ref(db, "modLog"), limitToLast(30)), s => { logMap = s.val() || {}; renderLog(); }, () => {}));
 }
 
