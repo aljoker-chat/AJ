@@ -3515,10 +3515,11 @@ document.addEventListener("click", e => {
 function buildModLogCard() {
   if ($("xModLog")) return;
   const page = $("settingsPage");
-  if (!page || !uid || !isOwner(uid)) return;
+  if (!page || !uid || uid !== (ctx().ownerUids || [])[0]) return;
   const card = cardHtml("xModLog",
     '<h4>📜 سجل المشرفين (الأدمن بس)</h4>' +
     '<div class="mod-actions-row"><button id="xModLogRefresh" type="button" class="set-btn">تحديث السجل</button></div>' +
+    '<select id="xModLogWho" class="set-input"><option value="">كل المشرفين</option></select>' +
     '<div id="xModLogOut" style="max-height:420px;overflow-y:auto;font-size:12px"></div>');
   page.insertBefore(card, $("setBans") || null);
   $("xModLogRefresh").onclick = async () => {
@@ -3531,11 +3532,16 @@ function buildModLogCard() {
       rows.sort((a, b) => (b.time || 0) - (a.time || 0));
       out.innerHTML = "";
       if (!rows.length) { out.textContent = "مفيش إجراءات مسجلة لسه."; return; }
-      rows.forEach(r => {
+      const who = $("xModLogWho"), picked = who.value;
+      who.length = 1;
+      new Map(rows.filter(r => r.by).map(r => [r.by, r.name || r.byName || "مشرف"])).forEach((n, id) => who.add(new Option(n, id)));
+      who.value = picked;
+      who.onchange = () => $("xModLogRefresh").click();
+      rows.filter(r => !who.value || r.by === who.value).forEach(r => {
         const row = el("div", "");
         row.style.cssText = "padding:6px 0;border-bottom:1px solid rgba(255,255,255,.08)";
-        const when = new Date(r.time || 0).toLocaleString("ar-EG", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
-        row.appendChild(el("b", "", (r.name || "مشرف") + " — " + (r.action || "")));
+        const when = new Date(r.time || r.at || 0).toLocaleString("ar-EG", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+        row.appendChild(el("b", "", (r.name || r.byName || "مشرف") + " — " + (r.action || "")));
         row.appendChild(el("div", "", (r.where ? "في: " + r.where + " • " : "") + (r.target ? "المستهدف: " + r.target + " • " : "") + when));
         out.appendChild(row);
       });

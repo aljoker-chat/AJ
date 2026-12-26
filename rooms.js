@@ -19,7 +19,7 @@ const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getDatabase(app);
 
-const ADMIN = "lvaVSWtvi7Sde1zunqIEoKgo0s52", PRICE = 300, EXTRA = 100, MONTH = 2592000000;
+const ADMINS = ["lvaVSWtvi7Sde1zunqIEoKgo0s52", "HttZeRrp3AgIvIjP6u5vfDEmjQw2"], ADMIN = "lvaVSWtvi7Sde1zunqIEoKgo0s52", PRICE = 300, EXTRA = 100, MONTH = 2592000000;
 const active = r => Number(r.expires || 0) > Date.now();
 const fee = r => PRICE + (r.cap / 10 - 1) * EXTRA;
 const until = r => new Date(r.expires || 0).toLocaleDateString("ar-EG");
@@ -44,23 +44,23 @@ function sheet(title) {
   top.append(el("div", "", title), btn("✕", () => { s.remove(); if (s.onclose) s.onclose(); }, "g"));
   s.appendChild(top); document.body.appendChild(s); return s;
 }
-const isBoss = r => me === ADMIN || r.owner === me;
+const isBoss = r => ADMINS.includes(me) || r.owner === me;
 
 function render() {
   const list = $("urList"); if (!list) return;
   list.innerHTML = "";
   Object.entries(rooms).forEach(([id, r]) => {
     const joined = r.owner === me || mine[id];
-    if (tab === "mine" ? !joined : (r.access === "private" && !joined && me !== ADMIN)) return;
+    if (tab === "mine" ? !joined : (r.access === "private" && !joined && !ADMINS.includes(me))) return;
     if (search && !(r.name || "").includes(search)) return;
-    if (!active(r) && !joined && me !== ADMIN) return;
+    if (!active(r) && !joined && !ADMINS.includes(me)) return;
     const c = el("div", "ur-card"), info = el("div");
     info.append(el("strong", "", r.name), el("small", "", r.desc || ""), el("small", "", `👥 ${r.count}/${r.cap} · ${TYPES[r.access]}`),
       el("small", "", active(r) ? (r.owner === me ? "الاشتراك لحد " + until(r) : "") : "⛔ موقوفة لحد التجديد"));
     c.append(el("span", "ur-ic", r.icon), info);
     if (r.owner === me) c.append(btn(`🔄 جدد (${fee(r)})`, () => renew(id), "g"));
-    if (!active(r) && me !== ADMIN) { /* موقوفة: مفيش دخول */ }
-    else if (joined || me === ADMIN) c.append(btn("دخول", () => enter(id)));
+    if (!active(r) && !ADMINS.includes(me)) { /* موقوفة: مفيش دخول */ }
+    else if (joined || ADMINS.includes(me)) c.append(btn("دخول", () => enter(id)));
     else if (r.count >= r.cap) c.append(el("span", "", "ممتلئة"));
     else c.append(btn(r.access === "public" ? "انضم" : "اطلب", () => join(id, r)));
     list.appendChild(c);
@@ -134,7 +134,7 @@ function closeChat() { open.forEach(f => f()); open = []; $("urChat")?.remove();
 
 function enter(id) {
   closeChat();
-  if (!active(rooms[id]) && me !== ADMIN) return alert("الغرفة موقوفة لحد ما صاحبها يجدد.");
+  if (!active(rooms[id]) && !ADMINS.includes(me)) return alert("الغرفة موقوفة لحد ما صاحبها يجدد.");
   const r = rooms[id], s = sheet(`${r.icon} ${r.name}`), box = el("div");
   s.id = "urChat"; s.onclose = closeChat;
   box.style.cssText = "flex:1;overflow-y:auto";

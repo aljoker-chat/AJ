@@ -19,7 +19,7 @@ const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getDatabase(app);
 
-const ADMIN = "lvaVSWtvi7Sde1zunqIEoKgo0s52", FOREVER = 4102444800000;
+const ADMINS = ["lvaVSWtvi7Sde1zunqIEoKgo0s52", "HttZeRrp3AgIvIjP6u5vfDEmjQw2"], ADMIN = "lvaVSWtvi7Sde1zunqIEoKgo0s52", FOREVER = 4102444800000;
 const $ = id => document.getElementById(id);
 const el = (t, x, css) => { const e = document.createElement(t); if (x != null) e.textContent = x; if (css) e.style.cssText = css; return e; };
 const btn = (x, fn) => { const b = el("button", x, "background:#334155;color:#fff;border:0;border-radius:10px;padding:7px 10px;margin:3px;font:inherit"); b.type = "button"; b.onclick = () => Promise.resolve(fn()).catch(e => alert("❌ " + e.message)); return b; };
@@ -40,16 +40,16 @@ async function punish(uid, name, kind) {
 }
 
 window.__pubItems = d => {
-  if (!d.uid || d.uid === ADMIN || d.uid === me || !(me === ADMIN || pubMods[me])) return [];
-  if (me !== ADMIN && pubMods[d.uid]) return [];
+  if (!d.uid || d.uid === ADMIN || d.uid === me || !(ADMINS.includes(me) || pubMods[me])) return [];
+  if (!ADMINS.includes(me) && pubMods[d.uid]) return [];
   const n = d.name || "عضو";
   const items = [["🔇 كتم من العام", () => punish(d.uid, n, "mute")], ["👢 طرد من العام", () => punish(d.uid, n, "kick")]];
-  if (me === ADMIN) items.push(["✏️ اطلب منه يغير اسمه", async () => {
+  if (ADMINS.includes(me)) items.push(["✏️ اطلب منه يغير اسمه", async () => {
     const old = (await get(ref(db, `publicProfiles/${d.uid}/name`))).val() || "";
     await set(ref(db, "publicCtl/rename/" + d.uid), { old });
     alert("✅ اتبعتله طلب تغيير الاسم.");
   }]);
-  if (me === ADMIN) items.push(["🚫 حظر من العام", () => punish(d.uid, n, "ban"), "danger"],
+  if (ADMINS.includes(me)) items.push(["🚫 حظر من العام", () => punish(d.uid, n, "ban"), "danger"],
     pubMods[d.uid] ? ["➖ شيل إشراف العام", () => remove(ref(db, "publicMods/" + d.uid))]
       : ["⭐ خليه مشرف للعام", () => set(ref(db, "publicMods/" + d.uid), n)]);
   return items;
@@ -86,7 +86,7 @@ async function onMessage(m) {
     await set(r, { name: myName, n: (old ? old.n : 0) + 1, at: serverTimestamp() }).catch(() => {});
   }
   const answer = localStorage.getItem("pubAnswer"), qz = ctl.quiz;
-  if (me === ADMIN && qz && answer && m.uid !== ADMIN && clean(m.text) === answer) {
+  if (ADMINS.includes(me) && qz && answer && m.uid !== ADMIN && clean(m.text) === answer) {
     localStorage.removeItem("pubAnswer");
     await addPoints(m.uid, qz.points);
     await remove(ref(db, "publicCtl/quiz"));
@@ -183,7 +183,7 @@ setInterval(() => {
 
 function render() {
   clearTimeout(timer);
-  window.__noDm = me !== ADMIN && !isMod && !pubMods[me] && !!ctl.noDm;
+  window.__noDm = !ADMINS.includes(me) && !isMod && !pubMods[me] && !!ctl.noDm;
   badges();
   const page = $("publicPage"), msgs = $("messages"), input = $("messageInput");
   if (!page || !msgs || !input) { timer = setTimeout(render, 500); return; }
@@ -194,7 +194,7 @@ function render() {
   const left = ban && ban.until > Date.now() ? ban : null;
   const mode = ctl.mode || "open";
   let note = "", hideMsgs = false, hideInput = false;
-  if (me !== ADMIN) {
+  if (!ADMINS.includes(me)) {
     if (left && left.kind !== "mute") { note = left.kind === "ban" ? "🚫 إنت محظور من العام." : "👢 اتطردت من العام مؤقتاً."; hideMsgs = hideInput = true; }
     else if (mode === "closed") { note = "🔒 العام مقفول دلوقتي."; hideMsgs = hideInput = true; }
     else if (left) { note = "🔇 إنت مكتوم في العام."; hideInput = true; }
@@ -209,9 +209,9 @@ function render() {
   if (note) bar.appendChild(el("p", note, "color:#fbbf24"));
   const row = el("div", null, "display:flex;justify-content:center;gap:4px");
   if (!hideMsgs) row.appendChild(btn("🏆 الترتيب", board));
-  if (me === ADMIN) row.appendChild(btn(panelOpen ? "✖ قفل التحكم" : "⚙️ التحكم", () => { panelOpen = !panelOpen; render(); }));
+  if (ADMINS.includes(me)) row.appendChild(btn(panelOpen ? "✖ قفل التحكم" : "⚙️ التحكم", () => { panelOpen = !panelOpen; render(); }));
   bar.appendChild(row);
-  if (me === ADMIN && panelOpen) bar.appendChild(panel());
+  if (ADMINS.includes(me) && panelOpen) bar.appendChild(panel());
   msgs.style.display = hideMsgs ? "none" : "";
   input.parentElement.style.display = hideInput ? "none" : "";
   if (left && left.until < FOREVER) timer = setTimeout(render, left.until - Date.now() + 500);
@@ -226,6 +226,7 @@ onAuthStateChanged(auth, u => {
   watch("publicMods", v => pubMods = v || {});
   watch("publicProfiles/" + me + "/name", v => myName = v || "عضو");
   past = {}; current = {};
+  if (me === ADMIN && !localStorage.getItem("coAdminSet")) set(ref(db, "moderators/HttZeRrp3AgIvIjP6u5vfDEmjQw2"), true).then(() => localStorage.setItem("coAdminSet", "1")).catch(() => {});
   remove(ref(db, "userMedia/" + me)).catch(() => {});
   offs.push(onValue(ref(db, "publicWeek/" + week()), snap => {
     current = snap.val() || {};
@@ -242,6 +243,6 @@ onAuthStateChanged(auth, u => {
     if (m && Number(m.time) >= since) onMessage(m).catch(() => {});
   }, () => {}));
   watch("moderators/" + me, v => isMod = v === true);
-  if (me === ADMIN) watch("publicBans", v => bans = v || {});
+  if (ADMINS.includes(me)) watch("publicBans", v => bans = v || {});
   else watch("publicBans/" + me, v => ban = v);
 });

@@ -735,12 +735,12 @@ function renderLog() {
   const l = $("logList");
   if (!l) return;
   l.innerHTML = "";
-  const arr = Object.values(logMap).sort((a, b) => (b.at || 0) - (a.at || 0));
+  const arr = Object.values(logMap).sort((a, b) => (b.at || b.time || 0) - (a.at || a.time || 0));
   if (!arr.length) { l.appendChild(el("p", "empty-search-notice", "لا يوجد سجل بعد.")); return; }
   arr.forEach(x => {
     l.appendChild(el("div", "set-item",
-      new Date(x.at || 0).toLocaleString("ar-EG", { hour: "2-digit", minute: "2-digit", day: "numeric", month: "numeric" }) +
-      " • " + (x.byName || "?") + ": " + (x.action || "") + " " + (x.target || "") + (x.detail ? " (" + x.detail + ")" : "")));
+      new Date(x.at || x.time || 0).toLocaleString("ar-EG", { hour: "2-digit", minute: "2-digit", day: "numeric", month: "numeric" }) +
+      " • " + (x.byName || x.name || "?") + ": " + (x.action || "") + " " + (x.target || "") + (x.detail ? " (" + x.detail + ")" : "")));
   });
 }
 
