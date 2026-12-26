@@ -1,5 +1,5 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-app.js";
-import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-auth.js";
+import { getAuth, onAuthStateChanged, GoogleAuthProvider, linkWithPopup } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-auth.js";
 import {
   getDatabase, ref, push, set, get, update, remove, onValue, runTransaction,
   query, limitToLast, orderByKey, orderByChild, endBefore, startAt, serverTimestamp, increment, onChildAdded, onChildRemoved
@@ -158,6 +158,7 @@ function panel() {
     await remove(ref(db, "moderators"));
     alert("✅ مبقاش فيه مشرفين للشات.");
   }));
+  box.appendChild(btn(ctl.needGoogle ? "✅ الإشراف بجيميل: شغال" : "الإشراف بجيميل: مقفول", () => set(ref(db, "publicCtl/needGoogle"), !ctl.needGoogle)));
   Object.entries(bans).filter(([, b]) => b.until > Date.now()).forEach(([u, b]) =>
     box.appendChild(btn(`↩ فك ${b.kind === "mute" ? "كتم" : b.kind === "kick" ? "طرد" : "حظر"} ${b.name}`, () => remove(ref(db, "publicBans/" + u)))));
   return box;
@@ -185,6 +186,10 @@ function render() {
   clearTimeout(timer);
   window.__noDm = !ADMINS.includes(me) && !isMod && !pubMods[me] && !!ctl.noDm;
   badges();
+  // المشرف من غير جيميل مربوط: صلاحياته واقفة لحد ما يربط
+  const linked = !!auth.currentUser && auth.currentUser.providerData.some(p => p.providerId === "google.com");
+  const locked = !!me && isMod && !ADMINS.includes(me) && !!ctl.needGoogle && !linked;
+  window.__modLocked = locked ? me : null;
   const page = $("publicPage"), msgs = $("messages"), input = $("messageInput");
   if (!page || !msgs || !input) { timer = setTimeout(render, 500); return; }
   let bar = $("pubCtl");
@@ -201,6 +206,10 @@ function render() {
     else if (mode === "staff" && !isMod && !pubMods[me]) { note = "🛡 الكتابة للمشرفين بس دلوقتي."; hideInput = true; }
   }
   if (ctl.topic && !hideMsgs) bar.appendChild(el("div", "📌 " + ctl.topic, "background:#1e3a8a;color:#fff;border-radius:12px;padding:8px;margin:4px"));
+  if (locked) bar.appendChild(btn("🔗 اربط جيميل عشان تشرف", async () => {
+    await linkWithPopup(auth.currentUser, new GoogleAuthProvider());
+    alert("✅ اتربط."); location.reload();
+  }));
   if (pubMods[me]) bar.appendChild(el("div", "🛡 إنت مشرف للعام: دوس على رسالة العضو عشان تكتمه أو تطرده.", "color:#34d399;padding:4px"));
   if (!hideMsgs) {
     if (ctl.quiz) bar.appendChild(el("div", `❓ ${ctl.quiz.q} (${ctl.quiz.points} نقطة)`, "background:#854d0e;color:#fff;border-radius:12px;padding:8px;margin:4px"));

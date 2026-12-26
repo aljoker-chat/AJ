@@ -157,6 +157,7 @@ function isOwner(uid) {
 }
 
 function isModerator(uid) {
+  if (window.__modLocked === uid) return false;
   return Boolean(uid && moderatorsMap && moderatorsMap[uid] === true);
 }
 

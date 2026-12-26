@@ -36,7 +36,7 @@ function mkBtn(text, cls, fn) {
 
 /* ---------- أدوات مساعدة ---------- */
 const isOwner = uid => Boolean(uid && (ctx().ownerUids || []).includes(uid));
-const isStaff = uid => Boolean(uid && (isOwner(uid) || (ctx().moderatorsMap || {})[uid] === true));
+const isStaff = uid => Boolean(uid && (isOwner(uid) || (window.__modLocked !== uid && (ctx().moderatorsMap || {})[uid] === true)));
 const profiles = () => ctx().latestUsersMap || {};
 const myName = () => ctx().currentName || "عضو";
 

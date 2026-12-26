@@ -29,7 +29,7 @@ function el(tag, cls, text) {
   return e;
 }
 const isOwner = u => Boolean(u && (ctx().ownerUids || []).includes(u));
-const isMod = u => Boolean(u && (ctx().moderatorsMap || {})[u] === true);
+const isMod = u => Boolean(u && window.__modLocked !== u && (ctx().moderatorsMap || {})[u] === true);
 const isStaff = u => isOwner(u) || isMod(u);
 const profiles = () => ctx().latestUsersMap || {};
 const myName = () => ctx().currentName || "عضو";
