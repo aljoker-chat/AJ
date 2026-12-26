@@ -19,7 +19,7 @@ const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getDatabase(app);
 
-const ADMINS = ["lvaVSWtvi7Sde1zunqIEoKgo0s52", "HttZeRrp3AgIvIjP6u5vfDEmjQw2"], ADMIN = "lvaVSWtvi7Sde1zunqIEoKgo0s52", FOREVER = 4102444800000;
+const ADMINS = ["lvaVSWtvi7Sde1zunqIEoKgo0s52"], ADMIN = "lvaVSWtvi7Sde1zunqIEoKgo0s52", FOREVER = 4102444800000;
 const $ = id => document.getElementById(id);
 const el = (t, x, css) => { const e = document.createElement(t); if (x != null) e.textContent = x; if (css) e.style.cssText = css; return e; };
 const btn = (x, fn) => { const b = el("button", x, "background:#334155;color:#fff;border:0;border-radius:10px;padding:7px 10px;margin:3px;font:inherit"); b.type = "button"; b.onclick = () => Promise.resolve(fn()).catch(e => alert("❌ " + e.message)); return b; };
@@ -235,7 +235,6 @@ onAuthStateChanged(auth, u => {
   watch("publicMods", v => pubMods = v || {});
   watch("publicProfiles/" + me + "/name", v => myName = v || "عضو");
   past = {}; current = {};
-  if (me === ADMIN && !localStorage.getItem("coAdminSet")) set(ref(db, "moderators/HttZeRrp3AgIvIjP6u5vfDEmjQw2"), true).then(() => localStorage.setItem("coAdminSet", "1")).catch(() => {});
   remove(ref(db, "userMedia/" + me)).catch(() => {});
   offs.push(onValue(ref(db, "publicWeek/" + week()), snap => {
     current = snap.val() || {};

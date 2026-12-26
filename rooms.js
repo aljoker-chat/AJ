@@ -19,7 +19,7 @@ const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getDatabase(app);
 
-const ADMINS = ["lvaVSWtvi7Sde1zunqIEoKgo0s52", "HttZeRrp3AgIvIjP6u5vfDEmjQw2"], ADMIN = "lvaVSWtvi7Sde1zunqIEoKgo0s52", PRICE = 300, EXTRA = 100, MONTH = 2592000000;
+const ADMINS = ["lvaVSWtvi7Sde1zunqIEoKgo0s52"], ADMIN = "lvaVSWtvi7Sde1zunqIEoKgo0s52", PRICE = 300, EXTRA = 100, MONTH = 2592000000;
 const active = r => Number(r.expires || 0) > Date.now();
 const fee = r => PRICE + (r.cap / 10 - 1) * EXTRA;
 const until = r => new Date(r.expires || 0).toLocaleDateString("ar-EG");
