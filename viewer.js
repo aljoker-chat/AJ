@@ -19,7 +19,18 @@
 
   const tools = document.createElement("div");
   tools.id = "lbTools";
-  [["↻", "لف يمين", () => angle += 90],
+  const save = async () => {
+    try {
+      const blob = await (await fetch(img.src)).blob();
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(blob);
+      link.download = "aljoker-" + Date.now() + "." + ((blob.type.split("/")[1] || "jpg").replace("jpeg", "jpg"));
+      document.body.appendChild(link); link.click(); link.remove();
+      setTimeout(() => URL.revokeObjectURL(link.href), 5000);
+    } catch (_) { window.open(img.src, "_blank", "noopener"); }
+  };
+  [["⬇️", "تحميل الصورة", save],
+   ["↻", "لف يمين", () => angle += 90],
    ["↺", "لف شمال", () => angle -= 90],
    ["⤢", "الحجم الأصلي", reset],
    ["➖", "تصغير", () => { scale = Math.max(0.5, scale - 0.25); }],

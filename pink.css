@@ -1,0 +1,17 @@
+/* بينك غامق على أسود */
+:root{--wa-bg:#0b0b0e !important;--wa-panel:#131317 !important;--wa-header:#1a1217 !important;--wa-input-bg:#1c1c22 !important;
+  --wa-sent-bg:#a8175a !important;--wa-received-bg:#1b1b20 !important;--wa-accent:#b81d63 !important;--wa-accent-hover:#d02a74 !important;
+  --wa-read-tick:#ff9cc6 !important;--wa-text:#fde4ee !important;--wa-muted:#c79aae !important;--wa-border:rgba(216,45,122,.28) !important}
+html,body{background:#0b0b0e !important}
+button,.send button{background:#a8175a !important;border-color:#c2286c !important;color:#fff !important}
+.main-tabs{background:#131317 !important}
+.main-tabs button{background:transparent !important;border-color:transparent !important;color:#c79aae !important}
+.main-tabs button.active,.main-tabs button[aria-selected="true"]{color:#ff4d94 !important}
+.message-row.sent .message{background:#a8175a !important;color:#fff !important}
+.message-row.received .message{background:#1b1b20 !important;border:1px solid rgba(216,45,122,.35) !important}
+.message strong{color:#ff6fa8 !important}
+.message-row.sent .message strong{color:#ffd3e5 !important}
+input,textarea,select{background:#1c1c22 !important;color:#fde4ee !important;border-color:rgba(216,45,122,.45) !important}
+.online-user-card{background:#17171c !important;border-color:rgba(216,45,122,.25) !important}
+#msgMenu button,#lbTools button,.message-row button{background:transparent !important;border-color:transparent !important}
+.ur-full{background:#0b0b0e !important}
