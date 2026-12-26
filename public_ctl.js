@@ -163,6 +163,24 @@ function panel() {
   return box;
 }
 
+const AZKAR = ["اللهم صل وسلم وبارك على سيدنا محمد ﷺ", "سبحان الله وبحمده، سبحان الله العظيم", "أستغفر الله العظيم وأتوب إليه",
+  "لا إله إلا الله وحده لا شريك له", "الحمد لله رب العالمين", "لا حول ولا قوة إلا بالله", "الله أكبر كبيراً"];
+let zekr = 0, panelOpen = false;
+// رسالة أذكار وسط الكلام باسم النظام (بتظهر عند العضو بس، مش بتتحفظ)
+setInterval(() => {
+  const box = $("messages");
+  if (!me || !box || !box.offsetParent || document.hidden) return;
+  const near = box.scrollHeight - box.scrollTop - box.clientHeight < 120;
+  const row = el("div", null, "align-self:center;max-width:88%;margin:6px auto;background:#000;border:1px solid #3a1c2a;border-radius:16px;padding:8px 14px;text-align:center");
+  row.className = "azkar-row";
+  row.append(el("strong", "النظام", "display:block;color:#ff4d94;font-size:13px"), el("span", AZKAR[zekr], "color:#fff"));
+  zekr = (zekr + 1) % AZKAR.length;
+  box.appendChild(row);
+  const old = box.querySelectorAll(".azkar-row");
+  if (old.length > 3) old[0].remove();
+  if (near) box.scrollTop = box.scrollHeight;
+}, 120000);
+
 function render() {
   clearTimeout(timer);
   window.__noDm = me !== ADMIN && !isMod && !pubMods[me] && !!ctl.noDm;
@@ -187,10 +205,13 @@ function render() {
   if (!hideMsgs) {
     if (ctl.quiz) bar.appendChild(el("div", `❓ ${ctl.quiz.q} (${ctl.quiz.points} نقطة)`, "background:#854d0e;color:#fff;border-radius:12px;padding:8px;margin:4px"));
     if (ctl.star) bar.appendChild(el("div", "👑 نجم الأسبوع: " + ctl.star.name, "color:#fbbf24"));
-    bar.appendChild(btn("🏆 ترتيب الأسبوع", board));
   }
   if (note) bar.appendChild(el("p", note, "color:#fbbf24"));
-  if (me === ADMIN) bar.appendChild(panel());
+  const row = el("div", null, "display:flex;justify-content:center;gap:4px");
+  if (!hideMsgs) row.appendChild(btn("🏆 الترتيب", board));
+  if (me === ADMIN) row.appendChild(btn(panelOpen ? "✖ قفل التحكم" : "⚙️ التحكم", () => { panelOpen = !panelOpen; render(); }));
+  bar.appendChild(row);
+  if (me === ADMIN && panelOpen) bar.appendChild(panel());
   msgs.style.display = hideMsgs ? "none" : "";
   input.parentElement.style.display = hideInput ? "none" : "";
   if (left && left.until < FOREVER) timer = setTimeout(render, left.until - Date.now() + 500);

@@ -9,9 +9,16 @@ button,.send button{background:#a8175a !important;border-color:#c2286c !importan
 .main-tabs button.active,.main-tabs button[aria-selected="true"]{color:#ff4d94 !important}
 .message-row.sent .message{background:#a8175a !important;color:#fff !important}
 .message-row.received .message{background:#1b1b20 !important;border:1px solid rgba(216,45,122,.35) !important}
-.message strong{color:#ff6fa8 !important}
-.message-row.sent .message strong{color:#ffd3e5 !important}
 input,textarea,select{background:#1c1c22 !important;color:#fde4ee !important;border-color:rgba(216,45,122,.45) !important}
 .online-user-card{background:#17171c !important;border-color:rgba(216,45,122,.25) !important}
 #msgMenu button,#lbTools button,.message-row button{background:transparent !important;border-color:transparent !important}
 .ur-full{background:#0b0b0e !important}
+
+/* خلفية ورسائل سودا، ولون الاسم زي ما هو */
+html body #chatSection,html body #chatSection #publicPage#publicPage:not([hidden]),html body #privateChatPage,html body #privateMessages,html body #chatSection #publicPage#publicPage #messages,html body #chatSection #publicPage#publicPage .composer-wrapper{background:#000 !important;background-image:none !important}
+html body #chatSection #publicPage#publicPage .lk-head{background:#000 !important;border-bottom:1px solid #3a1c2a !important}
+html body #chatSection #publicPage#publicPage #messages .message-row .message,html body #chatSection #publicPage#publicPage #messages .message-row.sent .message,html body #chatSection #publicPage#publicPage #messages .message-row.received .message,
+html body #privateMessages .message-row .message{background:#000 !important;background-image:none !important;border:1px solid #3a1c2a !important;box-shadow:none !important}
+html body #chatSection #publicPage#publicPage #messages .quoted-reply-box,html body #privateMessages .quoted-reply-box{background:#0d0d10 !important;border-inline-start:3px solid #a8175a !important}
+html body #chatSection #publicPage#publicPage .send button,html body #chatSection #publicPage#publicPage #sendBtn,html body #privateChatPage .send button{background:#a8175a !important;background-image:none !important}
+html body #chatSection #publicPage#publicPage #messageInput{background:#111114 !important}
