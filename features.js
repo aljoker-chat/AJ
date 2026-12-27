@@ -1032,7 +1032,7 @@ if (privInput) {
       const input = $("privateMessageInput");
       const payload = {
         uid: c.currentUser.uid, name: c.currentName || "عضو", type: "image",
-        imageData, text: input ? input.value.trim() : "", time: Date.now()
+        imageData, text: input ? input.value.trim() : "", time: window.__now ? window.__now() : Date.now()
       };
       if (c.privateReplyTo) payload.replyTo = c.privateReplyTo;
       await push(ref(db, "privateChats/" + c.currentPrivateChat + "/messages"), payload);
@@ -1078,7 +1078,7 @@ if (pubSend) {
       const input = $("messageInput");
       await push(ref(db, "messages"), {
         uid: c.currentUser.uid, name: c.currentName || "عضو", type: "image",
-        imageData, text: input ? input.value.trim() : "", time: Date.now()
+        imageData, text: input ? input.value.trim() : "", time: window.__now ? window.__now() : Date.now()
       });
       if (input) input.value = "";
     } catch (err) {
@@ -1124,7 +1124,7 @@ async function sendMedia(scope, fields) {
   if (fields.text && !checkTextAllowed(fields.text, scope)) throw new Error("التعليق فيه ألفاظ ممنوعة.");
   const c = ctx();
   const base = Object.assign({
-    uid: c.currentUser.uid, name: c.currentName || "عضو", time: Date.now()
+    uid: c.currentUser.uid, name: c.currentName || "عضو", time: window.__now ? window.__now() : Date.now()
   }, fields);
   // نسجّل الميديا الجديدة (روابط Cloudinary بس) في قايمة صور وتسجيلات العضو
   const indexMedia = (kind) => {

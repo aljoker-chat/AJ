@@ -1174,14 +1174,20 @@ function dayLabelOf(ts) {
   if (dayKeyOf(ts) === dayKeyOf(yest.getTime())) return "أمس";
   return d.toLocaleDateString("ar-EG", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
 }
+let clockOffset = 0;
+window.__now = () => Date.now() + clockOffset;
+onValue(ref(db, ".info/serverTimeOffset"), s => { clockOffset = Number(s.val()) || 0; });
 function appendWithDay(container, row, ts) {
-  const key = dayKeyOf(ts);
-  row.dataset.day = key;
-  const last = [...container.querySelectorAll(".message-row[data-day]")].pop();
-  if (!last || last.dataset.day !== key) {
+  const now = window.__now ? window.__now() : Date.now();
+  const t = normalizeTimestamp(ts) || now;
+  const start = new Date(Math.min(t, now)).setHours(0, 0, 0, 0);
+  const lastStart = Math.max(0, ...[...container.querySelectorAll(".message-row[data-day]")].map(r => Number(r.dataset.day) || 0));
+  const wrongClock = t > now + 600000;
+  row.dataset.day = String(wrongClock ? lastStart : start);
+  if (!wrongClock && start > lastStart) {
     const sep = document.createElement("div");
     sep.className = "x-daysep";
-    sep.textContent = dayLabelOf(ts);
+    sep.textContent = dayLabelOf(t);
     sep.style.cssText = "align-self:center;margin:6px 0;padding:3px 12px;font-size:11.5px;border-radius:999px;background:rgba(0,0,0,.45);color:#fff";
     container.appendChild(sep);
   }
@@ -2886,7 +2892,7 @@ async function sendPublicMessage() {
       uid: currentUser.uid,
       name: currentName || "عضو",
       text,
-      time: Date.now()
+      time: window.__now ? window.__now() : Date.now()
     };
     if (publicReplyTo) {
       payload.replyTo = publicReplyTo;
@@ -2929,7 +2935,7 @@ async function sendPrivateMessage() {
       uid: currentUser.uid,
       name: currentName || "عضو",
       text,
-      time: Date.now()
+      time: window.__now ? window.__now() : Date.now()
     };
     if (privateReplyTo) {
       payload.replyTo = privateReplyTo;
@@ -3008,7 +3014,7 @@ if ($("privateImageBtn") && $("privateImageInput")) {
         type: "image",
         imageData,
         text: caption,
-        time: Date.now()
+        time: window.__now ? window.__now() : Date.now()
       };
       if (privateReplyTo) {
         payload.replyTo = privateReplyTo;
@@ -3060,7 +3066,7 @@ if ($("sendBroadcastBtn")) {
           uid: currentUser.uid,
           name: currentName || "عضو",
           text,
-          time: Date.now()
+          time: window.__now ? window.__now() : Date.now()
         });
         await Promise.all([
           update(ref(db, "userChats/" + currentUser.uid + "/" + chatId), {

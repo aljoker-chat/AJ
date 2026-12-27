@@ -1,7 +1,7 @@
 /* بينك غامق على أسود */
 :root{--wa-input-bg:#1c1c22 !important;
   --wa-sent-bg:#a8175a !important;--wa-received-bg:#1b1b20 !important;--wa-accent:#b81d63 !important;--wa-accent-hover:#d02a74 !important;
-  --wa-read-tick:#ff9cc6 !important;--wa-text:#fde4ee !important;--wa-muted:#c79aae !important;--wa-border:rgba(216,45,122,.28) !important}
+  --wa-read-tick:#53bdeb !important;--wa-text:#fde4ee !important;--wa-muted:#c79aae !important;--wa-border:rgba(216,45,122,.28) !important}
 button,.send button{background:#a8175a !important;border-color:#c2286c !important;color:#fff !important}
 .main-tabs{background:#131317 !important}
 .main-tabs button{background:transparent !important;border-color:transparent !important;color:#c79aae !important}
@@ -17,3 +17,16 @@ html body #chatSection #publicPage#publicPage #messages .message-row .message,ht
 html body #privateMessages .message-row .message{background:#000 !important;background-image:none !important;border:1px solid #3a1c2a !important;box-shadow:none !important}
 html body #chatSection #publicPage#publicPage #messages .quoted-reply-box,html body #privateMessages .quoted-reply-box{background:#0d0d10 !important;border-inline-start:3px solid #a8175a !important}
 html body #chatSection #publicPage#publicPage .send button,html body #chatSection #publicPage#publicPage #sendBtn,html body #privateChatPage .send button{background:#a8175a !important;background-image:none !important}
+
+/* رسائل الخاص مضغوطة: النص والوقت بس */
+html body #privateChatPage #privateMessages#privateMessages .message-row{margin:2px 0 !important}
+html body #privateChatPage #privateMessages#privateMessages .message-row .message{display:flex !important;flex-direction:row !important;flex-wrap:wrap;align-items:flex-end;column-gap:8px;width:auto !important;min-width:0 !important;max-width:82% !important;padding:7px 12px !important;border:0 !important;border-radius:20px !important;font-size:15px}
+html body #privateChatPage #privateMessages#privateMessages .message-row.sent .message{background:#000 !important;color:#fff !important;border:1px solid #3a1c2a !important}
+html body #privateChatPage #privateMessages#privateMessages .message-row.received .message{background:#000 !important;color:#fff !important;border:1px solid #3a1c2a !important}
+html body #privateChatPage #privateMessages#privateMessages .message>strong,html body #privateChatPage #privateMessages#privateMessages .message>strong~:not(span:not([class])):not(.message-meta):not(.message-with-text):not(.chat-image):not(.chat-audio):not(audio):not(img):not(video):not(:has(audio,img,video)):not([class*=react]){display:none !important}
+html body #privateChatPage #privateMessages#privateMessages .message>.quoted-reply-box{flex:0 0 100%;margin-bottom:4px !important}
+html body #privateChatPage #privateMessages#privateMessages .message>.message-meta{margin:0 !important;margin-inline-start:auto !important;font-size:11px;opacity:.7}
+
+/* علامة القراءة زرقا */
+html body .message-ticks{color:#aab2c0 !important}
+html body .message-ticks.read,html body .message-ticks.read *{color:#53bdeb !important}

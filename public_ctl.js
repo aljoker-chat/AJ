@@ -90,7 +90,7 @@ async function onMessage(m) {
     localStorage.removeItem("pubAnswer");
     await addPoints(m.uid, qz.points);
     await remove(ref(db, "publicCtl/quiz"));
-    await push(ref(db, "messages"), { uid: me, name: myName, type: "text", time: Date.now(),
+    await push(ref(db, "messages"), { uid: me, name: myName, type: "text", time: window.__now ? window.__now() : Date.now(),
       text: `🎉 ${m.name} جاوب صح وكسب ${qz.points} نقطة!` });
   }
 }
