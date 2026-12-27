@@ -41,13 +41,20 @@ function bell() {
   const txt = el("div", null, "flex:1;min-width:0");
   txt.append(el("strong", info.name || "عضو", "display:block;font-size:17px"), el("small", info.age ? info.age + " سنة" : ""));
   const bt = (t, fn) => { const x = el("button", t, "background:#a8175a;color:#fff;border:0;border-radius:999px;padding:9px 13px;font:inherit"); x.type = "button"; x.onclick = fn; return x; };
-  row.append(pic, txt, bt(store.unread ? "🔔 " + store.unread : "🔔", open)); c.appendChild(row);
+  row.append(pic, txt); c.appendChild(row);
   if (role) {
     const line = el("div", null, "display:flex;justify-content:space-between;align-items:center;margin-top:10px");
     line.append(el("strong", role), bt("📒 السجل", myLog)); c.appendChild(line);
   }
 }
-setInterval(bell, 2000);
+function topBell() {
+  let b = $("notifBell"); const tabs = $("xSetTabs");
+  if (!me || !tabs) { b?.remove(); return; }
+  if (!b) { b = el("button"); b.id = "notifBell"; b.type = "button"; b.onclick = open; tabs.appendChild(b); }
+  const t = store.unread ? "🔔 " + store.unread : "🔔";
+  if (b.textContent !== t) b.textContent = t;
+}
+setInterval(() => { bell(); topBell(); }, 1000);
 
 function sheet(title) {
   $("notifSheet")?.remove();
