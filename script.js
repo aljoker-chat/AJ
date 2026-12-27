@@ -1501,6 +1501,7 @@ function openMessageMenu(x, y, scope, messageId, data, doReply) {
 
   if (!isPrivate && window.__pubItems) items.push(...window.__pubItems(data));
 
+  window.__lastMsg = (data.name || "عضو") + (data.text ? ": «" + String(data.text).slice(0, 80) + "»" : data.type === "image" ? ": (صورة)" : data.type === "audio" ? ": (تسجيل)" : "");
   msgMenuEl.innerHTML = "";
   items.forEach(([label, fn, cls]) => {
     const b = document.createElement("button");

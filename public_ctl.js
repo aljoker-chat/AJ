@@ -209,6 +209,7 @@ function roleTag() {
 function render() {
   clearTimeout(timer);
   window.__noDm = !ADMINS.includes(me) && !isMod && !pubMods[me] && !!ctl.noDm;
+  window.__pubMod = me && pubMods[me] ? me : null;
   badges();
   // المشرف من غير جيميل مربوط: صلاحياته واقفة لحد ما يربط
   const linked = !!auth.currentUser && auth.currentUser.providerData.some(p => p.providerId === "google.com");

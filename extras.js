@@ -2346,7 +2346,6 @@ function renderRoomsList() {
     const pt = $("publicTab");
     if (pt) pt.click();
   });
-  mk("🔒 غرفة الإدارة", "بكلمة سر، ولازم تكون مدعو من الأدمن.", "🔐 دخول", () => enterAdminRoom());
 }
 
 function closeRoom() {
@@ -2477,7 +2476,7 @@ function renderRoomsAdmin() {}
 function buildRoomsAdminCard() {
   const page = $("settingsPage");
   if (!page) return false;
-  if (!$("xRoomsAdmin")) {
+  if (false) {
     const card = cardHtml("xRoomsAdmin",
       '<h4>🔒 غرفة الإدارة (الأدمن)</h4>' +
       '<input id="xArPw" type="text" placeholder="كلمة سر الغرفة">' +
@@ -2631,7 +2630,11 @@ function adminPending() {
   if (isOwner(uid)) {
     const sug = $("sugCount");
     if (sug && !sug.hidden) n += Number(sug.textContent) || 0;
-    n += Object.keys(storyReviewMap || {}).length;
+    let seen = [];
+    try { seen = JSON.parse(localStorage.getItem("seenStories") || "[]"); } catch (_) {}
+    const ids = Object.keys(storyReviewMap || {}), sp = $("settingsPage");
+    if (sp && sp.offsetParent) { try { localStorage.setItem("seenStories", JSON.stringify(ids)); } catch (_) {} seen = ids; }
+    n += ids.filter(k => !seen.includes(k)).length;
   }
   return n;
 }
@@ -3497,19 +3500,20 @@ function buildChatViewer() {
 }
 
 /* ---------- سجل إجراءات المشرفين (الأدمن بس يشوفه) ---------- */
-const MOD_ACTION_RE = /(حظر|فك|كتم|حذف|مسح|تثبيت|إزالة|تغيير|شيل|رفع|ترقية|تنزيل|إرسال|حفظ|تصفير|إلغاء|نشر|تفعيل|إيقاف)/;
+const MOD_ACTION_RE = /(حظر|طرد|فك|كتم|حذف|مسح|تثبيت|إزالة|تغيير|يغير|شيل|رفع|ترقية|تنزيل|تحذير|رفض|مشرف)/;
 document.addEventListener("click", e => {
-  if (!uid || !isStaff(uid)) return;
+  if (!uid || !(isStaff(uid) || window.__pubMod === uid)) return;
   const b = e.target && e.target.closest && e.target.closest("button");
   if (!b) return;
   const label = (b.textContent || "").trim();
   if (!label || !MOD_ACTION_RE.test(label)) return;
   if (b.id === "xModLogRefresh") return;
+  if (b.closest("#xSetTabs, #xSubTabs, #xMeCard, #xModLog")) return;
   const card = b.closest(".set-card");
   const where = card ? ((card.querySelector("h4") || {}).textContent || "").trim() : (b.closest("#messages, #privateMessages, #roomsPage") ? "الشات" : "");
   const inputs = card ? [...card.querySelectorAll("input")].map(i => (i.value || "").trim()).filter(Boolean) : [];
   try {
-    push(ref(db, "modLog"), { by: uid, name: myName(), action: label.slice(0, 60), where: where.slice(0, 60), target: inputs.join(" | ").slice(0, 120), time: Date.now() }).catch(() => {});
+    push(ref(db, "modLog"), { by: uid, name: myName(), action: label.slice(0, 60), where: where.slice(0, 60), target: (b.closest("#msgMenu") && window.__lastMsg ? window.__lastMsg : inputs.join(" | ")).slice(0, 160), time: Date.now(), v: 2 }).catch(() => {});
   } catch (_) {}
 }, true);
 function buildModLogCard() {
@@ -3517,7 +3521,7 @@ function buildModLogCard() {
   const page = $("settingsPage");
   if (!page || !uid || uid !== (ctx().ownerUids || [])[0]) return;
   const card = cardHtml("xModLog",
-    '<h4>📜 سجل المشرفين (الأدمن بس)</h4>' +
+    '<h4>📒 سجلات المشرفين (مراجعة)</h4>' +
     '<div class="mod-actions-row"><button id="xModLogRefresh" type="button" class="set-btn">تحديث السجل</button></div>' +
     '<select id="xModLogWho" class="set-input"><option value="">كل المشرفين</option></select>' +
     '<div id="xModLogOut" style="max-height:420px;overflow-y:auto;font-size:12px"></div>');
@@ -3528,7 +3532,7 @@ function buildModLogCard() {
     try {
       const snap = await get(query(ref(db, "modLog"), orderByKey(), limitToLast(100)));
       const rows = [];
-      snap.forEach(c => rows.push(c.val() || {}));
+      snap.forEach(c => { if ((c.val() || {}).v === 2) rows.push(c.val()); });
       rows.sort((a, b) => (b.time || 0) - (a.time || 0));
       out.innerHTML = "";
       if (!rows.length) { out.textContent = "مفيش إجراءات مسجلة لسه."; return; }
@@ -4011,7 +4015,7 @@ function renderMemberSearch() {
 })();
 
 const SET_GROUPS = {
-  acc: ["setAccount", "xPwdCard", "setModApply", "setSuggest", "setSuggestions", "setGeneral"],
+  acc: ["xMeCard", "setAccount", "xPwdCard", "setModApply", "setSuggest", "setSuggestions", "setGeneral"],
   shop: ["xPointsCard", "xPtsAdmin"],
   priv: ["xPrivCard", "xSoundCard", "setPrivacy", "setSafety"],
   adm: ["xMemberSearch", "xModLog", "xChatViewer", "xDataCard", "xBgAdmin", "xAdAdmin", "xRole", "xGuide", "xRenameCard", "xStoryAdmin", "xRoomsAdmin", "setReports", "setModeration", "xMuteCard", "xPinCard", "setBans", "setLog", "setModApps", "setWords", "setBroadcast", "xAdminCtl"]
@@ -4020,9 +4024,9 @@ const SET_TITLES = { acc: "👤 حسابي", shop: "🪙 المتجر", priv: "�
 let curTab = "acc";
 // تبويبات فرعية جوه الإدارة عشان الصفحة ماتبقاش طويلة
 const ADM_SUBS = [
-  ["gen", "📋 عام", ["xRole", "xGuide", "setReports", "setLog"]],
+  ["gen", "📋 عام", ["xRole", "xGuide", "setReports", "setModeration", "xStoryAdmin", "xModLog"]],
   ["mem", "👥 الأعضاء", ["xMemberSearch", "xRenameCard", "setBans", "xMuteCard", "setModApps"]],
-  ["cnt", "💬 المحتوى", ["xModLog", "xChatViewer", "setModeration", "setWords", "xPinCard", "setBroadcast", "xStoryAdmin", "xRoomsAdmin"]],
+  ["cnt", "💬 المحتوى", ["xChatViewer", "setWords", "xPinCard", "setBroadcast"]],
   ["look", "🎨 المظهر والإعلانات", ["xBgAdmin", "xAdAdmin"]],
   ["sys", "⚙️ النظام", ["xAdminCtl", "xDataCard"]]
 ];
