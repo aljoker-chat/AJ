@@ -79,7 +79,7 @@
     "inLanguage": "ar"
   }
   </script>
-  <script type="module" src="features.js?v=35"></script>
+  <script type="module" src="features.js?v=36"></script>
   <link rel="stylesheet" href="style.css?v=31">
   <meta name="google-site-verification" content="2vhWb3YUkI3L4FQrl-l_XXsPX8RcApIrdKZ4MIaNNPo" />
 
@@ -526,7 +526,7 @@
     }, true);
   </script>
 
-  <script type="module" src="script.js?v=103"></script>
+  <script type="module" src="script.js?v=104"></script>
   <script type="module" src="presence.js?v=1"></script>
   <script type="module" src="calls.js?v=8"></script>
 
@@ -573,7 +573,7 @@
 
   <script src="bot.js?v=6" defer></script>
   <script src="look.js?v=5" defer></script>
-  <script src="stickers.js?v=6" defer></script>
+  <script src="stickers.js?v=7" defer></script>
   <script type="module" src="games.js?v=2"></script>
   <script type="module" src="ttt.js?v=1"></script>
   <script src="bar_menu.js?v=1" defer></script>
@@ -644,5 +644,13 @@
     });
   })();
 </script>
+<style id="onlineWideCards">
+/* المتصلين: كارت بعرض الشاشة بدل المربع */
+html body #onlinePage #onlineUsers{display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:8px!important;width:100%!important}
+html body #onlinePage #onlineUsers .online-user-card{display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:flex-start!important;gap:12px!important;width:100%!important;max-width:none!important;min-width:0!important;height:auto!important;min-height:72px!important;aspect-ratio:auto!important;box-sizing:border-box!important;margin:0!important;padding:10px 12px!important;border-radius:14px!important;text-align:right!important;direction:rtl}
+html body #onlinePage #onlineUsers .online-user-card img.x-av,html body #onlinePage #onlineUsers .online-user-card .x-av{width:52px!important;height:52px!important;flex:0 0 52px!important;margin:0!important}
+html body #onlinePage #onlineUsers .online-user-card .online-name{flex:1!important;min-width:0!important;width:auto!important;text-align:right!important;white-space:normal!important;margin:0!important}
+html body #onlinePage #onlineUsers .online-user-card .online-name small{display:block!important;margin:0!important}
+</style>
 </body>
 </html>
