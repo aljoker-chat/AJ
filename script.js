@@ -2718,8 +2718,17 @@ function renderOnlineUsers(currentUid) {
       (uid === PRIMARY_OWNER
         ? "♠ ALJOKER"
         : data.name || "عضو") +
-      getUserRoleBadge(uid) +
-      (data.age ? " (" + data.age + ")" : "");
+      getUserRoleBadge(uid);
+
+    // سطر السن والنوع تحت الاسم (منفصل عشان زخرفة الاسم ما تأثرش عليه)
+    const genderText = data.gender === "female" ? "👧 بنت" : data.gender === "male" ? "👦 ولد" : "";
+    const meta = document.createElement("small");
+    meta.className = "online-meta";
+    meta.textContent = [genderText, data.age ? data.age + " سنة" : ""].filter(Boolean).join(" • ") || "السن والنوع مش متسجلين";
+    const metaColor = data.gender === "female" ? "#FF7AB8" : data.gender === "male" ? "#5DB8FF" : "#9aa4c0";
+    meta.style.cssText = "display:block;font-size:12px;font-weight:600;line-height:1.5;text-shadow:none;" +
+      "color:" + metaColor + ";-webkit-text-fill-color:" + metaColor;
+    username.appendChild(meta);
 
     row.append(dot, username);
 
