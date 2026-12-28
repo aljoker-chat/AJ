@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
 
   <title>شات الجوكر | دردشة عربية فورية وغرف شات - ALJOKER CHAT</title>
   <meta name="description" content="ALJOKER CHAT (شات الجوكر): شات عربي مجاني، غرف دردشة مباشرة، رسائل خاصة، ومشاركة الصور والتسجيلات الصوتية. ادخل وتكلم الناس دلوقتي.">
@@ -583,5 +583,45 @@
 <link rel="stylesheet" href="pink.css?v=6">
 <script type="module" src="notif.js?v=3"></script>
 <script src="ux.js?v=2"></script>
+<!-- المحادثة على قد الشاشة -->
+<style>
+  #privateChatPage:not([hidden]),
+  #publicPage:not([hidden]):not([style*="display: none"]) {
+    position: fixed !important;
+    top: 0; left: 0; right: 0;
+    bottom: var(--x-nav-h, 0px);
+    margin: 0 auto !important;
+    max-width: 720px !important;
+    z-index: 40;
+    display: flex !important;
+    flex-direction: column;
+    gap: 6px;
+    padding: 6px !important;
+    overflow: hidden;
+    background-color: var(--wa-bg);
+  }
+  #privateChatPage > *, #publicPage > * { flex-shrink: 0; }
+  #privateChatPage .private-top-bar { position: relative; z-index: 30; }
+  #privateChatPage > #privateMessagesContainer,
+  #publicPage > #messages {
+    flex: 1 1 0 !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    margin: 0 !important;
+    overflow-y: auto;
+  }
+</style>
+<script>
+  (function () {
+    function fit() {
+      var nav = document.getElementById('xNav');
+      var h = nav ? nav.offsetHeight : 0;
+      document.documentElement.style.setProperty('--x-nav-h', h + 'px');
+    }
+    window.addEventListener('resize', fit);
+    document.addEventListener('click', function () { setTimeout(fit, 100); });
+    setInterval(fit, 1000);
+  })();
+</script>
 </body>
 </html>
