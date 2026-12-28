@@ -1446,13 +1446,26 @@ async function checkImageAllowed(source, scope) {
   } finally { if (objUrl) URL.revokeObjectURL(objUrl); }
 }
 window.__jokerCheckImage = (file, scope) => checkImageAllowed(file, scope || "private");
-// إرسال ملصق للغرفة العامة: نفس فحوصات الصور (كتم + منع الصور المخلة)
-window.__jokerSticker = async (dataUrl, blob) => {
+// إرسال ملصق للعام أو الخاص: نفس فحوصات الصور (كتم + قفل الوسائط + منع الصور المخلة)
+window.__jokerSticker = async (dataUrl, blob, scope = "public") => {
   const c = ctx();
   if (!c.currentUser) return "سجّل دخول الأول.";
   if (c.isMutedNow && (await c.isMutedNow(c.currentUser.uid))) return "أنت مكتوم حالياً.";
-  if (!(await checkImageAllowed(blob || { url: dataUrl }, "public"))) return "الصورة دي مش مسموحة.";
-  await sendMedia("public", { type: "image", imageData: dataUrl, text: "" });
+  const chat = c.currentPrivateChat;
+  if (scope === "private") {
+    if (!chat || !c.currentPrivateOtherUid) return "افتح المحادثة الأول.";
+    // لو الخاص أو الوسائط مقفولين، السبب بيظهر في المحادثة نفسها
+    if (!(await (c.canSendPrivateMedia || c.canSendPrivateMessage)(c.currentUser.uid, c.currentPrivateOtherUid))) return "مش مسموح تبعت ملصقات في المحادثة دي دلوقتي.";
+  }
+  if (!(await checkImageAllowed(blob || { url: dataUrl }, scope))) return "الصورة دي مش مسموحة.";
+  // ملصقات الاستوديو تترفع على Cloudinary بدل ما تتخزن في Firebase
+  let data = dataUrl;
+  if (data.startsWith("data:") && window.__toCloud) {
+    data = await window.__toCloud(data);
+    if (data.startsWith("https://")) data += "#sk";
+  }
+  if (scope === "private" && ctx().currentPrivateChat !== chat) return "غيّرت المحادثة قبل ما الملصق يتبعت.";
+  await sendMedia(scope, { type: "image", imageData: data, text: "" });
   return "";
 };
 
