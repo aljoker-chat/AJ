@@ -610,6 +610,7 @@
     margin: 0 !important;
     overflow-y: auto;
   }
+  #privateChatPage:not([hidden]) { bottom: 0 !important; z-index: 55; }
 </style>
 <script>
   (function () {
@@ -621,6 +622,26 @@
     window.addEventListener('resize', fit);
     document.addEventListener('click', function () { setTimeout(fit, 100); });
     setInterval(fit, 1000);
+  })();
+</script>
+<script>
+  /* تفضل على آخر رسالة لما الكيبورد يفتح */
+  (function () {
+    [['privateMessagesContainer', 'privateMessageInput'], ['messages', 'messageInput']].forEach(function (ids) {
+      var box = document.getElementById(ids[0]);
+      var input = document.getElementById(ids[1]);
+      if (!box || !window.ResizeObserver) return;
+      var stick = true;
+      function down() { if (stick) box.scrollTop = box.scrollHeight; }
+      box.addEventListener('scroll', function () {
+        stick = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
+      });
+      new ResizeObserver(down).observe(box);
+      if (input) input.addEventListener('focus', function () {
+        stick = true;
+        setTimeout(down, 350);
+      });
+    });
   })();
 </script>
 </body>
