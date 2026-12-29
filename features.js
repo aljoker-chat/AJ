@@ -1032,7 +1032,7 @@ if (privInput) {
       const input = $("privateMessageInput");
       const payload = {
         uid: c.currentUser.uid, name: c.currentName || "عضو", type: "image",
-        imageData, text: input ? input.value.trim() : "", time: window.__now ? window.__now() : Date.now()
+        imageData, to: c.currentPrivateOtherUid, text: input ? input.value.trim() : "", time: window.__now ? window.__now() : Date.now()
       };
       if (c.privateReplyTo) payload.replyTo = c.privateReplyTo;
       await push(ref(db, "privateChats/" + c.currentPrivateChat + "/messages"), payload);
@@ -1136,6 +1136,7 @@ async function sendMedia(scope, fields) {
   // ميديا العام مش بتتسجل في صفحة العضو
   if (scope === "private") {
     const other = c.currentPrivateOtherUid;
+    if (base.imageData) base.to = other;
     if (c.privateReplyTo) base.replyTo = c.privateReplyTo;
     await push(ref(db, "privateChats/" + c.currentPrivateChat + "/messages"), base);
     await Promise.all([
@@ -1411,6 +1412,14 @@ async function autoReport(scope, reason, key, extra) {
 // source: ملف صورة (File) أو { url } لرابط GIF
 async function checkImageAllowed(source, scope) {
   const u = auth.currentUser;
+  if (scope === "private" && u) {
+    const other = ctx().currentPrivateOtherUid;
+    const ages = await Promise.all([u.uid, other].map(id => id ? get(ref(db, "publicProfiles/" + id + "/age")).then(s => s.val()).catch(() => null) : null));
+    if (ages.some(a => a !== null && Number(a) < 18)) {
+      voiceNotice(scope, "الصور في الخاص مقفولة لأي حساب أقل من 18 سنة.");
+      return false;
+    }
+  }
   if (u && isOwner(u.uid)) return true;
   const isUrl = !(source instanceof Blob);
   let objUrl = null;
@@ -1426,15 +1435,15 @@ async function checkImageAllowed(source, scope) {
       if (isUrl) img = await loadImg(source.url, true);
       else { objUrl = URL.createObjectURL(source); img = await loadImg(objUrl, false); }
     } catch (_) {
-      voiceNotice(scope, isUrl ? "الرابط ده مش قابل للفحص، استخدم رابط من Giphy أو ارفع الصورة." : "");
-      return !isUrl;
+      voiceNotice(scope, isUrl ? "الرابط ده مش قابل للفحص، استخدم رابط من Giphy أو ارفع الصورة." : "تعذر فحص الصورة، جرّب صورة تانية.");
+      return false;
     }
     let p;
     try { p = await scanImage(img); }
     catch (err) {
       console.warn("فحص الصور مش متاح:", err);
-      voiceNotice(scope, "");
-      return !isUrl;
+      voiceNotice(scope, "تعذر فحص الصورة دلوقتي، جرّب تاني بعد شوية.");
+      return false;
     }
     if (isBadScan(p)) {
       voiceNotice(scope, "🚫 الصورة دي اتمنعت لأنها غير لائقة.");

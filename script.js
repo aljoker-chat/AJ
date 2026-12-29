@@ -1102,14 +1102,14 @@ function hasRealMessageContent(msg) {
     }
     #imageLightbox[hidden] { display: none !important; }
     #imageLightbox #lightboxImg {
-      width: auto !important;
-      height: auto !important;
+      width: 100vw !important;
+      height: 100dvh !important;
       max-width: 100vw !important;
       max-height: 100dvh !important;
       object-fit: contain !important;
       margin: 0 !important;
-      transform: none !important;
     }
+    #imageLightbox #closeLightboxBtn { position: fixed; top: 14px; left: 14px; z-index: 100002; }
   `;
   document.head.appendChild(st);
 })();
@@ -3022,6 +3022,7 @@ if ($("privateImageBtn") && $("privateImageInput")) {
         name: currentName || "عضو",
         type: "image",
         imageData,
+        to: currentPrivateOtherUid,
         text: caption,
         time: window.__now ? window.__now() : Date.now()
       };

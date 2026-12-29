@@ -1804,27 +1804,49 @@ function renderStories() {
   add.type = "button";
   add.onclick = openStoryComposer;
   bar.appendChild(add);
-  const now = Date.now();
-  // مربع واحد لكل شخص، وقصصه بتتعرض ورا بعض من الأقدم للأحدث
+  // دايرة واحدة لكل شخص
+  storyGroups().forEach(items => {
+    const last = items[items.length - 1][1];
+    const b = el("button", "x-story");
+    b.type = "button";
+    const ring = el("span", "x-ring");
+    ring.appendChild(storyAvatar(last, 58));
+    b.append(ring, el("span", "x-story-name", last.name || "عضو"));
+    b.onclick = () => openStoryPlayer(items[0][0]);
+    bar.appendChild(b);
+  });
+}
+// الأشخاص بترتيب الأحدث، وقصص كل شخص من الأقدم للأحدث
+function storyGroups() {
   const groups = new Map();
   activeStoryList().forEach(([sid, s]) => {
     const key = storyKey(s) || sid;
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push([sid, s]);
   });
-  Array.from(groups.values())
-    .sort((a, b) => (b[b.length - 1][1].createdAt || 0) - (a[a.length - 1][1].createdAt || 0))
-    .forEach(items => {
-      const [firstId, first] = items[0];
-      const last = items[items.length - 1][1];
-      const icon = last.type === "text" ? "📝 " : last.type === "video" ? "🎬 " : "🖼️ ";
-      const count = items.length > 1 ? " (" + items.length + ")" : "";
-      const b = el("button", "", icon + (last.name || "عضو") + count);
-      b.type = "button";
-      b.onclick = () => openStory(first, firstId);
-      bar.appendChild(b);
-    });
+  return Array.from(groups.values())
+    .sort((a, b) => (b[b.length - 1][1].createdAt || 0) - (a[a.length - 1][1].createdAt || 0));
 }
+function storyAvatar(s, size) {
+  const av = el("span", "");
+  av.style.cssText = "width:" + size + "px;height:" + size + "px;border-radius:50%;overflow:hidden;background:#2b3552;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;flex-shrink:0";
+  const pf = (profiles()[s.uid] || {}).photo;
+  if (typeof pf === "string" && /^(data:image\/|https:\/\/)/.test(pf)) {
+    const im = document.createElement("img");
+    im.src = pf; im.alt = ""; im.style.cssText = "width:100%;height:100%;object-fit:cover";
+    av.appendChild(im);
+  } else av.textContent = String(s.name || "ع").charAt(0);
+  return av;
+}
+(function storyBarStyle() {
+  const st = document.createElement("style");
+  st.textContent = "#xStories{gap:12px;align-items:flex-start}" +
+    "#xStories button.x-story{display:flex;flex-direction:column;align-items:center;gap:5px;width:72px;padding:0;border:none;background:none}" +
+    "#xStories .x-ring{display:block;padding:3px;border-radius:50%;background:linear-gradient(45deg,#f97316,#ec4899,#6366f1)}" +
+    "#xStories .x-story-name{width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:12px}" +
+    "#xStories button.x-story-add{width:64px;height:64px;border-radius:50%;padding:0}";
+  document.head.appendChild(st);
+})();
 
 const REACT_SET = ["👏", "🔥", "😢", "😮", "😂", "❤️"];
 let playerOv = null;
@@ -1851,16 +1873,15 @@ function openStory(s, id) { openStoryPlayer(id); }
 
 function openStoryPlayer(startId) {
   closePlayer();
-  const startKey = storyKey(storiesMap[startId] || {});
-  const list = activeStoryList().filter(p => storyKey(p[1]) === startKey);
+  const list = storyGroups().flat();   // كل الأشخاص ورا بعض
   if (!list.length) return;
   let idx = Math.max(0, list.findIndex(p => p[0] === startId));
-  let paused = false, elapsed = 0, dur = 6000, curVideo = null;
+  let loading = false, held = false, paused = false, elapsed = 0, dur = 6000, curVideo = null;
   const btnCss = "background:none;border:none;color:#fff;font-size:18px;cursor:pointer;padding:4px 6px";
 
   const ov = el("div", "");
   ov.id = "xPlayer";
-  ov.style.cssText = "position:fixed;inset:0;z-index:100001;background:#000;display:flex;flex-direction:column;color:#fff";
+  ov.style.cssText = "position:fixed;inset:0;z-index:100001;background:linear-gradient(160deg,#111a33,#2e2a78);display:flex;flex-direction:column;color:#fff";
   const prog = el("div", "");
   prog.style.cssText = "display:flex;gap:4px;padding:10px 12px 0";
   const head = el("div", "");
@@ -1900,39 +1921,37 @@ function openStoryPlayer(startId) {
   document.body.appendChild(ov);
   playerOv = ov;
 
-  const fills = [];
-  list.forEach(() => {
-    const seg = el("div", "");
-    seg.style.cssText = "flex:1;height:3px;background:rgba(255,255,255,.3);border-radius:2px;overflow:hidden";
-    const f = el("div", "");
-    f.style.cssText = "height:100%;width:0%;background:#fff";
-    seg.appendChild(f);
-    prog.appendChild(seg);
-    fills.push(f);
-  });
+  let fills = [], mineIdx = 0;
   const paintBars = () => fills.forEach((f, i) => {
-    f.style.width = (i < idx ? 100 : i === idx ? Math.min(100, elapsed / dur * 100) : 0) + "%";
+    f.style.width = (i < mineIdx ? 100 : i === mineIdx ? Math.min(100, elapsed / dur * 100) : 0) + "%";
   });
+  const buildBars = () => {
+    const key = storyKey(list[idx][1]);
+    const own = list.filter(p => storyKey(p[1]) === key);
+    mineIdx = own.indexOf(list[idx]);
+    prog.innerHTML = "";
+    fills = own.map(() => {
+      const seg = el("div", "");
+      seg.style.cssText = "flex:1;height:3px;background:rgba(255,255,255,.3);border-radius:2px;overflow:hidden";
+      const f = el("div", "");
+      f.style.cssText = "height:100%;width:0%;background:#fff";
+      seg.appendChild(f);
+      prog.appendChild(seg);
+      return f;
+    });
+  };
   const next = () => { if (idx + 1 >= list.length) closePlayer(); else show(idx + 1); };
   const prev = () => show(Math.max(0, idx - 1));
 
   function show(i) {
     idx = i;
     const sid = list[idx][0], s = list[idx][1];
-    elapsed = 0; dur = 6000; curVideo = null; paused = false;
+    elapsed = 0; dur = 6000; curVideo = null; paused = false; loading = false;
     stage.innerHTML = ""; foot.innerHTML = ""; head.innerHTML = "";
+    buildBars();
 
     // الرأس: صورة + اسم + وقت + أزرار
-    const pf = (profiles()[s.uid] || {}).photo;
-    const av = el("div", "");
-    av.style.cssText = "width:40px;height:40px;border-radius:50%;overflow:hidden;background:#2b3552;display:flex;align-items:center;justify-content:center;font-weight:700;flex-shrink:0";
-    if (typeof pf === "string" && pf.indexOf("data:image/") === 0) {
-      const im = document.createElement("img");
-      im.src = pf; im.style.cssText = "width:100%;height:100%;object-fit:cover";
-      av.appendChild(im);
-    } else {
-      av.textContent = String(s.name || "ع").charAt(0);
-    }
+    const av = storyAvatar(s, 42);
     const info = el("div", "");
     info.style.cssText = "flex:1;min-width:0;text-align:right";
     const nm = el("div", "", s.name || "عضو");
@@ -1971,19 +1990,9 @@ function openStoryPlayer(startId) {
     closeB.type = "button"; closeB.style.cssText = btnCss;
     closeB.onclick = closePlayer;
     head.append(av, info, pauseB, repB, closeB);
-    if (uid && s.uid === uid) {
-      const del = el("button", "", "🗑");
-      del.type = "button"; del.style.cssText = btnCss;
-      del.onclick = async () => {
-        if (!confirm("تحذف الاستوري بتاعتك؟")) return;
-        try { await remove(ref(db, "stories/" + sid)); closePlayer(); toast("اتحذفت الاستوري"); }
-        catch (err) { toast("تعذر الحذف: " + err.message); }
-      };
-      head.append(del);
-    }
-
     // الميديا بتتحمّل وقت فتح القصة بس (مش مع قايمة القصص)
     if (s.type !== "text" && !s.media) {
+      loading = true;
       const ld = el("div", "", s.hasMedia && !s.mediaTried ? "جاري تحميل القصة..." : "تعذر تحميل القصة.");
       ld.style.cssText = "opacity:.8;font-size:15px";
       stage.appendChild(ld);
@@ -2022,10 +2031,16 @@ function openStoryPlayer(startId) {
       cap.style.cssText = "position:absolute;bottom:12px;left:12px;right:12px;text-align:center;background:rgba(0,0,0,.45);padding:8px;border-radius:10px";
       stage.appendChild(cap);
     }
-    stage.onclick = () => {
-      paused = !paused;
-      pauseB.textContent = paused ? "▶" : "⏸";
-      if (curVideo) { if (paused) curVideo.pause(); else curVideo.play().catch(() => {}); }
+    // لمسة شمال = اللي بعدها، يمين = اللي قبلها، ضغطة مطوّلة = وقّف
+    let downAt = 0;
+    stage.style.touchAction = "none";
+    stage.style.userSelect = "none";
+    stage.oncontextmenu = e => e.preventDefault();
+    stage.onpointerdown = () => { downAt = Date.now(); held = true; if (curVideo) curVideo.pause(); };
+    stage.onpointerup = stage.onpointercancel = e => {
+      held = false;
+      if (curVideo && !paused) curVideo.play().catch(() => {});
+      if (e.type === "pointerup" && Date.now() - downAt < 300) { if (e.clientX < window.innerWidth / 2) next(); else prev(); }
     };
 
     // الأسفل
@@ -2080,6 +2095,8 @@ function openStoryPlayer(startId) {
       };
       inp.addEventListener("keydown", e => { if (e.key === "Enter") sendReply(); });
       inp.addEventListener("click", e => e.stopPropagation());
+      inp.addEventListener("focus", () => { paused = true; if (curVideo) curVideo.pause(); });
+      inp.addEventListener("blur", () => { paused = false; if (curVideo) curVideo.play().catch(() => {}); });
       const sb = el("button", "", "➤");
       sb.type = "button"; sb.style.cssText = btnCss + ";font-size:20px";
       sb.onclick = e => { e.stopPropagation(); sendReply(); };
@@ -2110,14 +2127,24 @@ function openStoryPlayer(startId) {
             "💬 الردود (" + reps.length + "):\n" + (reps.join("\n") || "مفيش ردود");
         } catch (err) { out.textContent = "تعذر التحميل: " + err.message; }
       };
-      foot.append(bt, out);
+      const del = el("button", "", "🗑 حذف القصة");
+      del.type = "button";
+      del.style.cssText = "margin-top:14px;background:none;border:1px solid #f87171;color:#f87171;padding:8px 18px;border-radius:14px;font-size:13px";
+      del.onclick = async () => {
+        paused = true;
+        if (!confirm("تحذف الاستوري بتاعتك؟")) { paused = false; return; }
+        try { await remove(ref(db, "stories/" + sid)); closePlayer(); toast("اتحذفت الاستوري"); }
+        catch (err) { toast("تعذر الحذف: " + err.message); }
+      };
+      bt.addEventListener("click", () => { paused = true; if (curVideo) curVideo.pause(); });
+      foot.append(bt, out, del);
     }
     paintBars();
   }
 
   show(idx);
   playerTick = setInterval(() => {
-    if (paused || !playerOv) return;
+    if (paused || held || loading || !playerOv) return;
     if (curVideo) elapsed = curVideo.currentTime * 1000;
     else elapsed += 100;
     paintBars();
@@ -2941,6 +2968,7 @@ function buildConvTools() {
     const chat = ctx().currentPrivateChat;
     if (!f || !chat) return;
     try {
+      if (!(window.__jokerCheckImage && await window.__jokerCheckImage(f, "public"))) { toast("الصورة دي متنفعش أو تعذر فحصها"); return; }
       const data = await shrinkImage(f);
       localStorage.setItem("aljoker_cbg_" + chat, data);
       applyConvBg();
