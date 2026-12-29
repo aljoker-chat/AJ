@@ -336,10 +336,13 @@
       word-break: break-word;
     }
   </style>
-  <link rel="stylesheet" href="theme.css?v=1">
+  
   <script type="module" src="extras.js?v=100"></script>
   <script type="module" src="music_bio.js?v=1"></script>
 
+  <link rel="preload" as="image" href="login-bg.jpg" fetchpriority="high">
+  <link rel="stylesheet" href="theme.css?v=1">
+  <link rel="stylesheet" href="pink.css?v=6">
 </head>
 <body>
 
@@ -363,7 +366,7 @@
       <h2>أهلاً بيك في شات الجوكر وعالم الجوكر 🃏</h2>
       <input id="name" type="text" placeholder="اكتب اسمك" autocomplete="username">
       <input id="age" type="number" placeholder="اكتب عمرك" min="10" max="120">
-      <select id="gender">
+      <select id="gender" aria-label="النوع">
         <option value="">اختر النوع (ذكر / أنثى)</option>
         <option value="male">ذكر</option>
         <option value="female">أنثى</option>
@@ -580,7 +583,7 @@
 <script src="viewer.js?v=2"></script>
 <script type="module" src="rooms.js?v=4"></script>
 <script type="module" src="public_ctl.js?v=15"></script>
-<link rel="stylesheet" href="pink.css?v=6">
+
 <script type="module" src="notif.js?v=3"></script>
 <script src="ux.js?v=2"></script>
 <!-- المحادثة على قد الشاشة -->
