@@ -183,9 +183,25 @@ async function banUser(input, reason, durMs) {
 async function unbanRecord(rec) {
   const u = auth.currentUser;
   if (!u || !isStaff(u.uid)) throw new Error("ليس لديك صلاحية فك الحظر.");
-  if (rec.name) await remove(ref(db, "nameBans/" + keyOf(rec.name)));
-  if (rec.deviceId) await remove(ref(db, "deviceBans/" + rec.deviceId));
-  if (rec.uid) await remove(ref(db, "siteBans/" + rec.uid));
+  // امسح كل سجلات الحظر المرتبطة بالعضو: بالحساب أو الاسم أو الجهاز
+  const [ns, ds] = await Promise.all([get(ref(db, "nameBans")), get(ref(db, "deviceBans"))]);
+  const names = ns.val() || {}, devs = ds.val() || {};
+  const prof = profiles()[rec.uid] || {};
+  const uids = new Set([rec.uid].filter(Boolean));
+  const nameKeys = new Set([rec.name, prof.name].filter(Boolean).map(keyOf));
+  const devIds = new Set([rec.deviceId, prof.deviceId].filter(Boolean));
+  Object.entries(names).concat(Object.entries(devs)).forEach(([, x]) => {
+    if (x && ((x.uid && uids.has(x.uid)) || (x.deviceId && devIds.has(x.deviceId)))) {
+      if (x.uid) uids.add(x.uid);
+      if (x.deviceId) devIds.add(x.deviceId);
+    }
+  });
+  const hit = x => x && (uids.has(x.uid) || devIds.has(x.deviceId));
+  Object.entries(names).forEach(([k, x]) => { if (hit(x)) nameKeys.add(k); });
+  Object.entries(devs).forEach(([k, x]) => { if (hit(x)) devIds.add(k); });
+  for (const k of nameKeys) if (names[k]) await remove(ref(db, "nameBans/" + k));
+  for (const k of devIds) if (devs[k]) await remove(ref(db, "deviceBans/" + k));
+  for (const id of uids) await remove(ref(db, "siteBans/" + id));
   await logAction("فك حظر", rec.name, "");
 }
 
