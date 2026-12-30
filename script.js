@@ -2310,6 +2310,7 @@ if ($("saveProfileBtn")) {
         name: name,
         age: age,
         gender: gender || "",
+        guest: !!($("guestChk") && $("guestChk").checked),
         online: true,
         lastSeen: serverTimestamp()
       });
@@ -3128,6 +3129,7 @@ if ($("clearPublicChatBtn")) {
 
 if ($("logoutBtn")) {
   $("logoutBtn").onclick = async () => {
+    if (currentUser && await leaveAsGuest()) return;
     try {
       if (currentUser) {
         await update(ref(db, "publicProfiles/" + currentUser.uid), {
@@ -3315,3 +3317,53 @@ window.__jokerCtx = () => ({
   getOtherUnread: () => Object.keys(unreadCountBySender).reduce((n, u) => (u === currentPrivateOtherUid ? n : n + (Number(unreadCountBySender[u]) || 0)), 0),
   privateReplyTo, buildMessageElement, isMutedNow, canSendPrivateMessage, canSendPrivateMedia, showPrivateStatus, clearReply, getChatId
 });
+
+// ===== الدخول المؤقت (زائر) =====
+const GUEST_DAYS = 3;
+const quiet = p => p.catch(() => {});
+async function removeContent(uids) {
+  const [st, ms] = await Promise.all([get(ref(db, "stories")), get(ref(db, "messages"))]);
+  for (const [id, x] of Object.entries(st.val() || {}))
+    if (x && uids.has(x.uid)) await quiet(remove(ref(db, "stories/" + id)));
+  for (const [id, x] of Object.entries(ms.val() || {}))
+    if (x && uids.has(x.uid)) await quiet(remove(ref(db, "messages/" + id)));
+}
+// الزائر بيدوس خروج: نمسح بياناته وحسابه
+async function leaveAsGuest() {
+  const user = currentUser, uid = user.uid;
+  const g = await get(ref(db, "publicProfiles/" + uid + "/guest")).catch(() => null);
+  if (!g || g.val() !== true) return false;
+  if (!confirm("إنت داخل كزائر: لو خرجت بياناتك هتتمسح. تخرج؟")) return true;
+  await quiet(removeContent(new Set([uid])));
+  // ما يتكتبش أي حاجة باسمه بعد المسح
+  for (const path of ["publicProfiles/", "publicPresence/"]) await quiet(onDisconnect(ref(db, path + uid)).cancel());
+  const chats = await get(ref(db, "userChats/" + uid)).catch(() => null);
+  for (const id of Object.keys((chats && chats.val()) || {})) await quiet(remove(ref(db, "userChats/" + uid + "/" + id)));
+  for (const path of ["wallet/", "profileMusic/", "userMedia/", "publicSenders/", "publicPresence/", "privateUsers/", "publicProfiles/"])
+    await quiet(remove(ref(db, path + uid)));
+  try { await user.delete(); } catch (_) { await quiet(signOut(auth)); }
+  location.reload();
+  return true;
+}
+// بيشتغل عند صاحب الموقع بس، مرة في اليوم: يمسح الزوار الغايبين
+async function sweepGuests() {
+  if (Date.now() - Number(localStorage.getItem("guestSweep") || 0) < 86400000) return;
+  const [all, bans] = await Promise.all([get(ref(db, "publicProfiles")), get(ref(db, "siteBans"))]);
+  const limit = Date.now() - GUEST_DAYS * 86400000, banned = bans.val() || {};
+  const old = Object.entries(all.val() || {}).filter(([id, p]) =>
+    p && p.guest === true && !banned[id] && !isOwner(id) && typeof p.lastSeen === "number" && p.lastSeen < limit);
+  if (old.length) await quiet(removeContent(new Set(old.map(x => x[0]))));
+  for (const [id] of old) {
+    for (const path of ["wallet/", "publicProfiles/"]) await quiet(remove(ref(db, path + id)));
+  }
+  localStorage.setItem("guestSweep", String(Date.now()));
+}
+(function guestBox() {
+  const pw = $("password");
+  if (!pw) return;
+  const l = document.createElement("label");
+  l.style.cssText = "display:flex;gap:8px;align-items:center;justify-content:center;font-size:13px;margin:6px 0";
+  l.innerHTML = '<input type="checkbox" id="guestChk" style="width:auto;height:auto;min-height:0;margin:0"> دخول مؤقت (زائر): بياناتي تتمسح لما أخرج أو بعد 3 أيام غياب';
+  pw.insertAdjacentElement("afterend", l);
+})();
+setTimeout(() => { if (currentUser && isOwner(currentUser.uid)) quiet(sweepGuests()); }, 20000);
