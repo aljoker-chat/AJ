@@ -1,10 +1,10 @@
-// موسيقى البايو: العضو يرفع مقطع قصير (لحد 30 ثانية) يظهر في بروفايله
+// موسيقى البايو: العضو يرفع مقطع قصير (لحد دقيقة و 1 ميجا، ويترفع على Cloudinary) يظهر في بروفايله
 import { getApp, getApps } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-app.js";
 import { getAuth } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-auth.js";
 import { getDatabase, ref, get, set, remove } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-database.js";
 
-const MAX_BYTES = 250000;   // حجم الملف الأصلي
-const MAX_SEC = 30.5;
+const MAX_BYTES = 1048576;   // حجم الملف الأصلي
+const MAX_SEC = 60.5;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 (async () => {
@@ -62,6 +62,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       if (src) {
         const a = document.createElement("audio");
         a.controls = true;
+        a.preload = "none";   // ما يتحمّلش غير لما حد يشغّله
         a.src = src;
         box.appendChild(a);
       } else if (target !== myUid) {
@@ -91,7 +92,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
           row.appendChild(del);
         }
         const note = document.createElement("small");
-        note.textContent = "لحد 30 ثانية، وحجم الملف لحد 250 كيلو.";
+        note.textContent = "لحد دقيقة، وحجم الملف لحد 1 ميجا.";
         box.append(row, note);
       }
     };
@@ -100,20 +101,21 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 
   function upload(file, done) {
     if (!file) return;
-    if (file.size > MAX_BYTES) return alert("الملف كبير. اختار مقطع أصغر (حوالي 250 كيلو).");
+    if (file.size > MAX_BYTES) return alert("الملف كبير. الحد 1 ميجا.");
     const url = URL.createObjectURL(file);
     const probe = new Audio(url);
     probe.onloadedmetadata = () => {
-      if (probe.duration > MAX_SEC) { URL.revokeObjectURL(url); return alert("المقطع أطول من 30 ثانية."); }
-      const reader = new FileReader();
-      reader.onload = async () => {
+      if (probe.duration > MAX_SEC) { URL.revokeObjectURL(url); return alert("المقطع أطول من دقيقة."); }
+      URL.revokeObjectURL(url);
+      (async () => {
         try {
-          await set(ref(db, `profileMusic/${myUid}`), reader.result);
-          URL.revokeObjectURL(url);
+          if (!window.__toCloud) throw new Error("استنى ثانية وجرّب تاني");
+          const link = await window.__toCloud(file);
+          await set(ref(db, `profileMusic/${myUid}`), link);
           done();
+          alert("اترفع المقطع ✅");
         } catch (e) { alert("تعذر الرفع: " + e.message); }
-      };
-      reader.readAsDataURL(file);
+      })();
     };
     probe.onerror = () => { URL.revokeObjectURL(url); alert("الملف ده مش صوت مدعوم."); };
   }
