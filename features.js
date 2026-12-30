@@ -1356,7 +1356,7 @@ attachGifLink(document.querySelector("#privateChatPage .send"), "private");
 /* ---------- فحص الصور (منع الصور الجنسية) ---------- */
 // بيتم الفحص جوه متصفح المرسل قبل الإرسال (نموذج NSFWJS على TensorFlow.js)
 const TFJS_URL = "https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js";
-const NSFW_MODEL_URL = "https://cdn.jsdelivr.net/gh/infinitered/nsfwjs@master/example/nsfw_demo/public/quant_nsfw_mobilenet/model.json";
+const NSFW_MODEL_URL = "https://cdn.jsdelivr.net/gh/infinitered/nsfwjs@master/models/mobilenet_v2/model.json";
 const NSFW_CACHE = "indexeddb://aljoker-nsfw-v1";
 const TRUSTED_GIF_HOSTS = /(^|\.)(giphy\.com|tenor\.com|tenor\.co)$/;
 let nsfwModelP = null;
