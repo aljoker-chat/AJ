@@ -1376,7 +1376,15 @@ function loadNsfwModel() {
     nsfwModelP = (async () => {
       await loadTfScript();
       try { return await tf.loadLayersModel(NSFW_CACHE); } catch (_) {}
-      const m = await tf.loadLayersModel(NSFW_MODEL_URL);
+      // لو رابط الموديل وقع، جرّب اللي بعده
+      const urls = [NSFW_MODEL_URL,
+        "https://nsfwjs.com/quant_nsfw_mobilenet/model.json",
+        "https://cdn.jsdelivr.net/gh/infinitered/nsfwjs@v2.4.2/example/nsfw_demo/public/quant_nsfw_mobilenet/model.json"];
+      let m = null, lastErr = null;
+      for (const url of urls) {
+        try { m = await tf.loadLayersModel(url); break; } catch (e) { lastErr = e; }
+      }
+      if (!m) throw lastErr;
       try { await m.save(NSFW_CACHE); } catch (_) {}
       return m;
     })().catch(e => { nsfwModelP = null; throw e; });
@@ -1428,14 +1436,6 @@ async function autoReport(scope, reason, key, extra) {
 // source: ملف صورة (File) أو { url } لرابط GIF
 async function checkImageAllowed(source, scope) {
   const u = auth.currentUser;
-  if (scope === "private" && u) {
-    const other = ctx().currentPrivateOtherUid;
-    const ages = await Promise.all([u.uid, other].map(id => id ? get(ref(db, "publicProfiles/" + id + "/age")).then(s => s.val()).catch(() => null) : null));
-    if (ages.some(a => a !== null && Number(a) < 18)) {
-      voiceNotice(scope, "الصور في الخاص مقفولة لأي حساب أقل من 18 سنة.");
-      return false;
-    }
-  }
   if (u && isOwner(u.uid)) return true;
   const isUrl = !(source instanceof Blob);
   let objUrl = null;
