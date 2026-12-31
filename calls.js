@@ -72,7 +72,7 @@ function end(msg) {
 }
 
 async function connect(c, mine, theirs) {
-  c.stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  c.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } });
   if (call !== c) { c.stream.getTracks().forEach(t => t.stop()); throw new Error("ended"); }
   const pc = c.pc = new RTCPeerConnection(ICE);
   c.stream.getTracks().forEach(t => pc.addTrack(t, c.stream));
