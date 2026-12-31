@@ -1746,3 +1746,62 @@ onAuthStateChanged(auth, user => {
     if (s.exists()) showRename(user.uid, s.val()); else closeRename();
   }, () => {});
 });
+
+/* ---------- استكمال السن والنوع ---------- */
+let infoBox = null, stopInfo = null;
+function closeInfo() { if (infoBox) infoBox.remove(); infoBox = null; }
+
+function showInfo(uid, data) {
+  if (infoBox) return;
+  infoBox = el("div");
+  infoBox.style.cssText = "position:fixed;inset:0;z-index:99999;background:rgba(5,8,22,.96);display:flex;align-items:center;justify-content:center;padding:20px";
+  const card = el("div");
+  card.dir = "rtl";
+  card.style.cssText = "width:100%;max-width:340px;background:#121a36;color:#fff;border-radius:16px;padding:20px;text-align:center";
+  const css = "width:100%;box-sizing:border-box;margin:8px 0;padding:12px;border-radius:10px;border:1px solid #3a4676;background:#0b1028;color:#fff;font-size:16px";
+  const age = el("input");
+  age.type = "number";
+  age.placeholder = "السن";
+  age.value = data.age || "";
+  age.style.cssText = css;
+  const gender = el("select");
+  gender.style.cssText = css;
+  [["", "النوع"], ["male", "👦 ولد"], ["female", "👧 بنت"]].forEach(([v, t]) => {
+    const o = el("option", "", t);
+    o.value = v;
+    gender.appendChild(o);
+  });
+  gender.value = ["male", "female"].includes(data.gender) ? data.gender : "";
+  const note = el("div");
+  note.style.cssText = "color:#ff8a8a;min-height:22px;font-size:14px";
+  const save = mkBtn("حفظ", "", async () => {
+    const a = Number(age.value);
+    if (!Number.isInteger(a) || a < 1 || a > 120) { note.textContent = "اكتب سنك بشكل صحيح."; return; }
+    if (!gender.value) { note.textContent = "اختار ولد أو بنت."; return; }
+    save.disabled = true;
+    try {
+      await update(ref(db), {
+        ["publicProfiles/" + uid + "/age"]: a,
+        ["publicProfiles/" + uid + "/gender"]: gender.value,
+        ["privateUsers/" + uid + "/age"]: a,
+        ["privateUsers/" + uid + "/gender"]: gender.value
+      });
+    } catch (err) { save.disabled = false; note.textContent = "تعذر الحفظ: " + err.message; }
+  });
+  save.style.width = "100%";
+  card.append(el("h3", "", "كمّل بياناتك"), age, gender, note, save);
+  infoBox.appendChild(card);
+  document.body.appendChild(infoBox);
+}
+
+onAuthStateChanged(auth, user => {
+  if (stopInfo) stopInfo();
+  stopInfo = null;
+  closeInfo();
+  if (!user) return;
+  stopInfo = onValue(ref(db, "publicProfiles/" + user.uid), s => {
+    const d = s.val();
+    if (d && d.name && (!d.age || !["male", "female"].includes(d.gender))) showInfo(user.uid, d);
+    else closeInfo();
+  }, () => {});
+});
