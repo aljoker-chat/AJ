@@ -1808,43 +1808,70 @@ onAuthStateChanged(auth, user => {
 
 /* ---------- احتفال رأس السنة (شغال على طول وبيقف لوحده يوم ٣ يناير) ---------- */
 (() => {
-  if (Date.now() >= new Date(2027, 0, 3).getTime()) return;
+  const stopAt = new Date(2027, 0, 3).getTime(), midnight = new Date(2027, 0, 1).getTime();
+  if (Date.now() >= stopAt) return;
 
   const banner = document.createElement("div");
-  banner.textContent = "🎉 كل سنة وأنتم طيبين — 2027 🎆";
-  banner.style.cssText = "position:fixed;top:calc(env(safe-area-inset-top,0px) + 8px);left:50%;transform:translateX(-50%);z-index:99990;white-space:nowrap;padding:8px 18px;border-radius:30px;background:linear-gradient(90deg,#ff4d8d,#8b5cff,#1fb6ff);color:#fff;font-weight:bold;font-size:13px;opacity:.85;pointer-events:none;box-shadow:0 4px 18px #0006";
-
+  banner.style.cssText = "position:fixed;top:calc(env(safe-area-inset-top,0px) + 6px);left:50%;transform:translateX(-50%);z-index:99990;white-space:nowrap;direction:rtl;padding:8px 18px;border-radius:30px;background:linear-gradient(90deg,#ff4d8d,#8b5cff,#1fb6ff);color:#fff;font-weight:bold;font-size:14px;opacity:.9;pointer-events:none;box-shadow:0 0 22px #ff4dd2";
   const canvas = document.createElement("canvas");
   canvas.style.cssText = "position:fixed;inset:0;width:100%;height:100%;z-index:99989;pointer-events:none";
-  canvas.width = innerWidth;
-  canvas.height = innerHeight;
+  const resize = () => { canvas.width = innerWidth; canvas.height = innerHeight; };
+  resize();
+  addEventListener("resize", resize);
   document.body.append(canvas, banner);
 
   const g = canvas.getContext("2d");
-  let parts = [], last = 0;
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  const color = () => "hsl(" + Math.floor(Math.random() * 360) + ",100%,62%)";
+  const confetti = Array.from({ length: 45 }, () => ({ x: Math.random(), y: Math.random(), v: rnd(0.001, 0.003), s: rnd(4, 9), c: color() }));
+  const balloons = Array.from({ length: 6 }, (_, i) => ({ x: (i + 0.5) / 6, y: rnd(0, 1.3), v: rnd(0.0008, 0.0016), e: ["🎈", "🎉", "✨", "🎈", "🎊", "⭐"][i] }));
+  let parts = [], last = 0, big = 0, wasBefore = Date.now() < midnight;
 
   function burst() {
-    const x = Math.random() * canvas.width, y = canvas.height * (0.12 + Math.random() * 0.45);
-    const color = "hsl(" + Math.floor(Math.random() * 360) + ",100%,62%)";
-    for (let i = 0; i < 40; i++) {
-      const a = Math.PI * 2 * i / 40, v = 1 + Math.random() * 3;
-      parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 60, color });
+    const x = rnd(0.1, 0.9) * canvas.width, y = rnd(0.1, 0.6) * canvas.height, c = color();
+    for (let i = 0; i < 70; i++) {
+      const a = Math.PI * 2 * i / 70, v = i % 2 ? rnd(3.5, 6) : rnd(1.5, 3);
+      parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 70, c });
     }
   }
 
+  function text() {
+    const left = midnight - Date.now();
+    if (left <= 0) return "🎆 كل سنة وأنتم طيبين — 2027 🎆";
+    const two = n => String(n).padStart(2, "0");
+    return "⏳ باقي على 2027: " + two(Math.floor(left / 3600000)) + ":" + two(Math.floor(left / 60000) % 60) + ":" + two(Math.floor(left / 1000) % 60);
+  }
+
   function frame(now) {
+    if (Date.now() >= stopAt) { canvas.remove(); banner.remove(); return; }
+    const t = text();
+    if (banner.textContent !== t) banner.textContent = t;
+    if (wasBefore && Date.now() >= midnight) { wasBefore = false; big = now + 30000; }
+    const gap = now < big ? 180 : 700;
+    if (now - last > gap && parts.length < 700) { burst(); if (Math.random() < 0.5) burst(); last = now; }
+
     g.clearRect(0, 0, canvas.width, canvas.height);
-    if (Date.now() >= new Date(2027, 0, 3).getTime()) { canvas.remove(); banner.remove(); return; }
-    if (now - last > 1500) { burst(); last = now; }
     parts = parts.filter(p => p.life-- > 0);
     parts.forEach(p => {
-      p.x += p.vx; p.y += p.vy; p.vy += 0.04;
-      g.globalAlpha = p.life / 60;
-      g.fillStyle = p.color;
-      g.fillRect(p.x, p.y, 3, 3);
+      p.x += p.vx; p.y += p.vy; p.vx *= 0.98; p.vy = p.vy * 0.98 + 0.05;
+      g.globalAlpha = p.life / 70;
+      g.strokeStyle = p.c; g.lineWidth = 3;
+      g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(p.x - p.vx * 3, p.y - p.vy * 3); g.stroke();
+    });
+    g.globalAlpha = 0.8;
+    confetti.forEach(q => {
+      q.y = (q.y + q.v) % 1;
+      g.fillStyle = q.c;
+      g.fillRect(q.x * canvas.width + Math.sin(now / 500 + q.s) * 12, q.y * canvas.height, q.s, q.s / 2);
+    });
+    g.globalAlpha = 0.85;
+    g.font = "30px sans-serif";
+    balloons.forEach(b => {
+      b.y -= b.v;
+      if (b.y < -0.1) b.y = 1.1;
+      g.fillText(b.e, b.x * canvas.width - 15 + Math.sin(now / 900 + b.x * 9) * 14, b.y * canvas.height);
     });
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
-  addEventListener("resize", () => { canvas.width = innerWidth; canvas.height = innerHeight; });
 })();
