@@ -1805,3 +1805,47 @@ onAuthStateChanged(auth, user => {
     else closeInfo();
   }, () => {});
 });
+
+/* ---------- احتفال رأس السنة (بيقف لوحده يوم ٣ يناير) ---------- */
+(() => {
+  if (Date.now() >= new Date(2027, 0, 3).getTime()) return;
+
+  const banner = document.createElement("div");
+  banner.textContent = "🎉 كل سنة وأنتم طيبين — 2027 🎆";
+  banner.style.cssText = "position:fixed;top:calc(env(safe-area-inset-top,0px) + 8px);left:50%;transform:translateX(-50%);z-index:99990;white-space:nowrap;padding:8px 18px;border-radius:30px;background:linear-gradient(90deg,#ff4d8d,#8b5cff,#1fb6ff);color:#fff;font-weight:bold;font-size:15px;pointer-events:none;box-shadow:0 4px 18px #0006";
+
+  const canvas = document.createElement("canvas");
+  canvas.style.cssText = "position:fixed;inset:0;width:100%;height:100%;z-index:99989;pointer-events:none";
+  canvas.width = innerWidth;
+  canvas.height = innerHeight;
+  document.body.append(canvas, banner);
+
+  const g = canvas.getContext("2d");
+  const start = performance.now();
+  let parts = [], last = 0;
+
+  function burst() {
+    const x = Math.random() * canvas.width, y = canvas.height * (0.12 + Math.random() * 0.45);
+    const color = "hsl(" + Math.floor(Math.random() * 360) + ",100%,62%)";
+    for (let i = 0; i < 40; i++) {
+      const a = Math.PI * 2 * i / 40, v = 1 + Math.random() * 3;
+      parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 60, color });
+    }
+  }
+
+  function frame(now) {
+    g.clearRect(0, 0, canvas.width, canvas.height);
+    if (now - start < 8000 && now - last > 500) { burst(); last = now; }
+    parts = parts.filter(p => p.life-- > 0);
+    parts.forEach(p => {
+      p.x += p.vx; p.y += p.vy; p.vy += 0.04;
+      g.globalAlpha = p.life / 60;
+      g.fillStyle = p.color;
+      g.fillRect(p.x, p.y, 3, 3);
+    });
+    if (now - start < 8000 || parts.length) requestAnimationFrame(frame);
+    else canvas.remove();
+  }
+  requestAnimationFrame(frame);
+  setTimeout(() => banner.remove(), 12000);
+})();
