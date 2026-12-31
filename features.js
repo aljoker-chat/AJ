@@ -1806,13 +1806,13 @@ onAuthStateChanged(auth, user => {
   }, () => {});
 });
 
-/* ---------- احتفال رأس السنة (بيقف لوحده يوم ٣ يناير) ---------- */
+/* ---------- احتفال رأس السنة (شغال على طول وبيقف لوحده يوم ٣ يناير) ---------- */
 (() => {
   if (Date.now() >= new Date(2027, 0, 3).getTime()) return;
 
   const banner = document.createElement("div");
   banner.textContent = "🎉 كل سنة وأنتم طيبين — 2027 🎆";
-  banner.style.cssText = "position:fixed;top:calc(env(safe-area-inset-top,0px) + 8px);left:50%;transform:translateX(-50%);z-index:99990;white-space:nowrap;padding:8px 18px;border-radius:30px;background:linear-gradient(90deg,#ff4d8d,#8b5cff,#1fb6ff);color:#fff;font-weight:bold;font-size:15px;pointer-events:none;box-shadow:0 4px 18px #0006";
+  banner.style.cssText = "position:fixed;top:calc(env(safe-area-inset-top,0px) + 8px);left:50%;transform:translateX(-50%);z-index:99990;white-space:nowrap;padding:8px 18px;border-radius:30px;background:linear-gradient(90deg,#ff4d8d,#8b5cff,#1fb6ff);color:#fff;font-weight:bold;font-size:13px;opacity:.85;pointer-events:none;box-shadow:0 4px 18px #0006";
 
   const canvas = document.createElement("canvas");
   canvas.style.cssText = "position:fixed;inset:0;width:100%;height:100%;z-index:99989;pointer-events:none";
@@ -1821,7 +1821,6 @@ onAuthStateChanged(auth, user => {
   document.body.append(canvas, banner);
 
   const g = canvas.getContext("2d");
-  const start = performance.now();
   let parts = [], last = 0;
 
   function burst() {
@@ -1835,7 +1834,8 @@ onAuthStateChanged(auth, user => {
 
   function frame(now) {
     g.clearRect(0, 0, canvas.width, canvas.height);
-    if (now - start < 8000 && now - last > 500) { burst(); last = now; }
+    if (Date.now() >= new Date(2027, 0, 3).getTime()) { canvas.remove(); banner.remove(); return; }
+    if (now - last > 1500) { burst(); last = now; }
     parts = parts.filter(p => p.life-- > 0);
     parts.forEach(p => {
       p.x += p.vx; p.y += p.vy; p.vy += 0.04;
@@ -1843,9 +1843,8 @@ onAuthStateChanged(auth, user => {
       g.fillStyle = p.color;
       g.fillRect(p.x, p.y, 3, 3);
     });
-    if (now - start < 8000 || parts.length) requestAnimationFrame(frame);
-    else canvas.remove();
+    requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
-  setTimeout(() => banner.remove(), 12000);
+  addEventListener("resize", () => { canvas.width = innerWidth; canvas.height = innerHeight; });
 })();
