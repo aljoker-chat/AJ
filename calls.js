@@ -4,7 +4,11 @@ import { getDatabase, ref, get, set, push, update, remove, onValue, onChildAdded
 
 const app = getApp(), db = getDatabase(app);
 const ctx = () => (window.__jokerCtx ? window.__jokerCtx() : {});
-const ICE = { iceServers: [{ urls: ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302"] }] };
+const TURN = { username: "6832f53fed32c14e15455bf5", credential: "Vtg0cfdOXTRVbI1a" };
+const ICE = { iceServers: [
+  { urls: ["stun:stun.l.google.com:19302", "stun:stun.relay.metered.ca:80"] },
+  { urls: ["turn:global.relay.metered.ca:80", "turn:global.relay.metered.ca:80?transport=tcp", "turn:global.relay.metered.ca:443", "turns:global.relay.metered.ca:443?transport=tcp"], ...TURN }
+] };
 let actx = null;
 function beep() {
   try {
