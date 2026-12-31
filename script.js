@@ -172,6 +172,12 @@ function getUserRoleBadge(uid) {
   return "";
 }
 
+function canAskRename(uid) {
+  const me = currentUser && currentUser.uid;
+  if (!me || !uid || uid === me || isOwner(uid) || !window.__jokerAskRename) return false;
+  return isOwner(me) || (isModerator(me) && !isModerator(uid));
+}
+
 function setModStatus(text) {
   if ($("moderationStatus")) {
     $("moderationStatus").textContent = text;
@@ -1506,6 +1512,9 @@ function openMessageMenu(x, y, scope, messageId, data, doReply) {
   }
 
   if (!isPrivate && window.__pubItems) items.push(...window.__pubItems(data));
+  if (!mine && data.uid && canAskRename(data.uid)) {
+    items.push(["✏️ اطلب تغيير الاسم", () => window.__jokerAskRename(data.uid, data.name)]);
+  }
 
   window.__lastMsg = (data.name || "عضو") + (data.text ? ": «" + String(data.text).slice(0, 80) + "»" : data.type === "image" ? ": (صورة)" : data.type === "audio" ? ": (تسجيل)" : "");
   msgMenuEl.innerHTML = "";
@@ -2732,6 +2741,16 @@ function renderOnlineUsers(currentUid) {
     username.appendChild(meta);
 
     row.append(dot, username);
+
+    if (canAskRename(uid)) {
+      const rn = document.createElement("button");
+      rn.type = "button";
+      rn.textContent = "✏️";
+      rn.title = "اطلب تغيير الاسم";
+      rn.style.cssText = "margin-inline-start:auto;background:none;border:0;font-size:18px;padding:6px 10px;cursor:pointer";
+      rn.onclick = e => { e.stopPropagation(); window.__jokerAskRename(uid, data.name); };
+      row.appendChild(rn);
+    }
 
     if (unreadCount > 0) {
       const badge = document.createElement("span");

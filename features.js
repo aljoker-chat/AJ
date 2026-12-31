@@ -1683,3 +1683,66 @@ onAuthStateChanged(auth, u => {
     e => { if ($("suggestionsList")) $("suggestionsList").textContent = "تعذر تحميل الأفكار: " + e.message; });
 });
 setInterval(() => { syncStaff(false); paintAccount(); }, 1500);
+
+/* ---------- طلب تغيير الاسم ---------- */
+window.__jokerAskRename = async (uid, name) => {
+  const me = auth.currentUser;
+  if (!me) return;
+  const msg = prompt("رسالتك لـ " + (name || "العضو") + ":", "من فضلك غيّر اسمك.");
+  if (msg === null) return;
+  try {
+    await set(ref(db, "nameRequests/" + uid), {
+      text: msg.trim().slice(0, 200), by: me.uid, old: profiles()[uid]?.name || name || "", at: Date.now()
+    });
+    logAction("طلب تغيير اسم", name || uid, msg.trim());
+    alert("✅ الطلب اتبعت.");
+  } catch (err) { alert("❌ تعذر الإرسال: " + err.message); }
+};
+
+let renameBox = null, stopRename = null;
+function closeRename() { if (renameBox) renameBox.remove(); renameBox = null; }
+
+function showRename(uid, req) {
+  closeRename();
+  renameBox = el("div");
+  renameBox.style.cssText = "position:fixed;inset:0;z-index:100000;background:rgba(5,8,22,.96);display:flex;align-items:center;justify-content:center;padding:20px";
+  const card = el("div");
+  card.dir = "rtl";
+  card.style.cssText = "width:100%;max-width:340px;background:#121a36;color:#fff;border-radius:16px;padding:20px;text-align:center";
+  const input = el("input");
+  input.maxLength = 20;
+  input.placeholder = "الاسم الجديد";
+  input.style.cssText = "width:100%;box-sizing:border-box;margin:14px 0 8px;padding:12px;border-radius:10px;border:1px solid #3a4676;background:#0b1028;color:#fff;font-size:16px";
+  const note = el("div");
+  note.style.cssText = "color:#ff8a8a;min-height:22px;font-size:14px";
+  const save = mkBtn("حفظ الاسم", "", async () => {
+    const picked = input.value.trim().replace(/\s+/g, " ");
+    const say = t => { note.textContent = t; };
+    if (!/\p{L}/u.test(picked)) return say("اكتب اسم فيه حروف.");
+    if (/[اأإ]دمن|admin|joker|الجوكر|عبيط/i.test(picked)) return say("الاسم ده غير مسموح.");
+    if (norm(picked) === norm(req.old)) return say("لازم اسم مختلف عن القديم.");
+    if (Object.entries(profiles()).some(([id, d]) => id !== uid && d && norm(d.name) === norm(picked))) return say("الاسم مستخدم.");
+    save.disabled = true;
+    try {
+      const ban = await get(ref(db, "nameBans/" + keyOf(picked)));
+      if (ban.exists() && activeBan(ban.val())) { save.disabled = false; return say("الاسم ده محظور."); }
+      await update(ref(db), { ["publicProfiles/" + uid + "/name"]: picked, ["nameRequests/" + uid]: null });
+      alert("✅ اسمك بقى: " + picked + "\nمهم: تسجيل الدخول لسه بالاسم القديم (" + req.old + ") ونفس كلمة السر.");
+      location.reload();
+    } catch (err) { save.disabled = false; say("تعذر الحفظ: " + err.message); }
+  });
+  save.style.width = "100%";
+  card.append(el("h3", "", "لازم تغيّر اسمك"), el("p", "", req.text || ""), input, note, save);
+  renameBox.appendChild(card);
+  document.body.appendChild(renameBox);
+}
+
+onAuthStateChanged(auth, user => {
+  if (stopRename) stopRename();
+  stopRename = null;
+  closeRename();
+  if (!user) return;
+  stopRename = onValue(ref(db, "nameRequests/" + user.uid), s => {
+    if (s.exists()) showRename(user.uid, s.val()); else closeRename();
+  }, () => {});
+});
