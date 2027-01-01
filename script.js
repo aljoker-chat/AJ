@@ -166,8 +166,6 @@ function canModerate(uid) {
 
 function getUserRoleBadge(uid) {
   if (isOwner(uid)) return " 👑 (أدمن)";
-  // لقب "أدمن" بس: الصلاحيات هي صلاحيات المشرف، ولازم تكون في moderators
-  if (uid === "HttZeRrp3AgIvIjP6u5vfDEmjQw2" && isModerator(uid)) return " 👑 (أدمن)";
   if (isModerator(uid)) return " 🛡️ (مشرف)";
   return "";
 }
