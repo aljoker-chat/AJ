@@ -1887,12 +1887,12 @@ onAuthStateChanged(auth, user => {
 (() => {
   const st = document.createElement("style");
   // عنصر خاص بينا عشان أي تنسيق قديم مخفي الاسم مايأثرش عليه
-  st.textContent = ".message-row .message>.jname{display:block!important;visibility:visible!important;opacity:1!important;font-size:13px!important;font-weight:bold!important;line-height:1.6!important;color:#ff6fae!important;text-align:start!important;width:auto!important;height:auto!important}.message-row .message>strong{display:none!important}";
+  st.textContent = "#privateChatPage .message-row .message>.jname{display:block!important;visibility:visible!important;opacity:1!important;font-size:13px!important;font-weight:bold!important;line-height:1.6!important;color:#ff6fae!important;text-align:start!important;width:auto!important;height:auto!important}#privateChatPage .message-row .message>strong{display:none!important}";
   document.head.appendChild(st);
 
   function addNames() {
     const c = window.__jokerCtx ? window.__jokerCtx() : {};
-    document.querySelectorAll(".message-row .message").forEach(bubble => {
+    document.querySelectorAll("#privateChatPage .message-row .message").forEach(bubble => {
       if (bubble.querySelector(":scope>.jname")) return;
       const uid = bubble.parentElement.getAttribute("data-uid");
       const old = bubble.querySelector(":scope>strong");
