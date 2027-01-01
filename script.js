@@ -2443,6 +2443,7 @@ if ($("loginBtn")) {
       const email = makeLoginEmail(name);
       const result = await signInWithEmailAndPassword(auth, email, password);
       currentUser = result.user;
+      if (await checkExpired(result.user)) return;
 
       const snapshot = await get(ref(db, "publicProfiles/" + currentUser.uid));
 
@@ -2503,6 +2504,8 @@ onAuthStateChanged(auth, async user => {
       );
       return;
     }
+
+    if (await checkExpired(user)) return;
 
     const snapshot = await get(ref(db, "publicProfiles/" + user.uid));
     currentName = (snapshot.exists() && snapshot.val().name) ? snapshot.val().name : (isOwner(user.uid) ? "الأدمن" : currentName);
@@ -3396,14 +3399,8 @@ function askLogout(staff) {
   });
 }
 
-// أي عضو بيدوس خروج: نمسح بياناته وحسابه (ما عدا الأدمن والمشرفين)
-async function leaveAsGuest() {
-  const user = currentUser, uid = user.uid;
-  const staff = canModerate(uid);
-  const sheet = await askLogout(staff);
-  if (!sheet) return true;
-  if (staff) { sheet.remove(); return false; }
-  try {
+// يمسح كل بيانات العضو الحالي
+async function wipeSelf(uid) {
     await quiet(removeContent(new Set([uid])));
     const chats = await get(ref(db, "userChats/" + uid));
     for (const id of Object.keys(chats.val() || {})) {
@@ -3432,6 +3429,39 @@ async function leaveAsGuest() {
       await quiet(remove(ref(db, path + uid)));
     await remove(ref(db, "publicProfiles/" + uid));
     await quiet(remove(ref(db, "nameRequests/" + uid)));
+}
+
+// قانون الغياب: 3 أيام. العدّ للأعضاء القدام يبدأ من يوم تطبيق القانون
+const RULE_START = new Date(2027, 0, 1).getTime();
+const isAway = p => !!p && typeof p.lastSeen === "number" &&
+  Math.max(p.lastSeen, RULE_START) < Date.now() - GUEST_DAYS * 86400000;
+const expiryChecks = {};
+function checkExpired(user) {
+  if (!expiryChecks[user.uid]) expiryChecks[user.uid] = (async () => {
+    const uid = user.uid;
+    if (profileSaving || isOwner(uid)) return false;
+    const [snap, mod] = await Promise.all([get(ref(db, "publicProfiles/" + uid)), get(ref(db, "moderators/" + uid))]);
+    if (mod.val() === true) return false;
+    const old = Date.now() - new Date(user.metadata.creationTime).getTime() > GUEST_DAYS * 86400000;
+    if (snap.exists() ? !isAway(snap.val()) : !old) return false;
+    await wipeSelf(uid);
+    try { await user.delete(); } catch (_) { await quiet(signOut(auth)); }
+    setViewMode("auth");
+    showMessage("حسابك اتمسح لأنك غبت أكتر من 3 أيام. تقدر تعمل حساب جديد.");
+    return true;
+  })().finally(() => setTimeout(() => delete expiryChecks[user.uid], 5000));
+  return expiryChecks[user.uid];
+}
+
+// أي عضو بيدوس خروج: نمسح بياناته وحسابه (ما عدا الأدمن والمشرفين)
+async function leaveAsGuest() {
+  const user = currentUser, uid = user.uid;
+  const staff = canModerate(uid);
+  const sheet = await askLogout(staff);
+  if (!sheet) return true;
+  if (staff) { sheet.remove(); return false; }
+  try {
+    await wipeSelf(uid);
   } catch (err) {
     sheet.remove();
     alert("تعذر مسح البيانات، جرّب تاني: " + err.message);
@@ -3441,25 +3471,26 @@ async function leaveAsGuest() {
   location.reload();
   return true;
 }
-// بيشتغل عند صاحب الموقع بس، مرة في اليوم: يمسح الزوار الغايبين
+// بيشتغل عند صاحب الموقع بس، مرة في اليوم: يمسح الغايبين (ما عدا الإدارة والمحظورين)
 async function sweepGuests() {
   if (Date.now() - Number(localStorage.getItem("guestSweep") || 0) < 86400000) return;
-  const [all, bans] = await Promise.all([get(ref(db, "publicProfiles")), get(ref(db, "siteBans"))]);
-  const limit = Date.now() - GUEST_DAYS * 86400000, banned = bans.val() || {};
+  const [all, bans, mods] = await Promise.all([get(ref(db, "publicProfiles")), get(ref(db, "siteBans")), get(ref(db, "moderators"))]);
+  const banned = bans.val() || {}, staff = mods.val() || {};
   const old = Object.entries(all.val() || {}).filter(([id, p]) =>
-    p && p.guest === true && !banned[id] && !isOwner(id) && typeof p.lastSeen === "number" && p.lastSeen < limit);
+    isAway(p) && !banned[id] && !staff[id] && !isOwner(id));
   if (old.length) await quiet(removeContent(new Set(old.map(x => x[0]))));
   for (const [id] of old) {
     for (const path of ["wallet/", "publicProfiles/"]) await quiet(remove(ref(db, path + id)));
   }
   localStorage.setItem("guestSweep", String(Date.now()));
 }
-(function guestBox() {
-  const pw = $("password");
-  if (!pw) return;
-  const l = document.createElement("label");
-  l.style.cssText = "display:flex;gap:8px;align-items:center;justify-content:center;font-size:13px;margin:6px 0";
-  l.innerHTML = '<input type="checkbox" id="guestChk" style="width:auto;height:auto;min-height:0;margin:0"> دخول مؤقت (زائر): بياناتي تتمسح كمان بعد 3 أيام غياب';
-  pw.insertAdjacentElement("afterend", l);
+(function siteRules() {
+  const name = $("name");
+  if (!name) return;
+  const box = document.createElement("div");
+  box.dir = "rtl";
+  box.style.cssText = "text-align:right;font-size:13px;line-height:1.9;margin:8px 0;padding:10px 14px;border-radius:12px;border:1px solid #f59e0b;background:rgba(245,158,11,.12)";
+  box.innerHTML = "<b>📜 قوانين الموقع</b><br>١. الاسم لازم يكون اسم شخص.<br>٢. اللي يغيب 3 أيام حسابه وكل بياناته هتتمسح.<br>٣. تسجيل الخروج بيمسح حسابك وبياناتك.";
+  name.insertAdjacentElement("beforebegin", box);
 })();
 setTimeout(() => { if (currentUser && isOwner(currentUser.uid)) quiet(sweepGuests()); }, 20000);
