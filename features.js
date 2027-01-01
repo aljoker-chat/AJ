@@ -1846,6 +1846,13 @@ onAuthStateChanged(auth, user => {
     if (Date.now() >= stopAt) { canvas.remove(); banner.remove(); return; }
     const t = text();
     if (banner.textContent !== t) banner.textContent = t;
+    // جوه المحادثة: نخفي الشريط ونهدّي الفرقعات عشان الاسم والرسايل يبانوا
+    const inChat = ["privateChatPage", "publicPage"].some(id => {
+      const p = document.getElementById(id);
+      return p && p.offsetHeight > 0;
+    });
+    banner.style.display = inChat ? "none" : "";
+    canvas.style.opacity = inChat ? "0.25" : "1";
     if (wasBefore && Date.now() >= midnight) { wasBefore = false; big = now + 30000; }
     const gap = now < big ? 180 : 700;
     if (now - last > gap && parts.length < 700) { burst(); if (Math.random() < 0.5) burst(); last = now; }
@@ -1874,4 +1881,11 @@ onAuthStateChanged(auth, user => {
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
+})();
+
+/* ---------- اسم المرسل ظاهر على كل رسالة ---------- */
+(() => {
+  const st = document.createElement("style");
+  st.textContent = "html body #privateChatPage .message-row .message > strong, html body #publicPage .message-row .message > strong{display:block!important;visibility:visible!important;opacity:1!important;height:auto!important;font-size:13px!important;line-height:1.6!important}";
+  document.head.appendChild(st);
 })();
