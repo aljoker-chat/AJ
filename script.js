@@ -3345,19 +3345,98 @@ async function removeContent(uids) {
   for (const [id, x] of Object.entries(ms.val() || {}))
     if (x && uids.has(x.uid)) await quiet(remove(ref(db, "messages/" + id)));
 }
-// الزائر بيدوس خروج: نمسح بياناته وحسابه
+// ورقة تأكيد الخروج من تحت: بترجع null لو العضو لغى
+function askLogout(staff) {
+  const needPw = !staff && currentUser.providerData.some(p => p.providerId === "password");
+  return new Promise(done => {
+    if (document.getElementById("logoutSheet")) return done(null);
+    const box = document.createElement("div");
+    box.id = "logoutSheet";
+    box.dir = "rtl";
+    box.style.cssText = "position:fixed;inset:0;z-index:100001;background:rgba(0,0,0,.6);backdrop-filter:blur(5px);display:flex;align-items:flex-end;justify-content:center";
+    const btn = "display:block;width:100%;padding:16px;margin-top:10px;border:0;border-radius:16px;color:#fff;font-size:17px;font-weight:bold";
+    box.innerHTML = '<style>@keyframes spin{to{transform:rotate(360deg)}}</style>' +
+      '<div style="width:100%;max-width:480px;box-sizing:border-box;background:#1e293b;color:#fff;border-radius:26px 26px 0 0;padding:14px 16px calc(env(safe-area-inset-bottom,0px) + 16px);text-align:center">' +
+      '<div style="width:40px;height:4px;border-radius:4px;background:#475569;margin:0 auto 22px"></div>' +
+      '<div style="width:64px;height:64px;border-radius:50%;background:rgba(248,113,113,.15);margin:0 auto;display:flex;align-items:center;justify-content:center">' +
+      '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#f87171" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg></div>' +
+      '<h3 style="margin:16px 0 8px">تسجيل الخروج؟</h3><p style="color:#94a3b8;line-height:1.8;margin:0 0 14px"></p>' +
+      '<button type="button" style="' + btn + ';background:#b91c1c">تسجيل الخروج</button>' +
+      '<button type="button" style="' + btn + ';background:#334155">إلغاء</button></div>';
+    const text = box.querySelector("p");
+    text.textContent = staff
+      ? "هتخرج من حسابك على هذا الجهاز."
+      : "⚠️ كل بياناتك هتتمسح من قاعدة البيانات: حسابك ورسايلك وقصصك ونقاطك وغرفك، ومش هتقدر ترجع لنفس الحساب.";
+    const pw = document.createElement("input");
+    if (needPw) {
+      pw.type = "password";
+      pw.placeholder = "اكتب كلمة السر للتأكيد";
+      pw.style.cssText = "width:100%;box-sizing:border-box;padding:12px;border-radius:12px;border:1px solid #475569;background:#0f172a;color:#fff;font-size:16px";
+      text.after(pw);
+    }
+    const [ok, cancel] = box.querySelectorAll("button");
+    cancel.onclick = () => { box.remove(); done(null); };
+    ok.onclick = async () => {
+      if (needPw && !pw.value) return pw.focus();
+      ok.disabled = cancel.disabled = true;
+      ok.innerHTML = '<span style="display:inline-block;width:16px;height:16px;border:2px solid #fff;border-top-color:transparent;border-radius:50%;animation:spin .8s linear infinite;vertical-align:middle;margin-inline-end:10px"></span>تسجيل الخروج';
+      if (needPw) {
+        try {
+          await reauthenticateWithCredential(currentUser, EmailAuthProvider.credential(currentUser.email, pw.value));
+        } catch (_) {
+          ok.disabled = cancel.disabled = false;
+          ok.textContent = "تسجيل الخروج";
+          text.textContent = "❌ كلمة السر غلط أو النت قاطع. جرّب تاني.";
+          return;
+        }
+      }
+      done(box);
+    };
+    document.body.appendChild(box);
+  });
+}
+
+// أي عضو بيدوس خروج: نمسح بياناته وحسابه (ما عدا الأدمن والمشرفين)
 async function leaveAsGuest() {
   const user = currentUser, uid = user.uid;
-  const g = await get(ref(db, "publicProfiles/" + uid + "/guest")).catch(() => null);
-  if (!g || g.val() !== true) return false;
-  if (!confirm("إنت داخل كزائر: لو خرجت بياناتك هتتمسح. تخرج؟")) return true;
-  await quiet(removeContent(new Set([uid])));
-  // ما يتكتبش أي حاجة باسمه بعد المسح
-  for (const path of ["publicProfiles/", "publicPresence/"]) await quiet(onDisconnect(ref(db, path + uid)).cancel());
-  const chats = await get(ref(db, "userChats/" + uid)).catch(() => null);
-  for (const id of Object.keys((chats && chats.val()) || {})) await quiet(remove(ref(db, "userChats/" + uid + "/" + id)));
-  for (const path of ["wallet/", "profileMusic/", "userMedia/", "publicSenders/", "publicPresence/", "privateUsers/", "publicProfiles/"])
-    await quiet(remove(ref(db, path + uid)));
+  const staff = canModerate(uid);
+  const sheet = await askLogout(staff);
+  if (!sheet) return true;
+  if (staff) { sheet.remove(); return false; }
+  try {
+    await quiet(removeContent(new Set([uid])));
+    const chats = await get(ref(db, "userChats/" + uid));
+    for (const id of Object.keys(chats.val() || {})) {
+      const msgs = await get(ref(db, "privateChats/" + id + "/messages")).catch(() => null);
+      if (msgs) {
+        const all = Object.entries(msgs.val() || {});
+        for (const [mid, m] of all.filter(x => x[1] && x[1].uid === uid))
+          await quiet(remove(ref(db, "privateChats/" + id + "/messages/" + mid)));
+        // لو المحادثة ما فضلش فيها حاجة من الطرف التاني نشيلها كلها
+        if (all.every(x => x[1] && x[1].uid === uid)) {
+          const other = id.split("_").find(x => x !== uid);
+          await quiet(remove(ref(db, "privateChats/" + id)));
+          if (other) await quiet(remove(ref(db, "userChats/" + other + "/" + id)));
+        }
+      }
+      await quiet(remove(ref(db, "userChats/" + uid + "/" + id)));
+    }
+    const rooms = await get(ref(db, "uRooms")).catch(() => null);
+    for (const [rid, r] of Object.entries((rooms && rooms.val()) || {})) {
+      if (!r || r.owner !== uid) continue;
+      for (const path of ["uRoomMsgs/", "uRoomMembers/", "uRoomReqs/", "uRooms/"]) await quiet(remove(ref(db, path + rid)));
+    }
+    // ما يتكتبش أي حاجة باسمه بعد المسح
+    for (const path of ["publicProfiles/", "publicPresence/"]) await quiet(onDisconnect(ref(db, path + uid)).cancel());
+    for (const path of ["wallet/", "profileMusic/", "userMedia/", "publicSenders/", "publicPresence/", "privateUsers/"])
+      await quiet(remove(ref(db, path + uid)));
+    await remove(ref(db, "publicProfiles/" + uid));
+    await quiet(remove(ref(db, "nameRequests/" + uid)));
+  } catch (err) {
+    sheet.remove();
+    alert("تعذر مسح البيانات، جرّب تاني: " + err.message);
+    return true;
+  }
   try { await user.delete(); } catch (_) { await quiet(signOut(auth)); }
   location.reload();
   return true;
@@ -3380,7 +3459,7 @@ async function sweepGuests() {
   if (!pw) return;
   const l = document.createElement("label");
   l.style.cssText = "display:flex;gap:8px;align-items:center;justify-content:center;font-size:13px;margin:6px 0";
-  l.innerHTML = '<input type="checkbox" id="guestChk" style="width:auto;height:auto;min-height:0;margin:0"> دخول مؤقت (زائر): بياناتي تتمسح لما أخرج أو بعد 3 أيام غياب';
+  l.innerHTML = '<input type="checkbox" id="guestChk" style="width:auto;height:auto;min-height:0;margin:0"> دخول مؤقت (زائر): بياناتي تتمسح كمان بعد 3 أيام غياب';
   pw.insertAdjacentElement("afterend", l);
 })();
 setTimeout(() => { if (currentUser && isOwner(currentUser.uid)) quiet(sweepGuests()); }, 20000);
