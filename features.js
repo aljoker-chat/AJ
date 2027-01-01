@@ -1886,6 +1886,30 @@ onAuthStateChanged(auth, user => {
 /* ---------- اسم المرسل ظاهر على كل رسالة ---------- */
 (() => {
   const st = document.createElement("style");
-  st.textContent = "html body #privateChatPage .message-row .message > strong, html body #publicPage .message-row .message > strong{display:block!important;visibility:visible!important;opacity:1!important;height:auto!important;font-size:13px!important;line-height:1.6!important}";
+  // عنصر خاص بينا عشان أي تنسيق قديم مخفي الاسم مايأثرش عليه
+  st.textContent = ".message-row .message>.jname{display:block!important;visibility:visible!important;opacity:1!important;font-size:13px!important;font-weight:bold!important;line-height:1.6!important;color:#ff6fae!important;text-align:start!important;width:auto!important;height:auto!important}.message-row .message>strong{display:none!important}";
   document.head.appendChild(st);
+
+  function addNames() {
+    const c = window.__jokerCtx ? window.__jokerCtx() : {};
+    document.querySelectorAll(".message-row .message").forEach(bubble => {
+      if (bubble.querySelector(":scope>.jname")) return;
+      const uid = bubble.parentElement.getAttribute("data-uid");
+      const old = bubble.querySelector(":scope>strong");
+      const name = (old && old.textContent.trim()) ||
+        (c.currentUser && uid === c.currentUser.uid ? c.currentName : "") ||
+        (c.latestUsersMap && c.latestUsersMap[uid] && c.latestUsersMap[uid].name) || "عضو";
+      const tag = document.createElement("div");
+      tag.className = "jname";
+      tag.textContent = name;
+      bubble.prepend(tag);
+    });
+  }
+  let waiting = false;
+  new MutationObserver(() => {
+    if (waiting) return;
+    waiting = true;
+    requestAnimationFrame(() => { waiting = false; addNames(); });
+  }).observe(document.body, { childList: true, subtree: true });
+  addNames();
 })();
