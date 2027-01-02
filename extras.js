@@ -182,10 +182,10 @@ function spamGuard(text) {
   const now = Date.now();
   if (rate.cool > now) return "استنى " + Math.ceil((rate.cool - now) / 1000) + " ثانية قبل الإرسال.";
   rate.t = rate.t.filter(x => now - x < 10000);
-  if (rate.t.length >= 5) { rate.cool = now + 30000; return "بتبعت بسرعة جدًا، استنى 30 ثانية."; }
+  if (rate.t.length >= 5) { rate.cool = now + 40000; return "بتبعت بسرعة جدًا، استنى 40 ثانية."; }
   const k = norm(text);
   rate.rep = rate.rep.filter(x => now - x.at < 60000);
-  if (k && rate.rep.filter(x => x.k === k).length >= 2) return "الرسالة دي اتكررت كتير، غيّر الكلام.";
+    if (k && rate.rep.filter(x => x.k === k).length >= (text.length <= 5 ? 5 : 2)) return "الرسالة دي اتكررت كتير، غيّر الكلام.";
   rate.t.push(now);
   if (k) rate.rep.push({ k, at: now });
   return null;
