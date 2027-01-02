@@ -1,6 +1,6 @@
 // Service Worker - شات الجوكر
 // بيجيب الملفات من النت الأول (عشان التحديثات توصل فوراً)، ولو مفيش نت بيستخدم النسخة المحفوظة.
-const CACHE = "aljoker-v6";
+const CACHE = "aljoker-v7";
 
 self.addEventListener("install", () => {
   self.skipWaiting();
