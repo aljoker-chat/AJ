@@ -1942,7 +1942,10 @@ ${P} #messageInput{background:#1c283d!important;border:0!important;border-radius
       const bubble = row.querySelector(":scope>.message");
       const uid = row.getAttribute("data-uid");
       const u = c.latestUsersMap && c.latestUsersMap[uid];
-      if (!bubble || (row.dataset.pj === "full")) return;
+      if (!bubble) return;
+      // السطر القديم بكل زخارفه يتخفي مباشرة عشان الاسم مايتكررش
+      bubble.querySelectorAll("strong").forEach(n => n.style.setProperty("display", "none", "important"));
+      if (row.dataset.pj === "full") return;
       row.querySelectorAll(".pj-av,.pj-head").forEach(n => n.remove());
       const old = bubble.querySelector(":scope>strong");
       const head = document.createElement("div");
@@ -1977,4 +1980,14 @@ ${P} #messageInput{background:#1c283d!important;border:0!important;border-radius
     requestAnimationFrame(() => { waiting = false; paint(); });
   }).observe(document.body, { childList: true, subtree: true });
   paint();
+})();
+
+/* ---------- منع الزووم وقت الكتابة ---------- */
+(() => {
+  let meta = document.querySelector('meta[name="viewport"]');
+  if (!meta) { meta = document.createElement("meta"); meta.name = "viewport"; document.head.appendChild(meta); }
+  meta.content = "width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover";
+  const st = document.createElement("style");
+  st.textContent = "input,textarea,select{font-size:16px!important}html,body{max-width:100%;overflow-x:hidden;-webkit-text-size-adjust:100%}";
+  document.head.appendChild(st);
 })();
