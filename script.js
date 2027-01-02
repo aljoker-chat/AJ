@@ -165,7 +165,7 @@ function canModerate(uid) {
 }
 
 function getUserRoleBadge(uid) {
-  if (isOwner(uid)) return " 👑 (أدمن)";
+  if (isOwner(uid)) return " 👑 (صاحب الموقع)";
   if (isModerator(uid)) return " 🛡️ (مشرف)";
   return "";
 }
