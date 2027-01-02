@@ -1945,6 +1945,8 @@ ${P} #messageInput{background:#1c283d!important;border:0!important;border-radius
       if (!bubble) return;
       // السطر القديم بكل زخارفه يتخفي مباشرة عشان الاسم مايتكررش
       bubble.querySelectorAll("strong").forEach(n => n.style.setProperty("display", "none", "important"));
+      bubble.style.setProperty("background", "#1c283d", "important");
+      bubble.style.setProperty("border", "0", "important");
       if (row.dataset.pj === "full") return;
       row.querySelectorAll(".pj-av,.pj-head").forEach(n => n.remove());
       const old = bubble.querySelector(":scope>strong");
@@ -1990,4 +1992,123 @@ ${P} #messageInput{background:#1c283d!important;border:0!important;border-radius
   const st = document.createElement("style");
   st.textContent = "input,textarea,select{font-size:16px!important}html,body{max-width:100%;overflow-x:hidden;-webkit-text-size-adjust:100%}";
   document.head.appendChild(st);
+})();
+
+/* ---------- مسابقة العام ---------- */
+(() => {
+  const now = () => Date.now() + offset;
+  let offset = 0, quiz = null, me = null, card = null, unsub = null, running = false, stopped = false;
+  const ctx = () => window.__jokerCtx ? window.__jokerCtx() : {};
+  const isHost = () => !!(me && ctx().ownerUids && ctx().ownerUids.includes(me.uid));
+  const clean = t => String(t || "").trim().toLowerCase()
+    .replace(/[٠-٩]/g, d => "٠١٢٣٤٥٦٧٨٩".indexOf(d))
+    .replace(/[\u064B-\u0652ـ]/g, "").replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي")
+    .replace(/(^|\s)ال/g, "$1").replace(/\s+/g, " ");
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  const put = data => set(ref(db, "quiz"), data);
+
+  async function waitUntil(time, check) {
+    while (now() < time && !stopped) {
+      if (check && await check()) return;
+      await wait(700);
+    }
+  }
+
+  async function host() {
+    if (running) return;
+    running = true; stopped = false;
+    try {
+      const { QUESTIONS } = await import("./questions.js?v=1");
+      const list = [...QUESTIONS].sort(() => Math.random() - 0.5).slice(0, 10);
+      const scores = {};
+      let until = now() + 60000;
+      await put({ state: "lobby", until });
+      await waitUntil(until);
+      for (let i = 0; i < list.length && !stopped; i++) {
+        const [text, answer] = list[i], qid = "q" + Date.now();
+        await remove(ref(db, "quizAnswers"));
+        until = now() + 30000;
+        await put({ state: "q", qid, n: i + 1, total: list.length, text, until });
+        let winner = null;
+        await waitUntil(until, async () => {
+          const all = (await get(ref(db, "quizAnswers/" + qid))).val() || {};
+          const right = Object.entries(all).filter(([, a]) => clean(a.text) === clean(answer)).sort((a, b) => a[1].at - b[1].at);
+          if (right.length) winner = right[0];
+          return !!winner;
+        });
+        if (stopped) break;
+        if (winner) {
+          const [id, a] = winner;
+          scores[id] = { name: a.name, n: (scores[id]?.n || 0) + 1 };
+        }
+        until = now() + 6000;
+        await put({ state: "reveal", until, text: (winner ? "🎉 " + winner[1].name + " جاوب صح" : "⏰ محدش جاوب") + " — الإجابة: " + answer });
+        await waitUntil(until);
+      }
+      if (!stopped) {
+        const top = Object.entries(scores).sort((a, b) => b[1].n - a[1].n).slice(0, 3);
+        const prizes = [50, 30, 20];
+        for (let i = 0; i < top.length; i++)
+          await set(ref(db, "wallet/" + top[i][0] + "/points"), { ".sv": { increment: prizes[i] } });
+        await put({ state: "end", until: now() + 60000, text: top.length
+          ? top.map(([, s], i) => ["🥇", "🥈", "🥉"][i] + " " + s.name + " (" + s.n + ") +" + prizes[i]).join("\n")
+          : "محدش كسب المرة دي" });
+      }
+    } catch (err) { alert("المسابقة وقفت: " + err.message); }
+    running = false;
+  }
+
+  function build() {
+    const page = document.getElementById("publicPage"), msgs = document.getElementById("messages");
+    if (!page || !msgs || !msgs.parentElement) return false;
+    card = el("div");
+    card.dir = "rtl";
+    card.style.cssText = "flex-shrink:0;margin:6px;padding:10px 12px;border-radius:16px;background:linear-gradient(120deg,#8b1e55,#1e3a8a);color:#fff;text-align:center";
+    card.innerHTML = '<div style="font-weight:bold"></div><div style="white-space:pre-line;margin:6px 0"></div><div style="display:flex;gap:6px"><input maxlength="60" placeholder="اكتب إجابتك" style="flex:1;min-width:0;padding:9px;border:0;border-radius:10px;background:#fff;color:#000"><button type="button" style="border:0;border-radius:10px;padding:9px 16px;background:#fbbf24;color:#000;font-weight:bold">جاوب</button></div><button type="button" style="margin-top:6px;border:0;border-radius:10px;padding:7px 16px;background:#fff;color:#000"></button>';
+    const [, , row, hostBtn] = card.children, [input, send] = row.children;
+    const answer = async () => {
+      const text = input.value.trim();
+      if (!text || !quiz || quiz.state !== "q" || !me) return;
+      input.value = "";
+      try {
+        await set(ref(db, "quizAnswers/" + quiz.qid + "/" + me.uid), { name: (ctx().currentName || "عضو").slice(0, 60), text, at: { ".sv": "timestamp" } });
+      } catch (err) { alert("الإجابة ماوصلتش: " + err.message); }
+    };
+    send.onclick = answer;
+    input.onkeydown = e => { if (e.key === "Enter") answer(); };
+    hostBtn.onclick = async () => {
+      if (running) { stopped = true; await put({ state: "off" }); }
+      else host();
+    };
+    msgs.parentElement.insertBefore(card, msgs);
+    return true;
+  }
+
+  function draw() {
+    if (!me || (!card || !card.isConnected) && !build()) return;
+    const [title, body, row, hostBtn] = card.children;
+    const left = quiz ? Math.ceil((quiz.until - now()) / 1000) : 0;
+    const live = !!quiz && quiz.state !== "off" && left > -5;
+    card.style.display = live || isHost() ? "" : "none";
+    title.textContent = !live ? "🏆 مسابقة الأسئلة"
+      : quiz.state === "lobby" ? "🏆 المسابقة هتبدأ بعد " + Math.max(left, 0) + " ثانية"
+      : quiz.state === "q" ? "❓ سؤال " + quiz.n + "/" + quiz.total + " — ⏳ " + Math.max(left, 0)
+      : quiz.state === "end" ? "🏁 النتيجة" : "✅";
+    body.textContent = !live ? "" : quiz.state === "lobby" ? "10 أسئلة، وأسرع إجابة صح تاخد نقطة. الجوايز 50 و30 و20 نقطة." : quiz.text || "";
+    row.style.display = live && quiz.state === "q" ? "flex" : "none";
+    hostBtn.style.display = isHost() ? "" : "none";
+    hostBtn.textContent = running ? "⛔ إيقاف المسابقة" : "▶️ ابدأ المسابقة";
+  }
+
+  onAuthStateChanged(auth, user => {
+    me = user;
+    if (unsub) unsub.forEach(f => f());
+    unsub = null;
+    if (!user) { stopped = true; if (card) card.style.display = "none"; return; }
+    unsub = [
+      onValue(ref(db, ".info/serverTimeOffset"), s => { offset = s.val() || 0; }),
+      onValue(ref(db, "quiz"), s => { quiz = s.val(); draw(); }, () => {})
+    ];
+  });
+  setInterval(draw, 1000);
 })();
