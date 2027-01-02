@@ -1913,3 +1913,68 @@ onAuthStateChanged(auth, user => {
   }).observe(document.body, { childList: true, subtree: true });
   addNames();
 })();
+
+/* ---------- شكل الغرفة العامة ---------- */
+(() => {
+  const P = "#publicPage", R = P + ' .message-row:not([style*="display: none"])';
+  const st = document.createElement("style");
+  st.textContent = `
+${P}, ${P} #messages{background:#081022!important}
+${R}{display:flex!important;flex-direction:row!important;direction:ltr!important;align-items:flex-start!important;gap:8px!important;margin:10px 0!important;width:100%!important}
+${R}.sent{justify-content:flex-end!important}
+${R}.received{justify-content:flex-start!important}
+${P} .message-row .message{direction:rtl!important;text-align:right!important;background:#1c283d!important;border:0!important;border-radius:18px!important;padding:9px 13px!important;max-width:80%!important;min-width:140px;margin:0!important;color:#fff!important;box-shadow:none!important}
+${P} .message-row .message>strong{display:none!important}
+${P} .pj-av{width:40px;height:40px;border-radius:50%;object-fit:cover;flex:0 0 40px;background:#1d3566;color:#6fb1ff;display:flex;align-items:center;justify-content:center;font-size:22px}
+${P} .pj-head{display:flex;gap:6px;align-items:center;font-weight:bold;font-size:15px;margin-bottom:3px}
+${P} .pj-badge{font-size:11px;background:#5b5ff0;color:#fff;border-radius:20px;padding:1px 9px}
+${P} .quoted-reply-box{background:#17233a!important;border:0!important;border-inline-start:3px solid #5aa2ff!important;border-radius:10px!important}
+${P} .quoted-reply-sender{color:#7db7ff!important}
+${P} #messageInput{background:#1c283d!important;border:0!important;border-radius:30px!important;color:#fff!important}
+`;
+  document.head.appendChild(st);
+
+  const flag = cc => /^[a-z]{2}$/i.test(cc || "") ? String.fromCodePoint(...[...cc.toUpperCase()].map(ch => 127397 + ch.charCodeAt(0))) : "";
+
+  function paint() {
+    const c = window.__jokerCtx ? window.__jokerCtx() : {};
+    document.querySelectorAll("#publicPage .message-row").forEach(row => {
+      const bubble = row.querySelector(":scope>.message");
+      const uid = row.getAttribute("data-uid");
+      const u = c.latestUsersMap && c.latestUsersMap[uid];
+      if (!bubble || (row.dataset.pj === "full")) return;
+      row.querySelectorAll(".pj-av,.pj-head").forEach(n => n.remove());
+      const old = bubble.querySelector(":scope>strong");
+      const head = document.createElement("div");
+      head.className = "pj-head";
+      const name = document.createElement("span");
+      name.textContent = (u && u.name) || (old && old.textContent.trim()) || "عضو";
+      name.style.color = u && u.gender === "female" ? "#ff9aab" : "#8cc4ff";
+      head.append(name, document.createTextNode(flag(u && u.country)));
+      const owner = c.ownerUids && c.ownerUids.includes(uid);
+      if (owner || (c.moderatorsMap && c.moderatorsMap[uid])) {
+        const badge = document.createElement("span");
+        badge.className = "pj-badge";
+        badge.textContent = owner ? "👑 أدمن" : "🛡️ مشرف";
+        head.appendChild(badge);
+      }
+      bubble.prepend(head);
+      if (row.classList.contains("received")) {
+        const av = document.createElement(u && u.photo ? "img" : "div");
+        av.className = "pj-av";
+        if (u && u.photo) av.src = u.photo;
+        else av.textContent = u && u.gender === "female" ? "♀" : "♂";
+        row.prepend(av);
+      }
+      row.dataset.pj = u ? "full" : "partial";
+    });
+  }
+  let waiting = false;
+  new MutationObserver(muts => {
+    // نتجاهل التغييرات اللي إحنا عملناها
+    if (waiting || muts.every(m => [...m.addedNodes].every(n => n.classList && (n.classList.contains("pj-av") || n.classList.contains("pj-head"))))) return;
+    waiting = true;
+    requestAnimationFrame(() => { waiting = false; paint(); });
+  }).observe(document.body, { childList: true, subtree: true });
+  paint();
+})();
